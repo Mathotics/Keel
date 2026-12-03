@@ -43,6 +43,10 @@ foreach ($name in $GitAliases.Keys) {
     $start = New-Object System.Diagnostics.ProcessStartInfo
     $start.FileName = "git"
     $start.UseShellExecute = $false
+    # Set-Location does not update the directory Process.Start inherits.
+    # deploy-worktree only changes PowerShell's location, so without this
+    # git config --local runs outside the repository.
+    $start.WorkingDirectory = $Root
     $alias = ConvertTo-WindowsArg "alias.$name"
     $value = ConvertTo-WindowsArg $GitAliases[$name]
     $start.Arguments = "config --local $alias $value"
