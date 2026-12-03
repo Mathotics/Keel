@@ -136,6 +136,9 @@
                 <option value="{{ sprint.id }}"{% if issue.sprint_id == sprint.id %} selected{% endif %}>{{ sprint.name }} ({{ sprint.state | label }})</option>
                 {% endfor %}
               </select>
+              {% for sprint in sprints if sprint.state.value == "active" %}
+              <button class="keel-assign-me" type="submit" name="assign_to_active_sprint" value="1" data-keel-assign-sprint="{{ sprint.id }}">Assign to active sprint</button>
+              {% endfor %}
               <button class="keel-autosubmit__fallback" type="submit">Save</button>
             </form>
           </dd>

@@ -1373,6 +1373,10 @@ body {
   width: auto;
 }
 
+.keel-control-row:has([data-keel-assign-sprint]) select {
+  flex-basis: 6rem;
+}
+
 .keel-control-row .keel-lookup {
   flex: 1 1 12rem;
   min-width: 0;

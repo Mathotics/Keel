@@ -94,15 +94,20 @@
                 {% include "_lookup.html" %}
                 {% endwith %}
               </div>
-              <p>
+              <div class="keel-field keel-fields__full">
                 <label for="issue-sprint">Sprint</label>
-                <select id="issue-sprint" name="sprint_id">
-                  <option value=""{% if not draft.sprint_id %} selected{% endif %}>Unscheduled</option>
-                  {% for sprint in sprints %}
-                  <option value="{{ sprint.id }}"{% if draft.sprint_id == sprint.id|string %} selected{% endif %}>{{ sprint.name }} ({{ sprint.state | label }})</option>
+                <span class="keel-control-row">
+                  <select id="issue-sprint" name="sprint_id">
+                    <option value=""{% if not draft.sprint_id %} selected{% endif %}>Unscheduled</option>
+                    {% for sprint in sprints %}
+                    <option value="{{ sprint.id }}"{% if draft.sprint_id == sprint.id|string %} selected{% endif %}>{{ sprint.name }} ({{ sprint.state | label }})</option>
+                    {% endfor %}
+                  </select>
+                  {% for sprint in sprints if sprint.state.value == "active" %}
+                  <button class="keel-assign-me" type="submit" name="assign_to_active_sprint" value="1" formnovalidate data-keel-assign-sprint="{{ sprint.id }}">Assign to active sprint</button>
                   {% endfor %}
-                </select>
-              </p>
+                </span>
+              </div>
               <p class="keel-fields__full">
                 <label for="issue-labels">Labels</label>
                 <input id="issue-labels" name="labels" type="text" maxlength="300" placeholder="urgent, plumbing" value="{{ draft.labels }}"/>
