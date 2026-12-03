@@ -178,8 +178,13 @@ def _posted_user(session: SessionDep, raw_id: str, raw_query: str) -> int | None
     return lookup_service.resolve_posted_user(session, raw_id, raw_query)
 
 
-def _assign_to_me(raw: str) -> bool:
+def _form_flag(raw: str) -> bool:
     return raw.strip() == "1"
+
+
+def _active_sprint_id(session: SessionDep, project_id: int) -> int | None:
+    active = sprint_service.active_sprint(session, project_id)
+    return None if active is None else active.id
 
 
 def _parent_label(
@@ -606,6 +611,7 @@ def create_issue_from_page(
     labels: Annotated[str, Form()] = "",
     client_key: Annotated[str, Form()] = "",
     assign_to_me: Annotated[str, Form()] = "",
+    assign_to_active_sprint: Annotated[str, Form()] = "",
 ) -> RedirectResponse | HTMLResponse:
     chosen = _optional_id(project_id)
     if chosen is None:
@@ -617,9 +623,20 @@ def create_issue_from_page(
     if denied is not None:
         return denied
     here = f"/create?project={project.key}"
-    if _assign_to_me(assign_to_me):
-        if chrome.current_user is None:
+    assign_me = _form_flag(assign_to_me)
+    assign_sprint = _form_flag(assign_to_active_sprint)
+    if assign_me or assign_sprint:
+        if assign_me and chrome.current_user is None:
             return _back(here, "Sign in to assign this to yourself.")
+        draft_sprint = sprint_id
+        if assign_sprint:
+            active_id = _active_sprint_id(session, project.id)
+            if active_id is None:
+                return _back(here, "This project has no active sprint.")
+            draft_sprint = str(active_id)
+        assignee_label = assignee_query
+        if assign_me and chrome.current_user is not None:
+            assignee_label = chrome.current_user.display_name
         return render_create_page(
             request,
             chrome,
@@ -639,8 +656,8 @@ def create_issue_from_page(
                     parent_id,
                     parent_query,
                 ),
-                assignee_label=chrome.current_user.display_name,
-                sprint_id=sprint_id,
+                assignee_label=assignee_label,
+                sprint_id=draft_sprint,
                 start_at=start_at,
                 due_at=due_at,
                 estimate=estimate,
@@ -1362,7 +1379,7 @@ def update_issue_assignee(
     key = project_service.get_project(session, issue.project_id).key
     here = f"/issues/{key}-{issue.number}"
     try:
-        if _assign_to_me(assign_to_me):
+        if _form_flag(assign_to_me):
             if chrome.current_user is None:
                 return _back(here, "Sign in to assign this to yourself.")
             chosen_assignee: int | None = chrome.current_user.id
@@ -1572,12 +1589,18 @@ def update_issue_sprint(
     chrome: ChromeDep,
     issue_id: int,
     sprint_id: Annotated[str, Form()] = "",
+    assign_to_active_sprint: Annotated[str, Form()] = "",
     return_to: Annotated[str, Form(alias="next")] = "",
 ) -> RedirectResponse:
     issue = issue_service.get_issue(session, issue_id)
     project = project_service.get_project(session, issue.project_id)
     here = f"/issues/{project.key}-{issue.number}"
-    chosen_sprint = _optional_id(sprint_id)
+    if _form_flag(assign_to_active_sprint):
+        chosen_sprint = _active_sprint_id(session, issue.project_id)
+        if chosen_sprint is None:
+            return _back(return_to or here, "This project has no active sprint.")
+    else:
+        chosen_sprint = _optional_id(sprint_id)
     if chosen_sprint is not None:
         _deny_other_project(
             session,

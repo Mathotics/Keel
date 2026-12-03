@@ -55,7 +55,7 @@ router = APIRouter()
 
 @dataclass(frozen=True)
 class IssueDraft:
-    """Create-form values kept when Assign to me redisplays the page."""
+    """Values kept when Assign to me or Assign to active sprint redisplays Create."""
 
     type: IssueType = IssueType.STORY
     title: str = ""
