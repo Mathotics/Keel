@@ -106,7 +106,7 @@ import {
 } from "./src/offline";
 import { pullLibrary } from "./src/sync";
 import { inputWhen, prepareCreate, prepareUpdate, assignableSprints, createOpening, createSeedForSprint, defaultSprintId, openingSprints, sprintsForCreate, untouchedCost } from "./src/create";
-import { LOOKUP_ISSUE, LOOKUP_PERSON, LOOKUP_PROJECT, lookupDirty, projectLabel, suggestIssues, suggestPeople, suggestProjects } from "./src/lookup";
+import { LOOKUP_ISSUE, LOOKUP_PERSON, LOOKUP_PROJECT, issueLabel, lookupDirty, projectLabel, suggestIssues, suggestPeople, suggestProjects } from "./src/lookup";
 import { LICENSE_TEXT } from "./src/license";
 import { formatWhen, monthCells, monthTitle, readWhen, shiftMonth, WEEKDAYS as CALENDAR_DAYS, wrapUnit } from "./src/when";
 import { formatMinutes, formatMoney, amountForEditing, amountForIdle, issueKeyParts, leaveIssuePrompt, linkEnds, projectCurrency, savedIssueId } from "./src/issue";
@@ -2092,6 +2092,12 @@ export default function App() {
   }
 
   async function resolvedEnds(draft, offline) {
+    if (lookupDirty(draft.assigneeCommitted ?? "", draft.assigneeQuery ?? "")) {
+      return { error: LOOKUP_PERSON };
+    }
+    if (lookupDirty(draft.parentCommitted ?? "", draft.parentQuery ?? "")) {
+      return { error: LOOKUP_ISSUE };
+    }
     let assigneeId = null;
     const assignee = String(draft.assignee || "").trim();
     if (assignee && !draft.keepAssignee) {
@@ -3455,6 +3461,7 @@ export default function App() {
       {phase === "schedules" && account ? (
         <Schedules
           account={account}
+          library={library}
           busy={busy}
           error={workError}
           notice={scheduleNotice}
@@ -3497,6 +3504,8 @@ export default function App() {
       {phase === "schedule" && account ? (
         <SeriesScreen
           account={account}
+          library={library}
+          projectId={(openSeries && openSeries.project_id) || (recipeIssue && recipeIssue.projectId) || scheduleProjectId}
           busy={busy}
           error={workError}
           mode={recipeMode}
@@ -4409,6 +4418,165 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   );
 }
 
+function assigneeOpening(issue, library, page) {
+  if (!issue.assignee_id) {
+    return "";
+  }
+  const person = (library.people || []).find((item) => item.id === issue.assignee_id);
+  if (person && person.display_name) {
+    return person.display_name;
+  }
+  if (page && page.assignee && page.assignee !== "Unassigned") {
+    return page.assignee;
+  }
+  return "";
+}
+
+function linkRowsFromSearch(payload, excludeId, local) {
+  if (!payload) {
+    return [];
+  }
+  if (payload.target) {
+    if (payload.target !== "issue" || !payload.issue_id || payload.issue_id === excludeId) {
+      return [];
+    }
+    const known = (local || []).find((item) => item.id === payload.issue_id);
+    return [{
+      id: payload.issue_id,
+      key: (known && known.key) || payload.key || "",
+      title: (known && known.title) || payload.key || "",
+      type: (known && known.type) || "",
+      projectId: payload.project_id || (known && known.projectId) || null,
+    }];
+  }
+  return (payload.issues || [])
+    .filter((hit) => hit.id !== excludeId)
+    .map((hit) => ({
+      id: hit.id,
+      key: hit.key,
+      title: hit.title,
+      type: hit.type || "",
+      projectId: null,
+    }));
+}
+
+function savedIssueCatalog(library, projectId, excludeId) {
+  const rows = [];
+  for (const project of Object.values((library && library.projects) || {})) {
+    if (projectId && project.id !== projectId) {
+      continue;
+    }
+    for (const record of Object.values(project.issues || {})) {
+      if (!record.raw || Number(record.id) <= 0 || record.id === excludeId) {
+        continue;
+      }
+      rows.push({
+        id: record.id,
+        key: record.raw.key,
+        title: record.raw.title,
+        type: record.raw.type,
+        projectId: project.id,
+      });
+    }
+  }
+  return rows;
+}
+
+function parentLookupLabel(catalog, parentKey) {
+  const key = String(parentKey || "").trim();
+  if (!key) {
+    return "";
+  }
+  const found = (catalog || []).find(
+    (item) => String(item.key || "").toUpperCase() === key.toUpperCase(),
+  );
+  return found ? issueLabel(found) : key;
+}
+
+function storedParentCatalog(project, excludeId) {
+  if (!project) {
+    return [];
+  }
+  return Object.values(project.issues || {})
+    .filter((item) => Number(item.id) > 0 && item.id !== excludeId && item.raw)
+    .map((item) => ({
+      id: item.id,
+      key: item.raw.key,
+      title: item.raw.title,
+      type: item.raw.type,
+      projectId: project.id,
+      parentId: item.raw.parent_id || null,
+      raw: item.raw,
+    }));
+}
+
+function parentRecordFromRow(row, projectId) {
+  return {
+    id: row.id,
+    key: row.key,
+    title: row.title,
+    type: row.type,
+    projectId,
+    parentId: row.parent_id || null,
+    raw: null,
+  };
+}
+
+function assumedParentType(issueType) {
+  if (issueType === "story") {
+    return "epic";
+  }
+  if (issueType === "subtask") {
+    return "story";
+  }
+  return "";
+}
+
+function openingParent(issue, page, project) {
+  if (!issue.parent_id) {
+    return { record: null, label: "" };
+  }
+  const stored = project
+    ? Object.values(project.issues || {}).find((item) => item.id === issue.parent_id && item.raw)
+    : null;
+  if (stored) {
+    const record = {
+      id: stored.id,
+      key: stored.raw.key,
+      title: stored.raw.title,
+      type: stored.raw.type,
+      projectId: issue.project_id,
+      parentId: stored.raw.parent_id || null,
+      raw: stored.raw,
+    };
+    return { record, label: issueLabel(record) };
+  }
+  if (page && page.parent && page.parent.id === issue.parent_id) {
+    const record = {
+      id: page.parent.id,
+      key: page.parent.key,
+      title: page.parent.title,
+      type: assumedParentType(issue.type),
+      projectId: issue.project_id,
+      parentId: null,
+      raw: null,
+    };
+    return { record, label: issueLabel(record) };
+  }
+  return {
+    record: {
+      id: issue.parent_id,
+      key: "",
+      title: "",
+      type: assumedParentType(issue.type),
+      projectId: issue.project_id,
+      parentId: null,
+      raw: null,
+    },
+    label: "",
+  };
+}
+
 function EditIssue({ account, issue, library, page, project, onCancel, onSave }) {
   const [type, setType] = useState(issue.type || "story");
   const [title, setTitle] = useState(issue.title || "");
@@ -4417,8 +4585,21 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
   const [location, setLocation] = useState(issue.location || "");
   const [status, setStatus] = useState(issue.status || "todo");
   const [priority, setPriority] = useState(issue.priority || "p4");
+  const openedAssignee = assigneeOpening(issue, library, page);
   const [assigneeId, setAssigneeId] = useState(issue.assignee_id ? String(issue.assignee_id) : "");
-  const [parentId, setParentId] = useState(issue.parent_id ? String(issue.parent_id) : "");
+  const [assigneeQuery, setAssigneeQuery] = useState(openedAssignee);
+  const [assigneeCommitted, setAssigneeCommitted] = useState(openedAssignee);
+  const openedParent = openingParent(issue, page, project);
+  const [parentIssue, setParentIssue] = useState(openedParent.record);
+  const [parentQuery, setParentQuery] = useState(openedParent.label);
+  const [parentCommitted, setParentCommitted] = useState(openedParent.label);
+  const parentEdit = useRef({
+    issue: openedParent.record,
+    query: openedParent.label,
+    committed: openedParent.label,
+  });
+  parentEdit.current = { issue: parentIssue, query: parentQuery, committed: parentCommitted };
+  const [issueCatalog, setIssueCatalog] = useState(() => storedParentCatalog(project, issue.id));
   const [sprintId, setSprintId] = useState(issue.sprint_id ? String(issue.sprint_id) : "");
   const [labels, setLabels] = useState((issue.labels || []).join(", "));
   const [estimate, setEstimate] = useState(
@@ -4490,25 +4671,46 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     };
   }, [account.origin, account.token, project && project.id]);
 
-  const expectedParent = type === "story" ? "epic" : type === "subtask" ? "story" : null;
-  const parents = expectedParent && project
-    ? Object.values(project.issues || {}).filter(
-        (item) => Number(item.id) > 0 && item.id !== issue.id && item.raw && item.raw.type === expectedParent,
-      )
-    : [];
-  if (
-    expectedParent &&
-    issue.parent_id &&
-    page &&
-    page.parent &&
-    page.parent.id === issue.parent_id &&
-    !parents.some((item) => item.id === issue.parent_id)
-  ) {
-    parents.push({
-      id: page.parent.id,
-      raw: { key: page.parent.key, title: page.parent.title, type: expectedParent },
-    });
-  }
+  useEffect(() => {
+    const local = storedParentCatalog(project, issue.id);
+    if (!project) {
+      setIssueCatalog(local);
+      return undefined;
+    }
+    let active = true;
+    read(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
+      .then((rows) => {
+        if (!active) {
+          return;
+        }
+        const remote = (rows || [])
+          .filter((row) => Number(row.id) > 0 && row.id !== issue.id)
+          .map((row) => parentRecordFromRow(row, project.id));
+        const catalog = remote.length ? remote : local;
+        setIssueCatalog(catalog);
+        const edit = parentEdit.current;
+        if (!edit.issue || edit.query !== edit.committed) {
+          return;
+        }
+        const found = catalog.find((item) => item.id === edit.issue.id);
+        if (!found || !found.key) {
+          return;
+        }
+        const label = issueLabel(found);
+        setParentIssue({ ...found, raw: found.raw || edit.issue.raw || null });
+        setParentQuery(label);
+        setParentCommitted(label);
+      })
+      .catch(() => {
+        if (active) {
+          setIssueCatalog(local);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [account.origin, account.token, project && project.id, issue.id]);
+
   const people = [...(library.people || [])];
   if (issue.assignee_id && !people.some((person) => person.id === issue.assignee_id)) {
     people.push({
@@ -4524,14 +4726,49 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     while (current && !seen.has(current)) {
       seen.add(current);
       ids.push(current);
-      const found = Object.values((project && project.issues) || {}).find((item) => item.id === current);
-      current = found && found.raw ? found.raw.parent_id : null;
+      const stored = Object.values((project && project.issues) || {}).find((item) => item.id === current);
+      if (stored && stored.raw) {
+        current = stored.raw.parent_id || null;
+        continue;
+      }
+      const listed = issueCatalog.find((item) => item.id === current);
+      current = listed ? listed.parentId || null : null;
     }
     return ids;
   }
 
+  function chooseParent(option) {
+    const chosen = issueCatalog.find((item) => item.id === option.id) || {
+      id: option.id,
+      key: "",
+      title: "",
+      type: option.type,
+      projectId: option.projectId,
+      parentId: null,
+      raw: null,
+    };
+    setParentIssue(chosen);
+    setParentQuery(option.label);
+    setParentCommitted(option.label);
+  }
+
+  function chooseAssignee(option) {
+    setAssigneeId(option.id == null ? "" : String(option.id));
+    const shown = option.id == null ? "" : option.label;
+    setAssigneeQuery(shown);
+    setAssigneeCommitted(shown);
+  }
+
   async function save() {
-    const parent = parents.find((item) => String(item.id) === parentId);
+    if (lookupDirty(assigneeCommitted, assigneeQuery)) {
+      setError(LOOKUP_PERSON);
+      return;
+    }
+    if (lookupDirty(parentCommitted, parentQuery)) {
+      setError(LOOKUP_ISSUE);
+      return;
+    }
+    const parent = parentIssue;
     const childTypes = project
       ? Object.values(project.issues)
           .filter((item) => item.raw && item.raw.parent_id === issue.id)
@@ -4549,7 +4786,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       priority,
       assigneeId: assigneeId ? Number(assigneeId) : null,
       parent: parent
-        ? { id: parent.id, type: parent.raw.type, projectId: issue.project_id }
+        ? { id: parent.id, type: parent.type, projectId: issue.project_id }
         : null,
       ancestorIds: parent ? ancestorIds(parent.id) : [],
       childTypes,
@@ -4580,7 +4817,18 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     const failure = await onSave(prepared.changes, {
       online: connected,
       sprint: chosen,
-      parent: parent ? { ...parent.raw, id: parent.id } : null,
+      parent: parent
+        ? (parent.raw
+          ? { ...parent.raw, id: parent.id }
+          : {
+              id: parent.id,
+              key: parent.key,
+              title: parent.title,
+              type: parent.type,
+              project_id: issue.project_id,
+              parent_id: parent.parentId || null,
+            })
+        : null,
     });
     if (failure) {
       setError(failure);
@@ -4612,26 +4860,34 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       {PRIORITY_OPTIONS.map((item) => (
         <Choice key={item.id} selected={priority === item.id} title={item.title} onPress={() => setPriority(item.id)} />
       ))}
-      <Text style={styles.label}>Assignee</Text>
-      <Choice selected={assigneeId === ""} title="Unassigned" onPress={() => setAssigneeId("")} />
-      {people.map((person) => (
-        <Choice
-          key={person.id}
-          selected={assigneeId === String(person.id)}
-          title={person.display_name}
-          onPress={() => setAssigneeId(String(person.id))}
-        />
-      ))}
-      <Text style={styles.label}>Parent</Text>
-      <Choice selected={parentId === ""} title="No parent" onPress={() => setParentId("")} />
-      {parents.map((item) => (
-        <Choice
-          key={item.id}
-          selected={parentId === String(item.id)}
-          title={`${item.raw.key || "New"} ${item.raw.title}`}
-          onPress={() => setParentId(String(item.id))}
-        />
-      ))}
+      <LookupField
+        label="Assignee"
+        placeholder="Unassigned"
+        query={assigneeQuery}
+        options={suggestPeople(people, assigneeQuery)}
+        onChangeText={(text) => {
+          setAssigneeQuery(text);
+          if (!text.trim()) {
+            setAssigneeId("");
+            setAssigneeCommitted("");
+          }
+        }}
+        onPick={chooseAssignee}
+      />
+      <LookupField
+        label="Parent"
+        placeholder="No parent"
+        query={parentQuery}
+        options={suggestIssues(issueCatalog, parentQuery)}
+        onChangeText={(text) => {
+          setParentQuery(text);
+          if (!text.trim()) {
+            setParentIssue(null);
+            setParentCommitted("");
+          }
+        }}
+        onPick={chooseParent}
+      />
       <Text style={styles.label}>Sprint</Text>
       {showUnscheduled ? (
         <Choice selected={sprintId === ""} title="Unscheduled" onPress={() => setSprintId("")} />
@@ -4701,7 +4957,58 @@ function OptionRow({ label, options, value, onChange }) {
   );
 }
 
-function RecipeFields({ draft, onChange, showIdentity, showType, showPeople, showScope, showItems, scope, onScope }) {
+function RecipeFields({
+  account,
+  library,
+  projectId,
+  draft,
+  onChange,
+  showIdentity,
+  showType,
+  showPeople,
+  showScope,
+  showItems,
+  scope,
+  onScope,
+}) {
+  const [issueCatalog, setIssueCatalog] = useState(() => savedIssueCatalog(library, projectId, null));
+  const [assigneeQuery, setAssigneeQuery] = useState(draft.assignee || "");
+  const [assigneeCommitted, setAssigneeCommitted] = useState(draft.assignee || "");
+  const [parentQuery, setParentQuery] = useState(draft.parentKey || "");
+  const [parentCommitted, setParentCommitted] = useState(draft.parentKey || "");
+  const people = library && library.people ? library.people : [];
+
+  useEffect(() => {
+    const local = savedIssueCatalog(library, projectId, null);
+    if (!account || !projectId) {
+      setIssueCatalog(local);
+      return undefined;
+    }
+    let active = true;
+    read(account.origin, account.token, `/api/v1/projects/${projectId}/issues`)
+      .then((rows) => {
+        if (!active) {
+          return;
+        }
+        const remote = (rows || [])
+          .filter((row) => Number(row.id) > 0)
+          .map((row) => parentRecordFromRow(row, projectId));
+        setIssueCatalog(remote.length ? remote : local);
+      })
+      .catch(() => {
+        if (active) {
+          setIssueCatalog(local);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [account && account.origin, account && account.token, projectId, library]);
+
+  const assigneeShown = assigneeQuery === assigneeCommitted ? (draft.assignee || assigneeQuery) : assigneeQuery;
+  const parentShown = parentQuery === parentCommitted
+    ? (parentLookupLabel(issueCatalog, draft.parentKey) || parentQuery)
+    : parentQuery;
   function updateItem(index, patch) {
     onChange({
       items: (draft.items || []).map((item, itemIndex) => (
@@ -4744,8 +5051,52 @@ function RecipeFields({ draft, onChange, showIdentity, showType, showPeople, sho
       ) : null}
       {showPeople ? (
         <View>
-          <Field label="Assignee" value={draft.assignee} onChange={(assignee) => onChange({ assignee })} placeholder="Unassigned" />
-          <Field label="Parent" value={draft.parentKey} onChange={(parentKey) => onChange({ parentKey })} placeholder="KEEL-12" />
+          <LookupField
+            label="Assignee"
+            placeholder="Unassigned"
+            query={assigneeShown}
+            options={suggestPeople(people, assigneeShown)}
+            onChangeText={(text) => {
+              setAssigneeQuery(text);
+              if (!text.trim()) {
+                setAssigneeCommitted("");
+                onChange({ assignee: "", assigneeQuery: "", assigneeCommitted: "" });
+                return;
+              }
+              onChange({ assignee: draft.assignee || "", assigneeQuery: text, assigneeCommitted });
+            }}
+            onPick={(option) => {
+              const shown = option.id == null ? "" : option.label;
+              setAssigneeQuery(shown);
+              setAssigneeCommitted(shown);
+              onChange({ assignee: shown, assigneeQuery: shown, assigneeCommitted: shown });
+            }}
+          />
+          <LookupField
+            label="Parent"
+            placeholder="No parent"
+            query={parentShown}
+            options={suggestIssues(issueCatalog, parentShown)}
+            onChangeText={(text) => {
+              setParentQuery(text);
+              if (!text.trim()) {
+                setParentCommitted("");
+                onChange({ parentKey: "", parentQuery: "", parentCommitted: "" });
+                return;
+              }
+              onChange({ parentQuery: text, parentCommitted });
+            }}
+            onPick={(option) => {
+              const chosen = issueCatalog.find((item) => item.id === option.id);
+              setParentQuery(option.label);
+              setParentCommitted(option.label);
+              onChange({
+                parentKey: chosen && chosen.key ? chosen.key : "",
+                parentQuery: option.label,
+                parentCommitted: option.label,
+              });
+            }}
+          />
         </View>
       ) : null}
       {showItems ? (
@@ -4862,6 +5213,7 @@ function RecipeFields({ draft, onChange, showIdentity, showType, showPeople, sho
 
 function Schedules({
   account,
+  library,
   view,
   projects,
   projectId,
@@ -4924,7 +5276,17 @@ function Schedules({
         <View style={styles.project}>
           <Text style={styles.projectName}>New series</Text>
           {formError ? <Text style={styles.error}>{formError}</Text> : null}
-          <RecipeFields draft={recipe} onChange={onChange} showIdentity showType showPeople showItems />
+          <RecipeFields
+            account={account}
+            library={library}
+            projectId={projectId}
+            draft={recipe}
+            onChange={onChange}
+            showIdentity
+            showType
+            showPeople
+            showItems
+          />
           <PrimaryButton
             label="Create series"
             disabled={busy}
@@ -4941,6 +5303,8 @@ function Schedules({
 
 function SeriesScreen({
   account,
+  library,
+  projectId,
   series,
   recipe,
   mode,
@@ -4995,6 +5359,9 @@ function SeriesScreen({
       {ready ? null : <ActivityIndicator color="#0068B0" />}
       {ready && recipe && !pending ? (
         <RecipeFields
+          account={account}
+          library={library}
+          projectId={projectId}
           draft={recipe}
           onChange={onChange}
           onScope={onScope}
@@ -6348,7 +6715,11 @@ function IssueDetail({
   const leavingEdit = useRef(false);
   const [commentBody, setCommentBody] = useState("");
   const [relation, setRelation] = useState("blocks");
-  const [linkKey, setLinkKey] = useState("");
+  const [linkIssue, setLinkIssue] = useState(null);
+  const [linkQuery, setLinkQuery] = useState("");
+  const [linkCommitted, setLinkCommitted] = useState("");
+  const [linkCatalog, setLinkCatalog] = useState([]);
+  const [linkRemote, setLinkRemote] = useState(false);
   const currentId = stack[stack.length - 1];
   const saved = findIssue(library, currentId);
   const project = Object.values(library.projects || {}).find(
@@ -6369,8 +6740,50 @@ function IssueDetail({
     childKey.current = newClientKey();
     setCommentBody("");
     setRelation("blocks");
-    setLinkKey("");
+    setLinkIssue(null);
+    setLinkQuery("");
+    setLinkCommitted("");
   }, [currentId]);
+
+  useEffect(() => {
+    const excludeId = Number(currentId);
+    const local = savedIssueCatalog(library, null, excludeId);
+    const needle = linkQuery.trim();
+    if (!needle) {
+      setLinkCatalog(local);
+      setLinkRemote(false);
+      return undefined;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      if (holdOffline || excludeId < 0) {
+        if (active) {
+          setLinkCatalog(local);
+          setLinkRemote(false);
+        }
+        return;
+      }
+      read(account.origin, account.token, `/api/v1/search?q=${encodeURIComponent(needle)}`)
+        .then((payload) => {
+          if (!active) {
+            return;
+          }
+          const remote = linkRowsFromSearch(payload, excludeId, local);
+          setLinkCatalog(remote.length ? remote : local);
+          setLinkRemote(remote.length > 0);
+        })
+        .catch(() => {
+          if (active) {
+            setLinkCatalog(local);
+            setLinkRemote(false);
+          }
+        });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [linkQuery, library, currentId, holdOffline, account.origin, account.token]);
 
   useEffect(() => {
     if (!childTitle.trim()) {
@@ -6551,6 +6964,17 @@ function IssueDetail({
     await onRemember(detail.issue, detail.page);
   }
 
+  function chooseLink(option) {
+    const chosen = linkCatalog.find((item) => item.id === option.id) || {
+      id: option.id,
+      key: "",
+      title: "",
+    };
+    setLinkIssue(chosen);
+    setLinkQuery(option.label);
+    setLinkCommitted(option.label);
+  }
+
   async function addLink() {
     if (holdOffline) {
       setError("Offline is locked.");
@@ -6560,8 +6984,11 @@ function IssueDetail({
       setError("This issue is not on the server yet.");
       return;
     }
-    const parts = issueKeyParts(linkKey);
-    if (!parts) {
+    if (lookupDirty(linkCommitted, linkQuery)) {
+      setError(LOOKUP_ISSUE);
+      return;
+    }
+    if (!linkIssue || !linkIssue.id) {
       setError("Choose an issue to link.");
       return;
     }
@@ -6570,30 +6997,18 @@ function IssueDetail({
       setError("That is not a valid dependency kind.");
       return;
     }
+    if (Number(linkIssue.id) === Number(currentId)) {
+      setError("An issue cannot depend on itself.");
+      return;
+    }
     try {
-      let otherId = savedIssueId(library, linkKey);
-      if (!otherId) {
-        const projects = await read(account.origin, account.token, "/api/v1/projects");
-        const project = (projects || []).find((item) => String(item.key).toUpperCase() === parts.key);
-        const issues = project
-          ? await read(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
-          : [];
-        const found = (issues || []).find((item) => Number(item.number) === parts.number);
-        otherId = found ? found.id : null;
-      }
-      if (!otherId) {
-        setError("Choose an issue to link.");
-        return;
-      }
-      if (Number(otherId) === Number(currentId)) {
-        setError("An issue cannot depend on itself.");
-        return;
-      }
       await send(account.origin, account.token, "POST", "/api/v1/dependencies", {
-        ...linkEnds(Number(currentId), Number(otherId), relation),
+        ...linkEnds(Number(currentId), Number(linkIssue.id), relation),
       });
       await reloadIssue();
-      setLinkKey("");
+      setLinkIssue(null);
+      setLinkQuery("");
+      setLinkCommitted("");
       setError("");
     } catch (err) {
       if (err.status === 401) {
@@ -6840,7 +7255,27 @@ function IssueDetail({
               <Choice selected={relation === "blocks"} title="Blocks" onPress={() => setRelation("blocks")} />
               <Choice selected={relation === "blocked_by"} title="Blocked by" onPress={() => setRelation("blocked_by")} />
               <Choice selected={relation === "relates_to"} title="Relates to" onPress={() => setRelation("relates_to")} />
-              <Field label="Issue" value={linkKey} onChange={setLinkKey} placeholder="KEEL-12" />
+              <LookupField
+                label="Issue"
+                placeholder="Choose an issue"
+                query={linkQuery}
+                options={linkRemote
+                  ? linkCatalog.slice(0, 10).map((issue) => ({
+                    id: issue.id,
+                    label: issueLabel(issue),
+                    type: issue.type,
+                    projectId: issue.projectId,
+                  }))
+                  : suggestIssues(linkCatalog, linkQuery)}
+                onChangeText={(text) => {
+                  setLinkQuery(text);
+                  if (!text.trim()) {
+                    setLinkIssue(null);
+                    setLinkCommitted("");
+                  }
+                }}
+                onPick={chooseLink}
+              />
               <PrimaryButton label="Add link" onPress={addLink} disabled={false} />
             </View>
           ) : (
