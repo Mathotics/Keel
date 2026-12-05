@@ -10,6 +10,7 @@ from sqlalchemy import Select, String, cast, false, func, literal, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from keel.db import search
 from keel.db.models import Comment, Issue, Project, Sprint, User
 from keel.domain.enums import IssueType
 from keel.domain.errors import NotFoundError
@@ -201,12 +202,11 @@ def match_totals(
     allowed: frozenset[int] | None = None,
 ) -> tuple[int, int, int, int]:
     """How many issues, projects, sprints, and users match, in that order."""
-    pattern = _like_pattern(needle)
     return (
-        _count(session, _issue_stmt(pattern, project_id, allowed=allowed)),
-        _count(session, _project_stmt(pattern, allowed=allowed)),
-        _count(session, _sprint_stmt(pattern, project_id, allowed=allowed)),
-        _count(session, _user_stmt(pattern)),
+        _count(session, _issue_stmt(needle, project_id, allowed=allowed)),
+        _count(session, _project_stmt(needle, allowed=allowed)),
+        _count(session, _sprint_stmt(needle, project_id, allowed=allowed)),
+        _count(session, _user_stmt(needle)),
     )
 
 
@@ -219,9 +219,8 @@ def load_issue_hits(
     offset: int,
     allowed: frozenset[int] | None = None,
 ) -> list[IssueHit]:
-    pattern = _like_pattern(needle)
     rows = session.execute(
-        _issue_stmt(pattern, project_id, allowed=allowed)
+        _issue_stmt(needle, project_id, allowed=allowed)
         .order_by(Project.key, Issue.number)
         .offset(offset)
         .limit(limit),
@@ -250,7 +249,7 @@ def load_project_hits(
     allowed: frozenset[int] | None = None,
 ) -> list[ProjectHit]:
     rows = session.scalars(
-        _project_stmt(_like_pattern(needle), allowed=allowed)
+        _project_stmt(needle, allowed=allowed)
         .order_by(Project.key)
         .offset(offset)
         .limit(limit),
@@ -278,7 +277,7 @@ def load_sprint_hits(
     allowed: frozenset[int] | None = None,
 ) -> list[SprintHit]:
     rows = session.execute(
-        _sprint_stmt(_like_pattern(needle), project_id, allowed=allowed)
+        _sprint_stmt(needle, project_id, allowed=allowed)
         .order_by(Project.key, Sprint.id)
         .offset(offset)
         .limit(limit),
@@ -308,10 +307,7 @@ def load_user_hits(
     offset: int,
 ) -> list[UserHit]:
     rows = session.scalars(
-        _user_stmt(_like_pattern(needle))
-        .order_by(User.display_name)
-        .offset(offset)
-        .limit(limit),
+        _user_stmt(needle).order_by(User.display_name).offset(offset).limit(limit),
     ).all()
     return [UserHit(display_name=user.display_name) for user in rows]
 
@@ -390,27 +386,29 @@ def _limit[Row: tuple[Any, ...]](
 
 
 def _issue_stmt(
-    pattern: str,
+    needle: str,
     project_id: int | None,
     *,
     allowed: frozenset[int] | None,
 ) -> Select[tuple[Issue, Project]]:
-    comment_ids = select(Comment.issue_id).where(
-        Comment.body.ilike(pattern, escape="\\"),
-    )
+    matched = search.issue_text_match(needle)
+    if matched is None:
+        pattern = _like_pattern(needle)
+        comment_ids = select(Comment.issue_id).where(
+            Comment.body.ilike(pattern, escape="\\"),
+        )
+        matched = or_(
+            Issue.title.ilike(pattern, escape="\\"),
+            Issue.description.ilike(pattern, escape="\\"),
+            Issue.definition_of_done.ilike(pattern, escape="\\"),
+            Issue.location.ilike(pattern, escape="\\"),
+            _issue_key_expr().ilike(pattern, escape="\\"),
+            Issue.id.in_(comment_ids),
+        )
     stmt = (
         select(Issue, Project)
         .join(Project, Issue.project_id == Project.id)
-        .where(
-            or_(
-                Issue.title.ilike(pattern, escape="\\"),
-                Issue.description.ilike(pattern, escape="\\"),
-                Issue.definition_of_done.ilike(pattern, escape="\\"),
-                Issue.location.ilike(pattern, escape="\\"),
-                _issue_key_expr().ilike(pattern, escape="\\"),
-                Issue.id.in_(comment_ids),
-            ),
-        )
+        .where(matched)
     )
     if project_id is not None:
         stmt = stmt.where(Issue.project_id == project_id)
@@ -446,43 +444,65 @@ def _issue_snippet(
 
 
 def _project_stmt(
-    pattern: str,
+    needle: str,
     *,
     allowed: frozenset[int] | None,
 ) -> Select[tuple[Project]]:
-    stmt = select(Project).where(
-        or_(
+    matched = search.id_in_fts(
+        "projects.id",
+        "project_search",
+        needle,
+        ("key", "name", "description"),
+    )
+    if matched is None:
+        pattern = _like_pattern(needle)
+        matched = or_(
             Project.key.ilike(pattern, escape="\\"),
             Project.name.ilike(pattern, escape="\\"),
             Project.description.ilike(pattern, escape="\\"),
-        ),
-    )
+        )
+    stmt = select(Project).where(matched)
     return _limit(stmt, Project.id, allowed)
 
 
 def _sprint_stmt(
-    pattern: str,
+    needle: str,
     project_id: int | None,
     *,
     allowed: frozenset[int] | None,
 ) -> Select[tuple[Sprint, Project]]:
+    matched = search.id_in_fts(
+        "sprints.id",
+        "sprint_search",
+        needle,
+        ("name", "goal"),
+    )
+    if matched is None:
+        pattern = _like_pattern(needle)
+        matched = or_(
+            Sprint.name.ilike(pattern, escape="\\"),
+            Sprint.goal.ilike(pattern, escape="\\"),
+        )
     stmt = (
         select(Sprint, Project)
         .join(Project, Sprint.project_id == Project.id)
-        .where(
-            or_(
-                Sprint.name.ilike(pattern, escape="\\"),
-                Sprint.goal.ilike(pattern, escape="\\"),
-            ),
-        )
+        .where(matched)
     )
     if project_id is not None:
         stmt = stmt.where(Sprint.project_id == project_id)
     return _limit(stmt, Sprint.project_id, allowed)
 
 
-def _user_stmt(pattern: str) -> Select[tuple[User]]:
-    return select(User).where(User.display_name.ilike(pattern, escape="\\"))
+def _user_stmt(needle: str) -> Select[tuple[User]]:
+    matched = search.id_in_fts(
+        "users.id",
+        "user_search",
+        needle,
+        ("display_name",),
+    )
+    if matched is None:
+        matched = User.display_name.ilike(_like_pattern(needle), escape="\\")
+    return select(User).where(matched)
 
 
 def _contains(haystack: str, needle: str) -> bool:

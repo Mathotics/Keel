@@ -2,7 +2,7 @@ import getpass
 from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import Comment, Issue, User, UserPermission, UserRole
@@ -36,8 +36,27 @@ class UnsetType:
 UNSET = UnsetType()
 
 
-def list_users(session: Session) -> Sequence[User]:
-    return session.scalars(select(User).order_by(User.display_name)).all()
+def list_users(
+    session: Session,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> Sequence[User]:
+    from keel.services.paging import window
+
+    return session.scalars(
+        window(_users_stmt(), limit=limit, offset=offset),
+    ).all()
+
+
+def count_users(session: Session) -> int:
+    from keel.services.paging import count_rows
+
+    return count_rows(session, _users_stmt())
+
+
+def _users_stmt() -> Select[tuple[User]]:
+    return select(User).order_by(User.display_name)
 
 
 def first_user(session: Session) -> User | None:

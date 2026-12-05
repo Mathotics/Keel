@@ -1,8 +1,9 @@
 from collections.abc import Sequence
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from keel.api.paging import PageDep, set_page_headers
 from keel.api.v1.deps import ActingUserDep, SessionDep
 from keel.api.v1.guards import (
     AccessDep,
@@ -73,6 +74,8 @@ def _reads(
 def list_issues(
     project_id: int,
     session: SessionDep,
+    response: Response,
+    page: PageDep,
     type: IssueType | None = Query(default=None),
     status_: IssueStatus | None = Query(default=None, alias="status"),
     priority: IssuePriority | None = Query(default=None),
@@ -84,20 +87,28 @@ def list_issues(
     unlabeled: bool = Query(default=False),
 ) -> list[IssueRead]:
     project = project_service.get_project(session, project_id)
+    filters = IssueFilters(
+        type=type,
+        status=status_,
+        priority=priority,
+        assignee_id=assignee_id,
+        parent_id=parent_id,
+        sprint_id=sprint_id,
+        unscheduled=unscheduled,
+        label=_normalized_label(label),
+        unlabeled=unlabeled,
+    )
+    set_page_headers(
+        response,
+        total=issue_service.count_issues(session, project.id, filters),
+        page=page,
+    )
     found = issue_service.list_issues(
         session,
         project.id,
-        IssueFilters(
-            type=type,
-            status=status_,
-            priority=priority,
-            assignee_id=assignee_id,
-            parent_id=parent_id,
-            sprint_id=sprint_id,
-            unscheduled=unscheduled,
-            label=_normalized_label(label),
-            unlabeled=unlabeled,
-        ),
+        filters,
+        limit=page.limit,
+        offset=page.offset,
     )
     return _reads(session, found, project)
 
@@ -110,14 +121,21 @@ def list_issues(
 def list_completion_times(
     project_id: int,
     session: SessionDep,
+    response: Response,
+    page: PageDep,
 ) -> list[CompletionTimeRead]:
-    """When each Done issue in the project was completed, in one query."""
+    """When each Done issue in the project was completed, one page at a time."""
     project = project_service.get_project(session, project_id)
-    found = issue_service.list_issues(session, project.id, IssueFilters())
-    times = history_service.completion_times(session, found)
+    times, total = history_service.page_completion_times(
+        session,
+        project.id,
+        limit=page.limit,
+        offset=page.offset,
+    )
+    set_page_headers(response, total=total, page=page)
     return [
         CompletionTimeRead(issue_id=issue_id, completed_at=moment)
-        for issue_id, moment in sorted(times.items())
+        for issue_id, moment in times
     ]
 
 
@@ -193,11 +211,26 @@ def read_issue(issue_id: int, session: SessionDep) -> IssueRead:
     response_model=list[HistoryEventRead],
     dependencies=[Depends(require_issue(Permission.VIEW_ISSUES))],
 )
-def read_history(issue_id: int, session: SessionDep) -> list[HistoryEventRead]:
+def read_history(
+    issue_id: int,
+    session: SessionDep,
+    response: Response,
+    page: PageDep,
+) -> list[HistoryEventRead]:
     """Field changes for one issue, oldest first."""
+    set_page_headers(
+        response,
+        total=history_service.count_history(session, issue_id),
+        page=page,
+    )
     return [
         HistoryEventRead.model_validate(event)
-        for event in history_service.list_history(session, issue_id)
+        for event in history_service.list_history(
+            session,
+            issue_id,
+            limit=page.limit,
+            offset=page.offset,
+        )
     ]
 
 

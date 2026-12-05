@@ -1,7 +1,7 @@
 # ADR 010: One versioned JSON API with coded domain errors
 
 * **Status:** Accepted
-* **Date:** 2026-08-31
+* **Date:** 2026-12-05
 
 ## Background
 
@@ -35,7 +35,7 @@ There is also a shape question. Every issue belongs to exactly one project ([ADR
 ### Out-of-Scope
 
 - Authentication and authorization on the API; see [ADR 011](ambient-identity.md).
-- Pagination, rate limiting, and caching headers, all disproportionate at one to three users.
+- Rate limiting and caching headers. Pagination of the long JSON collections is decided in [Page JSON collections and index search text](paged-json-collections.md).
 - Hypermedia controls or a schema negotiation mechanism beyond the generated OpenAPI document.
 - Long-lived API stability guarantees; v1 may change until it is released.
 - A second API version.

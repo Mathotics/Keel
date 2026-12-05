@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Response, status
 
+from keel.api.paging import PageDep, set_page_headers
 from keel.api.v1.deps import ActingUserDep, SessionDep
 from keel.db.models import Notice
 from keel.domain.enums import NotificationType
@@ -50,8 +51,27 @@ def _preference(choice: PreferenceChoice) -> PreferenceRead:
 
 
 @router.get("", response_model=list[NoticeRead])
-def list_notifications(session: SessionDep, acting: ActingUserDep) -> list[NoticeRead]:
-    notices = notification_service.list_notices(session, _user(acting))
+def list_notifications(
+    session: SessionDep,
+    acting: ActingUserDep,
+    response: Response,
+    page: PageDep,
+) -> list[NoticeRead]:
+    recipient_id = _user(acting)
+    set_page_headers(
+        response,
+        total=notification_service.count_notices(session, recipient_id),
+        page=page,
+    )
+    response.headers["X-Has-Unread"] = (
+        "1" if notification_service.has_unread(session, recipient_id) else "0"
+    )
+    notices = notification_service.list_notices(
+        session,
+        recipient_id,
+        limit=page.limit,
+        offset=page.offset,
+    )
     return [_notice(notice) for notice in notices]
 
 

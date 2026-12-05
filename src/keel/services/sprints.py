@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import Issue, Project, Sprint
@@ -31,14 +31,37 @@ def list_sprints(
     session: Session,
     project_id: int,
     state: SprintState | None = None,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> Sequence[Sprint]:
+    from keel.services.paging import window
+
     project_service.get_project(session, project_id)
+    return session.scalars(
+        window(_sprints_stmt(project_id, state), limit=limit, offset=offset),
+    ).all()
+
+
+def count_sprints(
+    session: Session,
+    project_id: int,
+    state: SprintState | None = None,
+) -> int:
+    from keel.services.paging import count_rows
+
+    project_service.get_project(session, project_id)
+    return count_rows(session, _sprints_stmt(project_id, state))
+
+
+def _sprints_stmt(
+    project_id: int,
+    state: SprintState | None,
+) -> Select[tuple[Sprint]]:
     query = select(Sprint).where(Sprint.project_id == project_id)
     if state is not None:
         query = query.where(Sprint.state == state)
-    return session.scalars(
-        query.order_by(Sprint.starts_on.asc().nulls_last(), Sprint.id),
-    ).all()
+    return query.order_by(Sprint.starts_on.asc().nulls_last(), Sprint.id)
 
 
 def list_assignable_sprints(

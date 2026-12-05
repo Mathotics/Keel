@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from keel.api.paging import PageDep, set_page_headers
 from keel.api.v1.deps import ActingUserDep, SessionDep
 from keel.api.v1.guards import require_project, require_sprint
 from keel.db.models import Sprint
@@ -47,11 +48,24 @@ def _detail(session: Session, sprint: Sprint) -> SprintDetailRead:
 def list_sprints(
     project_id: int,
     session: SessionDep,
+    response: Response,
+    page: PageDep,
     state: SprintState | None = Query(default=None),
 ) -> list[SprintRead]:
+    set_page_headers(
+        response,
+        total=sprint_service.count_sprints(session, project_id, state),
+        page=page,
+    )
     return [
         SprintRead.of(sprint)
-        for sprint in sprint_service.list_sprints(session, project_id, state)
+        for sprint in sprint_service.list_sprints(
+            session,
+            project_id,
+            state,
+            limit=page.limit,
+            offset=page.offset,
+        )
     ]
 
 

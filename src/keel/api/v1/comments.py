@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 
+from keel.api.paging import PageDep, set_page_headers
 from keel.api.v1.deps import ActingUserDep, SessionDep
 from keel.api.v1.guards import require_comment_delete, require_issue
 from keel.domain.access import Permission
@@ -14,10 +15,25 @@ router = APIRouter(tags=["comments"])
     response_model=list[CommentRead],
     dependencies=[Depends(require_issue(Permission.VIEW_ISSUES))],
 )
-def list_comments(issue_id: int, session: SessionDep) -> list[CommentRead]:
+def list_comments(
+    issue_id: int,
+    session: SessionDep,
+    response: Response,
+    page: PageDep,
+) -> list[CommentRead]:
+    set_page_headers(
+        response,
+        total=comment_service.count_comments(session, issue_id),
+        page=page,
+    )
     return [
         CommentRead.of(comment)
-        for comment in comment_service.list_comments(session, issue_id)
+        for comment in comment_service.list_comments(
+            session,
+            issue_id,
+            limit=page.limit,
+            offset=page.offset,
+        )
     ]
 
 

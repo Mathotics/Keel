@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
+from keel.api.paging import PageDep, set_page_headers
 from keel.api.v1.deps import ActingUserDep, SessionDep
 from keel.api.v1.guards import require_issue, require_project, require_series
 from keel.db.models import Series
@@ -29,9 +30,25 @@ router = APIRouter(tags=["series"])
     response_model=list[SeriesRead],
     dependencies=[Depends(require_project(Permission.VIEW_SCHEDULES))],
 )
-def list_series(project_id: int, session: SessionDep) -> list[SeriesRead]:
+def list_series(
+    project_id: int,
+    session: SessionDep,
+    response: Response,
+    page: PageDep,
+) -> list[SeriesRead]:
+    set_page_headers(
+        response,
+        total=series_service.count_series(session, project_id),
+        page=page,
+    )
     return [
-        _read(session, item) for item in series_service.list_series(session, project_id)
+        _read(session, item)
+        for item in series_service.list_series(
+            session,
+            project_id,
+            limit=page.limit,
+            offset=page.offset,
+        )
     ]
 
 

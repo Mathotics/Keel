@@ -25,7 +25,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { loadBacklog, loadBoards, loadCalendarIssues, loadCatalog, loadCompletedAt, loadGanttLinks, loadInboxIssues, loadIssueDetail, loadProfile, loadProjectSprints, loadSnapshots, login, read, renameLabel, requestPasswordReset, requestUsername, revokeToken, send } from "./src/api";
+import { loadBacklog, loadBoards, loadCalendarIssues, loadCatalog, loadCompletedAt, loadGanttLinks, loadInboxIssues, loadIssueDetail, loadProfile, loadProjectSprints, loadSnapshots, login, read, readAll, renameLabel, requestPasswordReset, requestUsername, revokeToken, send } from "./src/api";
 import { backlogView } from "./src/backlog";
 import { boardView } from "./src/board";
 import { calendarView, focusForView, moveFocus } from "./src/calendar";
@@ -839,7 +839,7 @@ export default function App() {
       return saved;
     }
     try {
-      const server = await read(person.origin, person.token, "/api/v1/notifications");
+      const server = await readAll(person.origin, person.token, "/api/v1/notifications");
       const live = mergeInbox(cached, server, true);
       await AsyncStorage.setItem(key, JSON.stringify(live));
       setNotices(live);
@@ -1815,7 +1815,7 @@ export default function App() {
     }
     setScheduleProjectId(project.id);
     try {
-      const series = await read(
+      const series = await readAll(
         currentAccount.origin,
         currentAccount.token,
         `/api/v1/projects/${project.id}/series`,
@@ -2103,7 +2103,7 @@ export default function App() {
     if (assignee && !draft.keepAssignee) {
       let people = library.people || [];
       if (!people.length && !offline) {
-        people = await read(account.origin, account.token, "/api/v1/users");
+        people = await readAll(account.origin, account.token, "/api/v1/users");
       }
       const found = (people || []).find(
         (person) => String(person.display_name || "").toLowerCase() === assignee.toLowerCase(),
@@ -2128,7 +2128,7 @@ export default function App() {
         const projects = await read(account.origin, account.token, "/api/v1/projects");
         const project = (projects || []).find((item) => String(item.key).toUpperCase() === parts.key);
         const issues = project
-          ? await read(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
+          ? await readAll(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
           : [];
         const found = (issues || []).find((item) => Number(item.number) === parts.number);
         parent = found ? found.id : null;
@@ -2148,7 +2148,7 @@ export default function App() {
     }
     let people = library.people || [];
     if (!people.length && !offline) {
-      people = await read(account.origin, account.token, "/api/v1/users");
+      people = await readAll(account.origin, account.token, "/api/v1/users");
     }
     const found = (people || []).find(
       (person) => String(person.display_name || "").toLowerCase() === assignee.toLowerCase(),
@@ -4205,7 +4205,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         type: issue.raw.type,
         projectId: project.id,
       }));
-    read(account.origin, account.token, `/api/v1/projects/${project.id}/sprints`)
+    readAll(account.origin, account.token, `/api/v1/projects/${project.id}/sprints`)
       .then((rows) => {
         if (!active) {
           return;
@@ -4217,7 +4217,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
           setSprints(sprintsForCreate(null, project, seed));
         }
       });
-    read(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
+    readAll(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
       .then((rows) => {
         if (!active) {
           return;
@@ -4643,7 +4643,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       return undefined;
     }
     let active = true;
-    read(account.origin, account.token, `/api/v1/projects/${project.id}/sprints`)
+    readAll(account.origin, account.token, `/api/v1/projects/${project.id}/sprints`)
       .then((rows) => {
         if (!active) {
           return;
@@ -4678,7 +4678,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       return undefined;
     }
     let active = true;
-    read(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
+    readAll(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
       .then((rows) => {
         if (!active) {
           return;
@@ -4985,7 +4985,7 @@ function RecipeFields({
       return undefined;
     }
     let active = true;
-    read(account.origin, account.token, `/api/v1/projects/${projectId}/issues`)
+    readAll(account.origin, account.token, `/api/v1/projects/${projectId}/issues`)
       .then((rows) => {
         if (!active) {
           return;

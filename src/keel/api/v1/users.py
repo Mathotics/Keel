@@ -1,5 +1,6 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
+from keel.api.paging import PageDep, set_page_headers
 from keel.api.v1.deps import ActingUserDep, SessionDep
 from keel.api.v1.guards import AccessDep
 from keel.domain.access import Permission
@@ -13,8 +14,24 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.get("", response_model=list[UserRead])
-def list_users(session: SessionDep) -> list[UserRead]:
-    return [UserRead.model_validate(user) for user in user_service.list_users(session)]
+def list_users(
+    session: SessionDep,
+    response: Response,
+    page: PageDep,
+) -> list[UserRead]:
+    set_page_headers(
+        response,
+        total=user_service.count_users(session),
+        page=page,
+    )
+    return [
+        UserRead.model_validate(user)
+        for user in user_service.list_users(
+            session,
+            limit=page.limit,
+            offset=page.offset,
+        )
+    ]
 
 
 @router.post("", response_model=UserRead, status_code=status.HTTP_201_CREATED)

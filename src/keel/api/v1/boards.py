@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
+from keel.api.paging import PageDep, set_page_headers
 from keel.api.v1.deps import SessionDep
 from keel.api.v1.guards import require_project
 from keel.domain.access import Permission
@@ -25,6 +26,8 @@ router = APIRouter(tags=["boards"])
 def read_board(
     project_id: int,
     session: SessionDep,
+    response: Response,
+    page: PageDep,
     types: list[IssueType] = Query(default=[], alias="type"),
     assignee: str | None = Query(default=None),
     sprint: str | None = Query(default=None),
@@ -33,6 +36,21 @@ def read_board(
     assignee_id, unassigned = board_service.parse_assignee_filter(assignee)
     sprint_id, unscheduled = board_service.parse_sprint_filter(sprint)
     label_name, unlabeled = board_service.parse_label_filter(label)
+    set_page_headers(
+        response,
+        total=board_service.count_board(
+            session,
+            project_id,
+            types,
+            assignee_id=assignee_id,
+            unassigned=unassigned,
+            sprint_id=sprint_id,
+            unscheduled=unscheduled,
+            label=label_name,
+            unlabeled=unlabeled,
+        ),
+        page=page,
+    )
     board = board_service.project_board(
         session,
         project_id,
@@ -43,6 +61,8 @@ def read_board(
         unscheduled=unscheduled,
         label=label_name,
         unlabeled=unlabeled,
+        limit=page.limit,
+        offset=page.offset,
     )
     if board.project is None:
         raise RuntimeError("A project board always belongs to a project.")
@@ -92,9 +112,24 @@ def _column_reads(
     response_model=list[IssueRead],
     dependencies=[Depends(require_project(Permission.VIEW_BACKLOG))],
 )
-def read_backlog(project_id: int, session: SessionDep) -> list[IssueRead]:
+def read_backlog(
+    project_id: int,
+    session: SessionDep,
+    response: Response,
+    page: PageDep,
+) -> list[IssueRead]:
     project = project_service.get_project(session, project_id)
-    items = backlog_service.project_backlog(session, project.id)
+    set_page_headers(
+        response,
+        total=backlog_service.count_backlog(session, project.id),
+        page=page,
+    )
+    items = backlog_service.project_backlog(
+        session,
+        project.id,
+        limit=page.limit,
+        offset=page.offset,
+    )
     names = label_service.names_for_issues(
         session,
         [item.issue.id for item in items],
