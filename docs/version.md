@@ -11,3 +11,5 @@ When no version tag exists yet, that merge publishes the release named in [`.git
 See [Version from git tags](adr/version-from-git-tags.md).
 
 The web footer still shows `Keel` plus that version. See [Persistent version footer](adr/persistent-version-footer.md).
+
+The Android release uses the same tag. `scripts/build-android.ps1` sets the APK version name to `MAJOR.MINOR.PATCH` and the Android version code to `major * 1000000 + minor * 1000 + patch`. Minor and patch stay below 1000 so those codes stay in order. The numbers are written only into the build, not back into git.

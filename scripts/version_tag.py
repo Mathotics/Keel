@@ -163,6 +163,39 @@ def local_hash(version: object) -> str:
     return f"+{short}"
 
 
+def android_version_code(major: int, minor: int, patch: int) -> int:
+    """Integer Android requires, ordered the same way as the version tag.
+
+    Minor and patch stay below 1000 so a patch bump cannot pass the next minor,
+    and a minor bump cannot pass the next major. Zero is rejected because
+    Android treats a version code of 0 as unset.
+    """
+    if major < 0 or minor < 0 or patch < 0:
+        raise ValueError("version parts must be zero or greater")
+    if minor > 999 or patch > 999:
+        raise ValueError("minor and patch must stay below 1000")
+    code = major * 1_000_000 + minor * 1_000 + patch
+    if code < 1 or code > 2_100_000_000:
+        raise ValueError("Android version code is out of range")
+    return code
+
+
+def android_identifiers(root: Path | None = None) -> tuple[str, int]:
+    """Version name and version code for the APK built from this checkout."""
+    text = scm_version(root)
+    match = re.match(r"(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)\+", text)
+    if match is None:
+        raise SystemExit("version did not start with MAJOR.MINOR.PATCH")
+    major = int(match.group("major"))
+    minor = int(match.group("minor"))
+    patch = int(match.group("patch"))
+    try:
+        code = android_version_code(major, minor, patch)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    return f"{major}.{minor}.{patch}", code
+
+
 def scm_version(root: Path | None = None) -> str:
     """Version string for this checkout.
 
@@ -389,6 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "command",
         choices=(
+            "android",
             "check-labels",
             "describe",
             "ensure-local",
@@ -399,6 +433,11 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     args = parser.parse_args(argv)
+    if args.command == "android":
+        name, code = android_identifiers()
+        print(name)
+        print(code)
+        return 0
     if args.command == "check-labels":
         return check_labels()
     if args.command == "describe":
