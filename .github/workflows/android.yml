@@ -1,0 +1,71 @@
+# Phone release. Deploy does not wait on this workflow. A failure here
+# must not stop production.
+name: Android
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish Android release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the version reader
+        run: python -m pip install "setuptools-scm==10.3.4"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Prepare the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEEL_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PATH: ${{ runner.temp }}/keel-release.keystore
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "KEEL_ANDROID_KEYSTORE_BASE64 is not set" >&2
+            exit 1
+          fi
+          python -c "import base64, os, pathlib; pathlib.Path(os.environ['KEYSTORE_PATH']).write_bytes(base64.b64decode(os.environ['KEYSTORE_BASE64']))"
+      - name: Build the release APK
+        env:
+          KEEL_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/keel-release.keystore
+          KEEL_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEEL_ANDROID_KEYSTORE_PASSWORD }}
+          KEEL_ANDROID_KEY_ALIAS: ${{ secrets.KEEL_ANDROID_KEY_ALIAS }}
+          KEEL_ANDROID_KEY_PASSWORD: ${{ secrets.KEEL_ANDROID_KEY_PASSWORD }}
+        run: pwsh -File ./scripts/build-android.ps1 -Destination "$RUNNER_TEMP/keel-shell.apk"
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK: ${{ runner.temp }}/keel-shell.apk
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          title="Keel ${tag#v}"
+          notes="Android release for ${tag}. Production deploy does not wait on this build."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${APK}#keel-shell.apk" --clobber
+          else
+            gh release create "$tag" "${APK}#keel-shell.apk" --title "$title" --notes "$notes"
+          fi

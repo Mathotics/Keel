@@ -152,6 +152,32 @@ keel db restore path/to/copy.db
 keel db restore --yes path/to/copy.db
 ```
 
+Replace this worktree's private database with sample data for the phone emulator. The command only touches `.local/keel.db`. Sign in as `keel` / `keel`. Without `--yes` it prints the path and leaves the file alone.
+
+```powershell
+keel db sample
+keel db sample --yes
+```
+
+### Android emulator
+
+Check a `mobile/` change on the Medium Phone emulator (`Medium_Phone_API_37.0`) before treating it as done. Launch the emulator, serve this checkout on every interface, then install the debug app. If that emulator is already running, the launch script leaves it alone. From the emulator, this computer is `http://10.0.2.2:8000`. Sign in as `keel` / `keel`. The address field's placeholder is the Pi; replace it for this loop.
+
+```powershell
+scripts\launch-emulator.bat
+```
+
+```powershell
+python -m keel serve --host 0.0.0.0 --reload
+```
+
+```powershell
+cd mobile
+npm run android
+```
+
+JavaScript edits reload through the Metro process that command starts. Native modules and `app.json` need the command again. `scripts\build-android.ps1` builds the release APK for a real phone and is not this loop. Push, biometrics, and exact alarms still need a phone.
+
 Point `KEEL_DATABASE_URL` at another file when you want the database somewhere else. Use three slashes before a Windows path and four before a Linux absolute path:
 
 ```text
@@ -280,6 +306,8 @@ PY
 Deploy does not overwrite an existing `keel.env`. Each person also needs an email on their profile. A profile that still has none can sign in, and a reset for that username sends nothing until they save an address. The link in the reset message is the URL that request came in on, plus `/reset-password`, so request it through the same host and port the phone or browser will open.
 
 Later updates are [`scripts/deploy-prod.sh`](scripts/deploy-prod.sh), invoked by the Deploy workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) after CI on `main` succeeds. Do not put VPN hostnames or addresses in this repository.
+
+A version tag pushed to GitHub starts a separate Android workflow, [`.github/workflows/android.yml`](.github/workflows/android.yml). It runs [`scripts/build-android.ps1`](scripts/build-android.ps1) and attaches `keel-shell.apk` to that tag's GitHub release. Deploy does not wait on it, and a failed phone build does not stop production. The workflow needs these repository secrets: `KEEL_ANDROID_KEYSTORE_BASE64` (base64 of the release keystore), `KEEL_ANDROID_KEYSTORE_PASSWORD`, `KEEL_ANDROID_KEY_ALIAS`, and `KEEL_ANDROID_KEY_PASSWORD`. Locally the same script still reads `%LOCALAPPDATA%\Keel\android-signing.env` and writes `%LOCALAPPDATA%\Keel\keel-shell.apk`. The APK version comes from the git tag.
 
 A Backup workflow on the same Pi copies the live database onto `/mnt/library_backup`. Daily `keel.db` runs at 08:00 UTC, weekly `keel-weekly.db` on Sunday at 08:05 UTC, and monthly `keel-monthly.db` on the 1st at 08:10 UTC. Each file is replaced on the next run of that cadence. Restore one of those files with `keel db restore --yes` and its path, then restart `keel serve`.
 

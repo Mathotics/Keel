@@ -1,7 +1,7 @@
 # Version from git tags
 
 * **Status:** Accepted
-* **Date:** 2026-11-06
+* **Date:** 2026-12-05
 
 ## Background
 
@@ -9,7 +9,7 @@ Keel already shows a product version in the web footer as `Keel` plus the runnin
 
 This record replaces the rule in the persistent version footer that `[project].version` in `pyproject.toml` is the only written version. The footer itself stays.
 
-The product also has a phone app with a separate version. This decision leaves that version where it is.
+The product also has a phone app. As of 2026-12-05 the release APK takes its version name and version code from these same tags. The numbers are applied when `scripts/build-android.ps1` runs and are not written back into the repository.
 
 ## Problem Statement
 
@@ -41,7 +41,6 @@ People cannot tell a new build of Keel from an old one, because nothing advances
 
 ### Out-of-Scope
 
-- The phone app version.
 - Pull requests that do not target the default branch.
 - Direct pushes to the default branch.
 - Pre-release, post, and dev releases as a product channel.
@@ -84,7 +83,8 @@ People cannot tell a new build of Keel from an old one, because nothing advances
 * **May** leave all bump labels off a pull request that targets the default branch.
 * **Must Not** increment more than one of major, minor, or patch for a single merge.
 * **Must Not** store a second copy of the current version, including a literal in `pyproject.toml`, Python, HTML, tests, or docs.
-* **Must Not** bump the phone app version in this story.
+* **Must** set the Android release version name to the tag's `MAJOR.MINOR.PATCH` and its version code to `major * 1000000 + minor * 1000 + patch` at build time. Minor and patch stay below 1000.
+* **Must Not** store that phone version in a source file.
 * **Must Not** bump on a pull request that targets some other branch. The bump-label check does not block that pull request.
 * **Must Not** bump on a direct push.
 * **Must Not** publish a version string that violates PEP 440.
@@ -92,7 +92,7 @@ People cannot tell a new build of Keel from an old one, because nothing advances
 ## Consequences
 
 * **Good:** Each merge to the default branch has one tag. The footer shows that tag plus the commit hash. A pull request with two bump labels cannot merge. Authors who do not label still get a minor bump.
-* **Bad:** `pyproject.toml` no longer contains a version line a person can read. Seeing a new version locally means the clone has the tag and the package metadata has been refreshed. The phone app can show a different version from the site.
+* **Bad:** `pyproject.toml` no longer contains a version line a person can read. Seeing a new version locally means the clone has the tag and the package metadata has been refreshed. An APK built from a commit that is not the tagged commit still shows that tag's three numbers.
 * **Risk:** If the app is built before the new tag exists, the footer can show the previous numbers. PEP 440 treats the local hash as part of version ordering, so two builds of the same three numbers are not equal.
 
 The label check, the tag written on merge, and reading that version from git are ready to implement. No further architecture pass is required. The new tag must exist before the running app’s version is baked, including production deploy.
@@ -101,7 +101,7 @@ The label check, the tag written on merge, and reading that version from git are
 
 ### Technical Stack and Architecture
 
-This touches GitHub pull request labels, the status check on pull requests into the default branch, the merge workflow that writes the tag, `setuptools-scm` reading git into package metadata, and the existing web footer plus application version in `src/keel/version.py` and `src/keel/web/templates/base.html`. Production deploy must install a tree that already has the new tag. The phone app is unchanged.
+This touches GitHub pull request labels, the status check on pull requests into the default branch, the merge workflow that writes the tag, `setuptools-scm` reading git into package metadata, and the existing web footer plus application version in `src/keel/version.py` and `src/keel/web/templates/base.html`. Production deploy must install a tree that already has the new tag. The Android release workflow reads the same tag when it builds the APK and does not gate that deploy.
 
 No new service or data model is proposed. The sequencing detail that remains is making the existing deploy wait until the tag is present.
 

@@ -27,6 +27,11 @@ from keel.db.worktree import prepare_worktree_database
 from keel.domain.errors import DomainError, NotFoundError
 from keel.services import auth as auth_service
 from keel.services import users as user_service
+from keel.services.sample import (
+    SampleDatabaseError,
+    install_worktree_sample,
+    worktree_sample_path,
+)
 from keel.settings import KeelSettings, get_settings
 
 STALE_SCHEMA = (
@@ -101,6 +106,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--empty-database",
         action="store_true",
         help="Create an empty database even when the shared one can be copied",
+    )
+    sample = database_commands.add_parser(
+        "sample",
+        help="Replace the worktree database with sample data",
+    )
+    sample.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Replace .local/keel.db. Without this, the file is left as it is",
     )
 
     people = subparsers.add_parser("users", help="Manage sign-in for people")
@@ -209,6 +224,34 @@ def db_prepare_worktree(force_empty: bool) -> int:
     return prepare_worktree_database(Path.cwd(), force_empty=force_empty)
 
 
+def db_sample(confirmed: bool) -> int:
+    url = get_settings().resolved_database_url()
+    if not confirmed:
+        try:
+            path = worktree_sample_path(Path.cwd(), url)
+        except SampleDatabaseError as error:
+            print(error.message, file=sys.stderr)
+            return 1
+        print(
+            "This replaces the worktree database at "
+            f"{path} with the sample data. Re-run with --yes to replace it."
+        )
+        return 1
+    try:
+        report = install_worktree_sample(Path.cwd(), url)
+    except SampleDatabaseError as error:
+        print(error.message, file=sys.stderr)
+        return 1
+    print(f"Replaced {report.path} with the sample database.")
+    print("Sign in as keel / keel.")
+    print(
+        f"People: {report.people}. Projects: {report.projects}. "
+        f"Sprints: {report.sprints}. Issues: {report.issues}. "
+        f"Schedules: {report.series}."
+    )
+    return 0
+
+
 def database(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if args.db_command == "upgrade":
         return db_upgrade()
@@ -220,7 +263,11 @@ def database(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         return db_restore(args.source, args.yes)
     if args.db_command == "prepare-worktree":
         return db_prepare_worktree(args.empty_database)
-    parser.error("usage: keel db {upgrade,revision,backup,restore,prepare-worktree}")
+    if args.db_command == "sample":
+        return db_sample(args.yes)
+    parser.error(
+        "usage: keel db {upgrade,revision,backup,restore,prepare-worktree,sample}"
+    )
     return 2
 
 

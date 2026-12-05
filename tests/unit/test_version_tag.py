@@ -88,6 +88,27 @@ def test_plan_publish_introduces_without_bump_and_then_bumps() -> None:
     )
 
 
+def test_android_version_code_follows_the_tag() -> None:
+    code = version_tag.android_version_code
+    assert code(0, 20, 0) == 20_000
+    assert code(0, 20, 1) > code(0, 20, 0)
+    assert code(0, 21, 0) > code(0, 20, 999)
+    assert code(1, 0, 0) > code(0, 999, 999)
+
+
+def test_android_version_code_rejects_a_part_that_would_collapse() -> None:
+    with pytest.raises(ValueError):
+        version_tag.android_version_code(0, 0, 0)
+    with pytest.raises(ValueError):
+        version_tag.android_version_code(0, 1000, 0)
+
+
+def test_android_identifiers_use_the_reachable_tag(tmp_path: Path) -> None:
+    root = _repo(tmp_path / "repo")
+    _git(root, "tag", "v1.4.8")
+    assert version_tag.android_identifiers(root) == ("1.4.8", 1_004_008)
+
+
 def test_initial_version_file_is_a_release() -> None:
     text = (ROOT / ".github" / "initial-version").read_text(encoding="utf-8").strip()
     assert version_tag.RELEASE.match(text)
