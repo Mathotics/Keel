@@ -158,6 +158,8 @@ def project_board(
     label: str | None = None,
     unlabeled: bool = False,
     filters: IssueFilters | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> Board:
     """Group a project's issues by status in workflow order.
 
@@ -170,7 +172,75 @@ def project_board(
     row per sprint without a second query.
     """
     project = project_service.get_project(session, project_id)
-    chosen = filters or IssueFilters(
+    chosen = _board_issue_filters(
+        types,
+        assignee_id=assignee_id,
+        unassigned=unassigned,
+        sprint_id=sprint_id,
+        unscheduled=unscheduled,
+        label=label,
+        unlabeled=unlabeled,
+        filters=filters,
+    )
+    found = issue_service.list_issues(
+        session,
+        project.id,
+        chosen,
+        limit=limit,
+        offset=offset,
+    )
+    lane_limit, sprint_ids, include_unscheduled = _lane_limit(chosen)
+    return _board_from_issues(
+        session,
+        found,
+        project=project,
+        sprints=sprint_service.list_sprints(session, project.id),
+        limit_sprints=lane_limit,
+        sprint_ids=sprint_ids,
+        include_unscheduled=include_unscheduled,
+    )
+
+
+def count_board(
+    session: Session,
+    project_id: int,
+    types: Sequence[IssueType] = (),
+    *,
+    assignee_id: int | None = None,
+    unassigned: bool = False,
+    sprint_id: int | None = None,
+    unscheduled: bool = False,
+    label: str | None = None,
+    unlabeled: bool = False,
+    filters: IssueFilters | None = None,
+) -> int:
+    """How many cards the project board would show before paging."""
+    project = project_service.get_project(session, project_id)
+    chosen = _board_issue_filters(
+        types,
+        assignee_id=assignee_id,
+        unassigned=unassigned,
+        sprint_id=sprint_id,
+        unscheduled=unscheduled,
+        label=label,
+        unlabeled=unlabeled,
+        filters=filters,
+    )
+    return issue_service.count_issues(session, project.id, chosen)
+
+
+def _board_issue_filters(
+    types: Sequence[IssueType],
+    *,
+    assignee_id: int | None,
+    unassigned: bool,
+    sprint_id: int | None,
+    unscheduled: bool,
+    label: str | None,
+    unlabeled: bool,
+    filters: IssueFilters | None,
+) -> IssueFilters:
+    return filters or IssueFilters(
         types=tuple(types),
         assignee_id=assignee_id,
         unassigned=unassigned,
@@ -179,17 +249,6 @@ def project_board(
         label=label,
         unlabeled=unlabeled,
         hide_closed_in_completed_sprints=True,
-    )
-    found = issue_service.list_issues(session, project.id, chosen)
-    limit, sprint_ids, include_unscheduled = _lane_limit(chosen)
-    return _board_from_issues(
-        session,
-        found,
-        project=project,
-        sprints=sprint_service.list_sprints(session, project.id),
-        limit_sprints=limit,
-        sprint_ids=sprint_ids,
-        include_unscheduled=include_unscheduled,
     )
 
 

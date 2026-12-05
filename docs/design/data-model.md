@@ -293,6 +293,8 @@ One row per signed-in HTTP request ([Log tracker](../adr/log-tracker.md)). The p
 
 Indexes: `ix_request_logs_created_id` on (`created_at`, `id`), `ix_request_logs_user_created` on (`user_id`, `created_at`). `actor_name` is a snapshot so a later rename does not rewrite old lines.
 
+Substring search uses FTS5 trigram virtual tables, kept in step with the source rows by triggers ([Page JSON collections and index search text](../adr/paged-json-collections.md)): `issue_search` (title, description, definition of done, location, issue key), `comment_search` (body, plus the issue id), `project_search`, `sprint_search`, `user_search`, and `request_log_search` (path). A needle shorter than three characters still uses `LIKE`.
+
 ### labels
 
 | Column | Type | Constraints |

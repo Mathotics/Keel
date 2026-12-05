@@ -124,20 +124,37 @@ def list_issues(
     limit: int | None = None,
     offset: int = 0,
 ) -> Sequence[Issue]:
-    query = select(Issue)
+    from keel.services.paging import window
+
+    query = _filtered_issues(project_id, filters)
     if project_id is not None:
-        query = query.where(Issue.project_id == project_id).order_by(Issue.number)
+        query = query.order_by(Issue.number)
     else:
         query = query.join(Project, Issue.project_id == Project.id).order_by(
             Project.key,
             Issue.number,
         )
-    query = _apply_filters(query, filters or IssueFilters())
-    if offset:
-        query = query.offset(offset)
-    if limit is not None:
-        query = query.limit(limit)
-    return session.scalars(query).all()
+    return session.scalars(window(query, limit=limit, offset=offset)).all()
+
+
+def count_issues(
+    session: Session,
+    project_id: int | None = None,
+    filters: IssueFilters | None = None,
+) -> int:
+    from keel.services.paging import count_rows
+
+    return count_rows(session, _filtered_issues(project_id, filters))
+
+
+def _filtered_issues(
+    project_id: int | None,
+    filters: IssueFilters | None,
+) -> Select[tuple[Issue]]:
+    query = select(Issue)
+    if project_id is not None:
+        query = query.where(Issue.project_id == project_id)
+    return _apply_filters(query, filters or IssueFilters())
 
 
 def list_issues_globally(session: Session) -> Sequence[Issue]:

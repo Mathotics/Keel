@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import Issue
@@ -16,17 +16,19 @@ class BacklogItem:
     unresolved_blockers: int
 
 
-def project_backlog(session: Session, project_id: int) -> Sequence[BacklogItem]:
+def project_backlog(
+    session: Session,
+    project_id: int,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> Sequence[BacklogItem]:
     """Unscheduled issues that are not closed, oldest first."""
+    from keel.services.paging import window
+
     project_service.get_project(session, project_id)
     issues = session.scalars(
-        select(Issue)
-        .where(
-            Issue.project_id == project_id,
-            Issue.sprint_id.is_(None),
-            Issue.status.notin_(CLOSED_STATUSES),
-        )
-        .order_by(Issue.created_at, Issue.id),
+        window(_backlog_stmt(project_id), limit=limit, offset=offset),
     ).all()
     counts = dependency_service.unresolved_blocker_counts(
         session,
@@ -35,4 +37,23 @@ def project_backlog(session: Session, project_id: int) -> Sequence[BacklogItem]:
     return tuple(
         BacklogItem(issue=issue, unresolved_blockers=counts.get(issue.id, 0))
         for issue in issues
+    )
+
+
+def count_backlog(session: Session, project_id: int) -> int:
+    from keel.services.paging import count_rows
+
+    project_service.get_project(session, project_id)
+    return count_rows(session, _backlog_stmt(project_id))
+
+
+def _backlog_stmt(project_id: int) -> Select[tuple[Issue]]:
+    return (
+        select(Issue)
+        .where(
+            Issue.project_id == project_id,
+            Issue.sprint_id.is_(None),
+            Issue.status.notin_(CLOSED_STATUSES),
+        )
+        .order_by(Issue.created_at, Issue.id)
     )

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import Issue, Series, SeriesItem, SeriesSkip, Sprint
@@ -55,17 +55,39 @@ def get_series(session: Session, series_id: int) -> Series:
     return series
 
 
-def list_series(session: Session, project_id: int) -> Sequence[Series]:
+def list_series(
+    session: Session,
+    project_id: int,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> Sequence[Series]:
+    from keel.services.paging import window
+
     project_service.get_project(session, project_id)
     _retire_stopped(session, project_id)
     return session.scalars(
+        window(_series_stmt(project_id), limit=limit, offset=offset),
+    ).all()
+
+
+def count_series(session: Session, project_id: int) -> int:
+    from keel.services.paging import count_rows
+
+    project_service.get_project(session, project_id)
+    _retire_stopped(session, project_id)
+    return count_rows(session, _series_stmt(project_id))
+
+
+def _series_stmt(project_id: int) -> Select[tuple[Series]]:
+    return (
         select(Series)
         .where(
             Series.project_id == project_id,
             Series.state != SeriesState.STOPPED,
         )
-        .order_by(Series.title, Series.id),
-    ).all()
+        .order_by(Series.title, Series.id)
+    )
 
 
 def attached_series(session: Session, issue: Issue) -> Series | None:

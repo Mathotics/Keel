@@ -9,6 +9,7 @@ from sqlalchemy import String, cast, false, func, literal, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
+from keel.db import search
 from keel.db.models import Issue, Label, Project, User
 from keel.domain.errors import InvalidIssueError, NotFoundError
 from keel.domain.labels import normalize_label_name
@@ -74,17 +75,23 @@ def suggest_issues(
     needle = query.strip()
     if not needle:
         return []
-    pattern = _like_pattern(needle)
-    key_expr = Project.key.concat(literal("-")).concat(cast(Issue.number, String))
+    matched = search.id_in_fts(
+        "issues.id",
+        "issue_search",
+        needle,
+        ("title", "issue_key"),
+    )
+    if matched is None:
+        pattern = _like_pattern(needle)
+        key_expr = Project.key.concat(literal("-")).concat(cast(Issue.number, String))
+        matched = or_(
+            Issue.title.ilike(pattern, escape="\\"),
+            key_expr.ilike(pattern, escape="\\"),
+        )
     stmt = (
         select(Issue, Project)
         .join(Project, Issue.project_id == Project.id)
-        .where(
-            or_(
-                Issue.title.ilike(pattern, escape="\\"),
-                key_expr.ilike(pattern, escape="\\"),
-            ),
-        )
+        .where(matched)
         .order_by(Project.key, Issue.number)
         .limit(LIMIT)
     )
@@ -200,15 +207,21 @@ def suggest_users(
     if not needle or token.startswith(needle) or caption.lower().startswith(needle):
         results.append(UserSuggestion(id=None, label=caption))
     if needle:
-        pattern = _like_pattern(needle)
+        matched = search.id_in_fts(
+            "users.id",
+            "user_search",
+            needle,
+            ("display_name", "username"),
+        )
+        if matched is None:
+            pattern = _like_pattern(needle)
+            matched = or_(
+                User.display_name.ilike(pattern, escape="\\"),
+                User.username.ilike(pattern, escape="\\"),
+            )
         people = session.scalars(
             select(User)
-            .where(
-                or_(
-                    User.display_name.ilike(pattern, escape="\\"),
-                    User.username.ilike(pattern, escape="\\"),
-                ),
-            )
+            .where(matched)
             .order_by(User.display_name, User.id)
             .limit(LIMIT),
         )
@@ -276,17 +289,20 @@ def suggest_projects(
     needle = query.strip()
     if not needle:
         return []
-    pattern = _like_pattern(needle)
-    stmt = _limit_projects(
-        select(Project)
-        .where(
-            or_(
-                Project.key.ilike(pattern, escape="\\"),
-                Project.name.ilike(pattern, escape="\\"),
-            ),
+    matched = search.id_in_fts(
+        "projects.id",
+        "project_search",
+        needle,
+        ("key", "name"),
+    )
+    if matched is None:
+        pattern = _like_pattern(needle)
+        matched = or_(
+            Project.key.ilike(pattern, escape="\\"),
+            Project.name.ilike(pattern, escape="\\"),
         )
-        .order_by(Project.key)
-        .limit(LIMIT),
+    stmt = _limit_projects(
+        select(Project).where(matched).order_by(Project.key).limit(LIMIT),
         Project.id,
         allowed,
     )

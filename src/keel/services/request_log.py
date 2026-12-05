@@ -15,6 +15,7 @@ from sqlalchemy import Select, delete, event, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import instance_state
 
+from keel.db import search
 from keel.db.models import (
     ApiToken,
     AuthSession,
@@ -326,9 +327,18 @@ def _filtered(query: RequestLogQuery) -> Select[tuple[RequestLog]]:
     elif query.result == "failed":
         stmt = stmt.where(RequestLog.status_code >= 400)
     if query.path:
-        stmt = stmt.where(
-            func.lower(RequestLog.path).like(_like(query.path.lower()), escape="\\"),
+        matched = search.id_in_fts(
+            "request_logs.id",
+            "request_log_search",
+            query.path,
+            ("path",),
         )
+        if matched is None:
+            matched = func.lower(RequestLog.path).like(
+                _like(query.path.lower()),
+                escape="\\",
+            )
+        stmt = stmt.where(matched)
     return stmt
 
 

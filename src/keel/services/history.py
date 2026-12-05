@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import Issue, IssueHistory, Project, Sprint, User
@@ -43,15 +43,60 @@ def current_actor_name() -> str:
     return acting_display_name() or SYSTEM_ACTOR
 
 
-def list_history(session: Session, issue_id: int) -> Sequence[IssueHistory]:
+def list_history(
+    session: Session,
+    issue_id: int,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> Sequence[IssueHistory]:
+    from keel.services.paging import window
+
+    _require_issue(session, issue_id)
+    return session.scalars(
+        window(_history_stmt(issue_id), limit=limit, offset=offset),
+    ).all()
+
+
+def count_history(session: Session, issue_id: int) -> int:
+    from keel.services.paging import count_rows
+
+    _require_issue(session, issue_id)
+    return count_rows(session, _history_stmt(issue_id))
+
+
+def page_completion_times(
+    session: Session,
+    project_id: int,
+    *,
+    limit: int,
+    offset: int,
+) -> tuple[list[tuple[int, datetime]], int]:
+    """One page of Done issues, oldest id first, and how many Done issues exist."""
+    done = select(Issue).where(
+        Issue.project_id == project_id,
+        Issue.status == IssueStatus.DONE,
+    )
+    total = int(session.scalar(select(func.count()).select_from(done.subquery())) or 0)
+    issues = session.scalars(done.order_by(Issue.id).offset(offset).limit(limit)).all()
+    times = completion_times(session, issues)
+    return [
+        (issue.id, times.get(issue.id, issue.created_at)) for issue in issues
+    ], total
+
+
+def _require_issue(session: Session, issue_id: int) -> None:
     from keel.services import issues as issue_service
 
     issue_service.get_issue(session, issue_id)
-    return session.scalars(
+
+
+def _history_stmt(issue_id: int) -> Select[tuple[IssueHistory]]:
+    return (
         select(IssueHistory)
         .where(IssueHistory.issue_id == issue_id)
-        .order_by(IssueHistory.created_at, IssueHistory.id),
-    ).all()
+        .order_by(IssueHistory.created_at, IssueHistory.id)
+    )
 
 
 def record(

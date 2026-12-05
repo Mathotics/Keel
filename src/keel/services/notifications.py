@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import Issue, Notice, NotificationPreference
@@ -103,14 +103,35 @@ def has_unread(session: Session, recipient_id: int) -> bool:
     return notice_id is not None
 
 
-def list_notices(session: Session, recipient_id: int) -> Sequence[Notice]:
+def list_notices(
+    session: Session,
+    recipient_id: int,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> Sequence[Notice]:
     """Newest first for one person."""
+    from keel.services.paging import window
+
     user_service.get_user(session, recipient_id)
     return session.scalars(
+        window(_notices_stmt(recipient_id), limit=limit, offset=offset),
+    ).all()
+
+
+def count_notices(session: Session, recipient_id: int) -> int:
+    from keel.services.paging import count_rows
+
+    user_service.get_user(session, recipient_id)
+    return count_rows(session, _notices_stmt(recipient_id))
+
+
+def _notices_stmt(recipient_id: int) -> Select[tuple[Notice]]:
+    return (
         select(Notice)
         .where(Notice.recipient_id == recipient_id)
-        .order_by(Notice.created_at.desc(), Notice.id.desc()),
-    ).all()
+        .order_by(Notice.created_at.desc(), Notice.id.desc())
+    )
 
 
 def mark_read(session: Session, recipient_id: int, notice_id: int) -> Notice:

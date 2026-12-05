@@ -61,3 +61,7 @@ __all__ = [
     "Sprint",
     "User",
 ]
+
+from keel.db.search import register_search_indexes
+
+register_search_indexes()

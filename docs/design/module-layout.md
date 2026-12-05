@@ -32,6 +32,7 @@ src/keel/
     __init__.py
     base.py             DeclarativeBase
     engine.py           engine construction, PRAGMAs, busy timeout
+    search.py           FTS5 trigram indexes and the MATCH helpers
     session.py          request-scoped session dependency
     revision.py         head-revision check used at startup
     models/
@@ -59,6 +60,7 @@ src/keel/
     auto_sprint.py
     series.py
     find.py
+    paging.py           limit, offset, and row counts for list statements
     home.py
     dependencies.py
     comments.py
@@ -81,6 +83,7 @@ src/keel/
   api/
     __init__.py
     health.py
+    paging.py           limit and offset query params and page headers
     errors.py           exception handlers producing coded responses
     v1/
       __init__.py       aggregating router mounted at /api/v1

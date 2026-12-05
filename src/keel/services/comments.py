@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import Comment
@@ -16,13 +16,34 @@ def get_comment(session: Session, comment_id: int) -> Comment:
     return comment
 
 
-def list_comments(session: Session, issue_id: int) -> Sequence[Comment]:
+def list_comments(
+    session: Session,
+    issue_id: int,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> Sequence[Comment]:
+    from keel.services.paging import window
+
     issue_service.get_issue(session, issue_id)
     return session.scalars(
+        window(_comments_stmt(issue_id), limit=limit, offset=offset),
+    ).all()
+
+
+def count_comments(session: Session, issue_id: int) -> int:
+    from keel.services.paging import count_rows
+
+    issue_service.get_issue(session, issue_id)
+    return count_rows(session, _comments_stmt(issue_id))
+
+
+def _comments_stmt(issue_id: int) -> Select[tuple[Comment]]:
+    return (
         select(Comment)
         .where(Comment.issue_id == issue_id)
-        .order_by(Comment.created_at, Comment.id),
-    ).all()
+        .order_by(Comment.created_at, Comment.id)
+    )
 
 
 def create_comment(

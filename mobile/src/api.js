@@ -1,6 +1,7 @@
 const { activeSprint, workSection } = require("./work");
 const { issuePage } = require("./issue");
 const { forcedOffline, setReachable } = require("./reach");
+const { PAGE_LIMIT, nextBoard, nextList, withPage } = require("./paging");
 
 const FAILED = "Could not connect.";
 const LOCKED = "Offline is locked.";
@@ -117,7 +118,7 @@ async function revokeToken(origin, token, tokenId) {
   return send(origin, token, "DELETE", `/api/v1/profile/tokens/${tokenId}`);
 }
 
-async function read(origin, token, path) {
+async function readResponse(origin, token, path) {
   refuseLocked();
   let response;
   try {
@@ -144,14 +145,37 @@ async function read(origin, token, path) {
     error.status = response.status;
     throw error;
   }
-  return body;
+  return { body, total: Number(response.headers.get("X-Total-Count")) };
+}
+
+async function read(origin, token, path) {
+  const result = await readResponse(origin, token, path);
+  return result.body;
+}
+
+async function readAll(origin, token, path) {
+  let state = { rows: [], offset: 0, done: false };
+  while (!state.done) {
+    const result = await readResponse(origin, token, withPage(path, PAGE_LIMIT, state.offset));
+    state = nextList(state, result.body, result.total, PAGE_LIMIT);
+  }
+  return state.rows;
+}
+
+async function readBoard(origin, token, path) {
+  let state = { board: null, offset: 0, done: false };
+  while (!state.done) {
+    const result = await readResponse(origin, token, withPage(path, PAGE_LIMIT, state.offset));
+    state = nextBoard(state, result.body, result.total, PAGE_LIMIT);
+  }
+  return state.board;
 }
 
 async function loadWork(origin, token) {
   const projects = await read(origin, token, "/api/v1/projects");
   return Promise.all(
     projects.map(async (project) => {
-      const sprints = await read(
+      const sprints = await readAll(
         origin,
         token,
         `/api/v1/projects/${project.id}/sprints?state=active`,
@@ -169,7 +193,7 @@ async function loadSnapshots(origin, token) {
   const projects = await read(origin, token, "/api/v1/projects");
   return Promise.all(
     projects.map(async (project) => {
-      const sprints = await read(
+      const sprints = await readAll(
         origin,
         token,
         `/api/v1/projects/${project.id}/sprints?state=active`,
@@ -198,7 +222,7 @@ async function loadSnapshots(origin, token) {
 
 async function loadCatalog(origin, token) {
   const [people, labels] = await Promise.all([
-    read(origin, token, "/api/v1/users"),
+    readAll(origin, token, "/api/v1/users"),
     read(origin, token, "/api/v1/labels"),
   ]);
   return { people, labels };
@@ -211,21 +235,21 @@ async function loadProfile(origin, token) {
 async function loadBoards(origin, token, projects) {
   return Promise.all(
     (projects || []).map(async (project) => {
-      const board = await read(origin, token, `/api/v1/projects/${project.id}/board`);
+      const board = await readBoard(origin, token, `/api/v1/projects/${project.id}/board`);
       return { ...board, projectKey: project.key };
     }),
   );
 }
 
 async function loadProjectSprints(origin, token, project) {
-  const sprints = await read(origin, token, `/api/v1/projects/${project.id}/sprints`);
+  const sprints = await readAll(origin, token, `/api/v1/projects/${project.id}/sprints`);
   return sprints || [];
 }
 
 async function loadBacklog(origin, token, project) {
   const [issues, sprints] = await Promise.all([
-    read(origin, token, `/api/v1/projects/${project.id}/backlog`),
-    read(origin, token, `/api/v1/projects/${project.id}/sprints`),
+    readAll(origin, token, `/api/v1/projects/${project.id}/backlog`),
+    readAll(origin, token, `/api/v1/projects/${project.id}/sprints`),
   ]);
   return {
     issues: (issues || []).map((issue) => ({ ...issue, projectKey: project.key })),
@@ -239,7 +263,7 @@ async function loadCalendarIssues(origin, token, projects, userId, projectId) {
     if (!project) {
       return [];
     }
-    const issues = await read(origin, token, `/api/v1/projects/${project.id}/issues`);
+    const issues = await readAll(origin, token, `/api/v1/projects/${project.id}/issues`);
     return (issues || []).map((issue) => ({ ...issue, projectKey: project.key }));
   }
   return loadInboxIssues(origin, token, projects, userId);
@@ -248,7 +272,7 @@ async function loadCalendarIssues(origin, token, projects, userId, projectId) {
 async function loadInboxIssues(origin, token, projects, userId) {
   const lists = await Promise.all(
     (projects || []).map(async (project) => {
-      const issues = await read(
+      const issues = await readAll(
         origin,
         token,
         `/api/v1/projects/${project.id}/issues?assignee_id=${userId}`,
@@ -284,7 +308,7 @@ async function loadCompletedAt(origin, token, issues) {
   const times = {};
   await Promise.all(
     projectIds.map(async (projectId) => {
-      const rows = await read(
+      const rows = await readAll(
         origin,
         token,
         `/api/v1/projects/${projectId}/completion-times`,
@@ -302,8 +326,8 @@ async function loadIssueDetail(origin, token, issueId) {
     read(origin, token, `/api/v1/issues/${issueId}`),
     read(origin, token, `/api/v1/issues/${issueId}/children`),
     read(origin, token, `/api/v1/issues/${issueId}/dependencies`),
-    read(origin, token, "/api/v1/users"),
-    read(origin, token, `/api/v1/issues/${issueId}/comments`),
+    readAll(origin, token, "/api/v1/users"),
+    readAll(origin, token, `/api/v1/issues/${issueId}/comments`),
   ]);
   const parent = issue.parent_id
     ? await read(origin, token, `/api/v1/issues/${issue.parent_id}`)
@@ -311,7 +335,7 @@ async function loadIssueDetail(origin, token, issueId) {
   let history = [];
   let historyAvailable = true;
   try {
-    history = await read(origin, token, `/api/v1/issues/${issueId}/history`);
+    history = await readAll(origin, token, `/api/v1/issues/${issueId}/history`);
   } catch (error) {
     if (error.status !== 404) {
       throw error;
@@ -405,6 +429,7 @@ module.exports = {
   loadWork,
   login,
   read,
+  readAll,
   requestPasswordReset,
   requestUsername,
   renameLabel,
