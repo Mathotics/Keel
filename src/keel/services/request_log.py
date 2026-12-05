@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import re
-import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from time import monotonic
 
-from sqlalchemy import Select, delete, event, func, select
+from sqlalchemy import ColumnElement, Select, delete, event, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import instance_state
 
@@ -40,9 +38,6 @@ from keel.settings import KeelSettings
 
 _NOTE_LIMIT = 2000
 _ROW_OVERHEAD = 32
-_SIZE_CHECK_SECONDS = 60.0
-_size_lock = threading.Lock()
-_last_size_check = 0.0
 _PATH_LIMIT = 2048
 WRITE_METHODS = frozenset({"POST", "PATCH", "PUT", "DELETE"})
 LOG_PATH = "/admin/log"
@@ -157,7 +152,6 @@ def record_request(
     path: str,
     status_code: int,
     change_note: str | None,
-    settings: KeelSettings,
 ) -> RequestLog:
     clean_path = path.split("?", 1)[0][:_PATH_LIMIT] or "/"
     row = RequestLog(
@@ -170,67 +164,59 @@ def record_request(
     )
     session.add(row)
     session.flush()
-    enforce_retention(session, settings, check_size=_size_check_due())
     return row
 
 
-def _size_check_due() -> bool:
-    """The size scan reads every log row. Once a minute is enough."""
-    global _last_size_check
-    now = monotonic()
-    with _size_lock:
-        if now - _last_size_check < _SIZE_CHECK_SECONDS:
-            return False
-        _last_size_check = now
-        return True
+def enforce_retention(session: Session, settings: KeelSettings) -> None:
+    """Drop the oldest rows past the age limit, then past the size limit.
 
-
-def enforce_retention(
-    session: Session,
-    settings: KeelSettings,
-    *,
-    check_size: bool = True,
-) -> None:
-    """Drop the oldest rows past the age limit, then past the size limit."""
+    The poller calls this. A request does not. Age is one delete. Size is one
+    read, and one more delete only when the log is over its byte budget.
+    """
+    session.flush()
     days = max(settings.request_log_max_age_days, 0)
     if days:
         cutoff = datetime.now(UTC) - timedelta(days=days)
         session.execute(delete(RequestLog).where(RequestLog.created_at < cutoff))
         session.flush()
-    if not check_size:
-        return
     budget = max(settings.request_log_max_bytes, 0)
-    if not budget:
+    if not budget or stored_bytes(session) <= budget:
         return
-    while stored_bytes(session) > budget:
-        oldest_id = session.scalar(
-            select(RequestLog.id)
-            .order_by(RequestLog.created_at, RequestLog.id)
-            .limit(1),
-        )
-        if oldest_id is None:
-            return
-        session.execute(delete(RequestLog).where(RequestLog.id == oldest_id))
-        session.flush()
+    _trim_to_budget(session, budget)
+    session.flush()
+
+
+def _trim_to_budget(session: Session, budget: int) -> None:
+    """Delete every row past the newest prefix that still fits, in one statement.
+
+    The running total walks from newest to oldest. A row whose total has passed
+    the budget is older than the last row that fits, so it goes.
+    """
+    running = func.sum(_row_bytes()).over(
+        order_by=(RequestLog.created_at.desc(), RequestLog.id.desc()),
+    )
+    ranked = select(
+        RequestLog.id.label("id"),
+        running.label("through"),
+    ).subquery()
+    overflow = select(ranked.c.id).where(ranked.c.through > budget)
+    session.execute(delete(RequestLog).where(RequestLog.id.in_(overflow)))
 
 
 def stored_bytes(session: Session) -> int:
     """Text length of the log's own columns, plus a small per-row overhead."""
-    total = session.scalar(
-        select(
-            func.coalesce(
-                func.sum(
-                    func.length(RequestLog.method)
-                    + func.length(RequestLog.path)
-                    + func.length(RequestLog.actor_name)
-                    + func.length(func.coalesce(RequestLog.change_note, ""))
-                    + _ROW_OVERHEAD
-                ),
-                0,
-            ),
-        ),
-    )
+    total = session.scalar(select(func.coalesce(func.sum(_row_bytes()), 0)))
     return int(total or 0)
+
+
+def _row_bytes() -> ColumnElement[int]:
+    return (
+        func.length(RequestLog.method)
+        + func.length(RequestLog.path)
+        + func.length(RequestLog.actor_name)
+        + func.length(func.coalesce(RequestLog.change_note, ""))
+        + _ROW_OVERHEAD
+    )
 
 
 def parse_query(
@@ -278,13 +264,8 @@ def parse_query(
     )
 
 
-def count_requests(
-    session: Session,
-    query: RequestLogQuery,
-    settings: KeelSettings,
-) -> int:
-    """How many rows match, after old rows have been dropped."""
-    enforce_retention(session, settings)
+def count_requests(session: Session, query: RequestLogQuery) -> int:
+    """How many rows match the filters. Retention is the poller's job."""
     filtered = _filtered(query)
     return int(
         session.scalar(select(func.count()).select_from(filtered.subquery())) or 0,

@@ -97,6 +97,5 @@ def _store(
             path=path,
             status_code=status_code,
             change_note=change_note,
-            settings=settings,
         )
         session.commit()

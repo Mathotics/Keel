@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from keel.db.models import (
@@ -35,6 +35,7 @@ from keel.services.request_log import (
     install_request_log_listener,
     keep_change_note,
     parse_query,
+    record_request,
     skip_request_path,
     stored_bytes,
     suppress_change_notes,
@@ -324,3 +325,124 @@ def test_size_limit_drops_the_oldest_rows(session: Session) -> None:
     ).all()
     assert stored_bytes(session) <= 80
     assert [row.path for row in remaining] == ["/item/4"]
+
+
+def test_recording_a_request_does_not_trim(session: Session) -> None:
+    user = User(username="ada", display_name="Ada")
+    session.add(user)
+    session.flush()
+    session.add(
+        RequestLog(
+            actor_name="Ada",
+            method="GET",
+            path="/old",
+            status_code=200,
+            created_at=datetime.now(UTC) - timedelta(days=400),
+        ),
+    )
+    session.flush()
+    record_request(
+        session,
+        user_id=user.id,
+        actor_name="Ada",
+        method="GET",
+        path="/new",
+        status_code=200,
+        change_note=None,
+    )
+    paths = {row.path for row in session.scalars(select(RequestLog))}
+    assert paths == {"/old", "/new"}
+
+
+def test_size_trim_drops_overflow_in_one_delete(session: Session) -> None:
+    stamp = datetime(2026, 6, 1, tzinfo=UTC)
+    for number in range(6):
+        session.add(
+            RequestLog(
+                actor_name="Ada",
+                method="GET",
+                path=f"/n/{number}",
+                status_code=200,
+                created_at=stamp + timedelta(seconds=number),
+            ),
+        )
+    session.flush()
+    one = stored_bytes(session) // 6
+    # The lowest id is the newest moment, so the trim cannot sort by id alone.
+    earliest = session.scalars(select(RequestLog).order_by(RequestLog.id)).first()
+    assert earliest is not None
+    earliest.created_at = stamp + timedelta(days=1)
+    session.flush()
+
+    statements = _statements(session)
+    enforce_retention(
+        session,
+        KeelSettings(
+            _env_file=None,
+            request_log_max_age_days=0,
+            request_log_max_bytes=one * 2,
+        ),
+    )
+    deletes = [sql for sql in statements if sql.lstrip().upper().startswith("DELETE")]
+    assert len(deletes) == 1
+    kept = session.scalars(
+        select(RequestLog).order_by(RequestLog.created_at.desc(), RequestLog.id.desc()),
+    ).all()
+    assert [row.path for row in kept] == ["/n/0", "/n/5"]
+    assert stored_bytes(session) <= one * 2
+
+
+def test_size_trim_drops_a_row_larger_than_the_budget(session: Session) -> None:
+    session.add(
+        RequestLog(actor_name="Ada", method="GET", path="/only", status_code=200),
+    )
+    session.flush()
+    statements = _statements(session)
+    enforce_retention(
+        session,
+        KeelSettings(
+            _env_file=None,
+            request_log_max_age_days=0,
+            request_log_max_bytes=1,
+        ),
+    )
+    deletes = [sql for sql in statements if sql.lstrip().upper().startswith("DELETE")]
+    assert len(deletes) == 1
+    assert session.scalars(select(RequestLog)).all() == []
+
+
+def test_a_log_inside_the_budget_is_not_rewritten(session: Session) -> None:
+    session.add(
+        RequestLog(actor_name="Ada", method="GET", path="/kept", status_code=200),
+    )
+    session.flush()
+    budget = stored_bytes(session)
+    statements = _statements(session)
+    enforce_retention(
+        session,
+        KeelSettings(
+            _env_file=None,
+            request_log_max_age_days=0,
+            request_log_max_bytes=budget,
+        ),
+    )
+    deletes = [sql for sql in statements if sql.lstrip().upper().startswith("DELETE")]
+    assert deletes == []
+    assert [row.path for row in session.scalars(select(RequestLog))] == ["/kept"]
+
+
+def _statements(session: Session) -> list[str]:
+    statements: list[str] = []
+
+    def capture(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        statements.append(statement)
+
+    event.listen(session.connection(), "before_cursor_execute", capture)
+    return statements
