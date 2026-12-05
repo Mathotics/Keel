@@ -44,6 +44,27 @@ import { NEEDS_CONNECTION as ACCOUNT_OFFLINE, deviceWhen, isThisPhone, preparePa
 import { PHONE_NOTE, appBarSlots, bellState, mergeInbox, noticeCacheKey, noticeList, openNotice, preferenceBody, preferenceRows, togglePreference, viewedNotices, withoutNotice } from "./src/notifications";
 import { phoneDelivery, phoneSetup, pushIsFresh, pushIssueId } from "./src/phone";
 import {
+  absorbRules,
+  bag,
+  bodyFromForm,
+  chooseReminderPhone,
+  chooseReminderServer,
+  deleteRule,
+  firesForIssues,
+  formFromRule,
+  formatWall,
+  markDelivered,
+  parseWall,
+  putRule,
+  queueState,
+  reminderConflict,
+  reminderIsOn,
+  resolveRule,
+  savedIssues,
+  snoozeStamp,
+  unseenCatchUps,
+} from "./src/reminders";
+import {
   CADENCES,
   CURRENCIES,
   NEEDS_CONNECTION as PROJECT_OFFLINE,
@@ -85,7 +106,7 @@ import {
 } from "./src/offline";
 import { pullLibrary } from "./src/sync";
 import { inputWhen, prepareCreate, prepareUpdate, assignableSprints, createOpening, createSeedForSprint, defaultSprintId, openingSprints, sprintsForCreate, untouchedCost } from "./src/create";
-import { LOOKUP_ISSUE, LOOKUP_PERSON, LOOKUP_PROJECT, lookupDirty, projectLabel, suggestIssues, suggestPeople, suggestProjects } from "./src/lookup";
+import { LOOKUP_ISSUE, LOOKUP_PERSON, LOOKUP_PROJECT, issueLabel, lookupDirty, projectLabel, suggestIssues, suggestPeople, suggestProjects } from "./src/lookup";
 import { LICENSE_TEXT } from "./src/license";
 import { formatWhen, monthCells, monthTitle, readWhen, shiftMonth, WEEKDAYS as CALENDAR_DAYS, wrapUnit } from "./src/when";
 import { formatMinutes, formatMoney, amountForEditing, amountForIdle, issueKeyParts, leaveIssuePrompt, linkEnds, projectCurrency, savedIssueId } from "./src/issue";
@@ -174,6 +195,9 @@ export default function App() {
   const [notices, setNotices] = useState([]);
   const [noticeError, setNoticeError] = useState("");
   const [phoneAlert, setPhoneAlert] = useState(phoneSetup(null));
+  const [reminderNote, setReminderNote] = useState("");
+  const [snoozeIssueId, setSnoozeIssueId] = useState(null);
+  const [snoozeUntil, setSnoozeUntil] = useState("");
   const [settingsProjectId, setSettingsProjectId] = useState(null);
   const [settingsProject, setSettingsProject] = useState(null);
   const [settingsLink, setSettingsLink] = useState("loading");
@@ -217,6 +241,9 @@ export default function App() {
   const phaseRef = useRef("booting");
   const openedPushRef = useRef(false);
   const libraryRef = useRef(emptyStore());
+  const armChain = useRef(Promise.resolve());
+  const reminderAsked = useRef(null);
+  const applyReminderRef = useRef(async () => null);
   const libraryGen = useRef(0);
   const librarySyncedAt = useRef(0);
   const syncTail = useRef(Promise.resolve());
@@ -317,6 +344,9 @@ export default function App() {
     const sub = AppState.addEventListener("change", (next) => {
       if (next === "active") {
         probeRef.current();
+        if (libraryRef.current) {
+          armReminders(libraryRef.current);
+        }
       }
       if (next !== "active" || prompting.current) {
         return;
@@ -616,13 +646,170 @@ export default function App() {
     libraryGen.current += 1;
     libraryRef.current = store;
     setLibrary(store);
+    armReminders(store);
   }
 
   async function persistLibrary(userId, store) {
-    adoptLibrary(store);
-    if (userId) {
-      await AsyncStorage.setItem(storeKey(userId), JSON.stringify(store));
+    const current = libraryRef.current;
+    const delivered = current && current.reminders && current.reminders.delivered;
+    let next = store;
+    if (delivered && next) {
+      next = JSON.parse(JSON.stringify(next));
+      next.reminders = next.reminders || {
+        defaultRule: null,
+        seriesRules: [],
+        issueRules: [],
+        states: [],
+        queue: [],
+        delivered: {},
+      };
+      next.reminders.delivered = { ...delivered, ...(next.reminders.delivered || {}) };
     }
+    adoptLibrary(next);
+    if (userId) {
+      await AsyncStorage.setItem(storeKey(userId), JSON.stringify(next));
+    }
+  }
+
+  function armReminders(store) {
+    if (!store) {
+      return;
+    }
+    const ticket = libraryGen.current;
+    const snapshot = JSON.parse(JSON.stringify(store));
+    armChain.current = armChain.current.catch(() => {}).then(() => schedulePhoneReminders(snapshot, ticket));
+  }
+
+  async function schedulePhoneReminders(store, ticket) {
+    let Notifications;
+    try {
+      Notifications = require("expo-notifications");
+    } catch {
+      return;
+    }
+    try {
+      if (Platform.OS === "android") {
+        await Notifications.setNotificationChannelAsync("keel-reminders", {
+          name: "Reminders",
+          importance: Notifications.AndroidImportance.HIGH,
+        });
+        if (Notifications.setNotificationCategoryAsync) {
+          await Notifications.setNotificationCategoryAsync("reminder", [
+            { identifier: "snooze", buttonTitle: "Snooze", options: { opensAppToForeground: true } },
+            {
+              identifier: "dismiss",
+              buttonTitle: "Dismiss",
+              options: { isDestructive: true, opensAppToForeground: false },
+            },
+          ]);
+        }
+      }
+      let permission = reminderAsked.current;
+      if (!permission) {
+        permission = await Notifications.getPermissionsAsync();
+        if (!permission || permission.status !== "granted") {
+          permission = await Notifications.requestPermissionsAsync();
+        }
+        reminderAsked.current = permission;
+      }
+      if (!permission || permission.status !== "granted") {
+        setReminderNote("Notifications are blocked. Allow them for Keel in Android settings. If exact alarms are off, reminders may be late.");
+        return;
+      }
+      setReminderNote("If exact alarms are off for Keel, reminders may be late.");
+      if (libraryGen.current !== ticket) {
+        return;
+      }
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      await Promise.all(
+        (scheduled || [])
+          .filter((item) => String(item.identifier || "").startsWith("reminder-"))
+          .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+      );
+      const reminders = bag(store);
+      const now = new Date();
+      const fires = firesForIssues(savedIssues(store), reminders, now, true);
+      const fresh = unseenCatchUps(fires, reminders);
+      if (fresh.length && libraryGen.current === ticket) {
+        const marked = markDelivered(store, fresh);
+        libraryRef.current = marked;
+        setLibrary(marked);
+        const person = accountRef.current;
+        if (person && person.userId) {
+          await AsyncStorage.setItem(storeKey(person.userId), JSON.stringify(marked));
+        }
+      }
+      const triggerFor = (date) => {
+        if (Notifications.SchedulableTriggerInputTypes && Notifications.SchedulableTriggerInputTypes.DATE) {
+          return {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date,
+            channelId: "keel-reminders",
+          };
+        }
+        return { date, channelId: "keel-reminders" };
+      };
+      const upcoming = fires.filter((fire) => !fire.catch_up && parseWall(fire.at) > now);
+      const soon = new Date(Date.now() + 1500);
+      const shown = fresh.map((fire, index) => ({
+        ...fire,
+        at: formatWall(soon),
+        slot: index,
+      }));
+      for (const fire of shown.concat(upcoming)) {
+        if (libraryGen.current !== ticket) {
+          return;
+        }
+        const when = fire.slot == null ? parseWall(fire.at) : soon;
+        if (!when) {
+          continue;
+        }
+        await Notifications.scheduleNotificationAsync({
+          identifier: `reminder-${fire.issue_id}-${fire.at}-${fire.slot == null ? "plan" : `catch-${fire.slot}`}`,
+          content: {
+            title: fire.issue_key || "Reminder",
+            body: [fire.issue_title, (fire.reasons || []).join(", ")].filter(Boolean).join("\n"),
+            data: { kind: "reminder", issueId: fire.issue_id },
+            categoryIdentifier: "reminder",
+          },
+          trigger: triggerFor(when),
+        });
+      }
+    } catch {
+      return;
+    }
+  }
+
+  async function applyReminder(action) {
+    const person = accountRef.current;
+    if (!person) {
+      return "Sign in.";
+    }
+    const current = libraryRef.current;
+    const now = formatWall(new Date());
+    let next = current;
+    if (action.type === "save") {
+      next = putRule(current, action.scope, action.ids, action.body, now);
+    } else if (action.type === "reset") {
+      next = deleteRule(current, action.scope, action.ids);
+    } else if (action.type === "choose-phone") {
+      next = chooseReminderPhone(current, action.queueId);
+    } else if (action.type === "choose-server") {
+      next = chooseReminderServer(current, action.queueId);
+    } else if (action.type === "snooze") {
+      const until = snoozeStamp(action.until);
+      if (!until) {
+        return "Choose a time.";
+      }
+      next = queueState(current, action.issueId, "snooze", { until, now });
+    } else if (action.type === "dismiss") {
+      next = queueState(current, action.issueId, "dismiss", { now });
+    } else if (action.type === "resume") {
+      next = queueState(current, action.issueId, "resume", { now });
+    }
+    await persistLibrary(person.userId, next);
+    scheduleSync(person, next);
+    return null;
   }
 
   function knownOffline() {
@@ -778,6 +965,28 @@ export default function App() {
       return undefined;
     }
     function openIssue(response) {
+      const data = response
+        && response.notification
+        && response.notification.request
+        && response.notification.request.content
+        && response.notification.request.content.data;
+      if (data && data.kind === "reminder") {
+        const reminderId = Number(data.issueId);
+        const action = response.actionIdentifier;
+        if (action === "dismiss" && Number.isInteger(reminderId)) {
+          applyReminderRef.current({ type: "dismiss", issueId: reminderId });
+          return;
+        }
+        if (action === "snooze" && Number.isInteger(reminderId)) {
+          setSnoozeIssueId(reminderId);
+          setSnoozeUntil("");
+        }
+        if (Number.isInteger(reminderId)) {
+          setIssueId(reminderId);
+          setPhase("issue");
+        }
+        return;
+      }
       const issueId = pushIssueId(response);
       if (!issueId) {
         return;
@@ -902,6 +1111,13 @@ export default function App() {
     for (const list of lists) {
       if (list) {
         nextStore = absorbIssues(nextStore, list.id, list.issues);
+      }
+    }
+    try {
+      nextStore = absorbRules(nextStore, await client.read("/api/v1/reminders"));
+    } catch (err) {
+      if (err.status === 401) {
+        throw err;
       }
     }
     if (started !== libraryGen.current) {
@@ -1876,6 +2092,12 @@ export default function App() {
   }
 
   async function resolvedEnds(draft, offline) {
+    if (lookupDirty(draft.assigneeCommitted ?? "", draft.assigneeQuery ?? "")) {
+      return { error: LOOKUP_PERSON };
+    }
+    if (lookupDirty(draft.parentCommitted ?? "", draft.parentQuery ?? "")) {
+      return { error: LOOKUP_ISSUE };
+    }
     let assigneeId = null;
     const assignee = String(draft.assignee || "").trim();
     if (assignee && !draft.keepAssignee) {
@@ -2777,6 +2999,7 @@ export default function App() {
     }
   }
 
+  applyReminderRef.current = applyReminder;
   const tracked = notePhase(historyRef.current, phaseTrack.current, phase, restoringRef.current);
   historyRef.current = tracked.history;
   phaseTrack.current = tracked.previous;
@@ -3238,6 +3461,7 @@ export default function App() {
       {phase === "schedules" && account ? (
         <Schedules
           account={account}
+          library={library}
           busy={busy}
           error={workError}
           notice={scheduleNotice}
@@ -3280,6 +3504,8 @@ export default function App() {
       {phase === "schedule" && account ? (
         <SeriesScreen
           account={account}
+          library={library}
+          projectId={(openSeries && openSeries.project_id) || (recipeIssue && recipeIssue.projectId) || scheduleProjectId}
           busy={busy}
           error={workError}
           mode={recipeMode}
@@ -3325,6 +3551,9 @@ export default function App() {
           onSprints={openSprints}
           onSchedules={openSchedules}
           recipe={recipe}
+          reminders={library.reminders}
+          reminderNote={reminderNote}
+          onReminder={applyReminder}
           scope={recipeScope}
           series={openSeries}
         />
@@ -3679,6 +3908,8 @@ export default function App() {
             setTone("error");
             setMessage("Sign in.");
           }}
+          reminderNote={reminderNote}
+          onReminder={applyReminder}
           library={library}
         />
       ) : null}
@@ -3704,6 +3935,9 @@ export default function App() {
           onSaveProfile={saveProfile}
           onSignOut={onSignOut}
           phoneAlert={phoneAlert}
+          reminders={library.reminders}
+          reminderNote={reminderNote}
+          onReminder={applyReminder}
         />
       ) : null}
       {phase === "settings" && account ? (
@@ -3829,6 +4063,39 @@ export default function App() {
           }}
         />
       ) : null}
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setSnoozeIssueId(null)}
+        transparent
+        visible={snoozeIssueId != null}
+      >
+        <View style={styles.dropdownLayer}>
+          <Pressable accessibilityLabel="Close" onPress={() => setSnoozeIssueId(null)} style={styles.dropdownScrim} />
+          <View style={styles.calendarSheet}>
+            <Text style={styles.sectionHeading}>Snooze overdue</Text>
+            <DateTimeField label="Until" value={snoozeUntil} onChange={setSnoozeUntil} />
+            <View style={styles.calendarActions}>
+              <TextButton label="Cancel" onPress={() => setSnoozeIssueId(null)} disabled={false} />
+              <TextButton
+                label="Snooze"
+                disabled={false}
+                onPress={async () => {
+                  const failure = await applyReminder({
+                    type: "snooze",
+                    issueId: snoozeIssueId,
+                    until: snoozeUntil,
+                  });
+                  if (failure) {
+                    Alert.alert("Snooze", failure);
+                    return;
+                  }
+                  setSnoozeIssueId(null);
+                }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -4151,6 +4418,165 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   );
 }
 
+function assigneeOpening(issue, library, page) {
+  if (!issue.assignee_id) {
+    return "";
+  }
+  const person = (library.people || []).find((item) => item.id === issue.assignee_id);
+  if (person && person.display_name) {
+    return person.display_name;
+  }
+  if (page && page.assignee && page.assignee !== "Unassigned") {
+    return page.assignee;
+  }
+  return "";
+}
+
+function linkRowsFromSearch(payload, excludeId, local) {
+  if (!payload) {
+    return [];
+  }
+  if (payload.target) {
+    if (payload.target !== "issue" || !payload.issue_id || payload.issue_id === excludeId) {
+      return [];
+    }
+    const known = (local || []).find((item) => item.id === payload.issue_id);
+    return [{
+      id: payload.issue_id,
+      key: (known && known.key) || payload.key || "",
+      title: (known && known.title) || payload.key || "",
+      type: (known && known.type) || "",
+      projectId: payload.project_id || (known && known.projectId) || null,
+    }];
+  }
+  return (payload.issues || [])
+    .filter((hit) => hit.id !== excludeId)
+    .map((hit) => ({
+      id: hit.id,
+      key: hit.key,
+      title: hit.title,
+      type: hit.type || "",
+      projectId: null,
+    }));
+}
+
+function savedIssueCatalog(library, projectId, excludeId) {
+  const rows = [];
+  for (const project of Object.values((library && library.projects) || {})) {
+    if (projectId && project.id !== projectId) {
+      continue;
+    }
+    for (const record of Object.values(project.issues || {})) {
+      if (!record.raw || Number(record.id) <= 0 || record.id === excludeId) {
+        continue;
+      }
+      rows.push({
+        id: record.id,
+        key: record.raw.key,
+        title: record.raw.title,
+        type: record.raw.type,
+        projectId: project.id,
+      });
+    }
+  }
+  return rows;
+}
+
+function parentLookupLabel(catalog, parentKey) {
+  const key = String(parentKey || "").trim();
+  if (!key) {
+    return "";
+  }
+  const found = (catalog || []).find(
+    (item) => String(item.key || "").toUpperCase() === key.toUpperCase(),
+  );
+  return found ? issueLabel(found) : key;
+}
+
+function storedParentCatalog(project, excludeId) {
+  if (!project) {
+    return [];
+  }
+  return Object.values(project.issues || {})
+    .filter((item) => Number(item.id) > 0 && item.id !== excludeId && item.raw)
+    .map((item) => ({
+      id: item.id,
+      key: item.raw.key,
+      title: item.raw.title,
+      type: item.raw.type,
+      projectId: project.id,
+      parentId: item.raw.parent_id || null,
+      raw: item.raw,
+    }));
+}
+
+function parentRecordFromRow(row, projectId) {
+  return {
+    id: row.id,
+    key: row.key,
+    title: row.title,
+    type: row.type,
+    projectId,
+    parentId: row.parent_id || null,
+    raw: null,
+  };
+}
+
+function assumedParentType(issueType) {
+  if (issueType === "story") {
+    return "epic";
+  }
+  if (issueType === "subtask") {
+    return "story";
+  }
+  return "";
+}
+
+function openingParent(issue, page, project) {
+  if (!issue.parent_id) {
+    return { record: null, label: "" };
+  }
+  const stored = project
+    ? Object.values(project.issues || {}).find((item) => item.id === issue.parent_id && item.raw)
+    : null;
+  if (stored) {
+    const record = {
+      id: stored.id,
+      key: stored.raw.key,
+      title: stored.raw.title,
+      type: stored.raw.type,
+      projectId: issue.project_id,
+      parentId: stored.raw.parent_id || null,
+      raw: stored.raw,
+    };
+    return { record, label: issueLabel(record) };
+  }
+  if (page && page.parent && page.parent.id === issue.parent_id) {
+    const record = {
+      id: page.parent.id,
+      key: page.parent.key,
+      title: page.parent.title,
+      type: assumedParentType(issue.type),
+      projectId: issue.project_id,
+      parentId: null,
+      raw: null,
+    };
+    return { record, label: issueLabel(record) };
+  }
+  return {
+    record: {
+      id: issue.parent_id,
+      key: "",
+      title: "",
+      type: assumedParentType(issue.type),
+      projectId: issue.project_id,
+      parentId: null,
+      raw: null,
+    },
+    label: "",
+  };
+}
+
 function EditIssue({ account, issue, library, page, project, onCancel, onSave }) {
   const [type, setType] = useState(issue.type || "story");
   const [title, setTitle] = useState(issue.title || "");
@@ -4159,8 +4585,21 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
   const [location, setLocation] = useState(issue.location || "");
   const [status, setStatus] = useState(issue.status || "todo");
   const [priority, setPriority] = useState(issue.priority || "p4");
+  const openedAssignee = assigneeOpening(issue, library, page);
   const [assigneeId, setAssigneeId] = useState(issue.assignee_id ? String(issue.assignee_id) : "");
-  const [parentId, setParentId] = useState(issue.parent_id ? String(issue.parent_id) : "");
+  const [assigneeQuery, setAssigneeQuery] = useState(openedAssignee);
+  const [assigneeCommitted, setAssigneeCommitted] = useState(openedAssignee);
+  const openedParent = openingParent(issue, page, project);
+  const [parentIssue, setParentIssue] = useState(openedParent.record);
+  const [parentQuery, setParentQuery] = useState(openedParent.label);
+  const [parentCommitted, setParentCommitted] = useState(openedParent.label);
+  const parentEdit = useRef({
+    issue: openedParent.record,
+    query: openedParent.label,
+    committed: openedParent.label,
+  });
+  parentEdit.current = { issue: parentIssue, query: parentQuery, committed: parentCommitted };
+  const [issueCatalog, setIssueCatalog] = useState(() => storedParentCatalog(project, issue.id));
   const [sprintId, setSprintId] = useState(issue.sprint_id ? String(issue.sprint_id) : "");
   const [labels, setLabels] = useState((issue.labels || []).join(", "));
   const [estimate, setEstimate] = useState(
@@ -4232,25 +4671,46 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     };
   }, [account.origin, account.token, project && project.id]);
 
-  const expectedParent = type === "story" ? "epic" : type === "subtask" ? "story" : null;
-  const parents = expectedParent && project
-    ? Object.values(project.issues || {}).filter(
-        (item) => Number(item.id) > 0 && item.id !== issue.id && item.raw && item.raw.type === expectedParent,
-      )
-    : [];
-  if (
-    expectedParent &&
-    issue.parent_id &&
-    page &&
-    page.parent &&
-    page.parent.id === issue.parent_id &&
-    !parents.some((item) => item.id === issue.parent_id)
-  ) {
-    parents.push({
-      id: page.parent.id,
-      raw: { key: page.parent.key, title: page.parent.title, type: expectedParent },
-    });
-  }
+  useEffect(() => {
+    const local = storedParentCatalog(project, issue.id);
+    if (!project) {
+      setIssueCatalog(local);
+      return undefined;
+    }
+    let active = true;
+    read(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
+      .then((rows) => {
+        if (!active) {
+          return;
+        }
+        const remote = (rows || [])
+          .filter((row) => Number(row.id) > 0 && row.id !== issue.id)
+          .map((row) => parentRecordFromRow(row, project.id));
+        const catalog = remote.length ? remote : local;
+        setIssueCatalog(catalog);
+        const edit = parentEdit.current;
+        if (!edit.issue || edit.query !== edit.committed) {
+          return;
+        }
+        const found = catalog.find((item) => item.id === edit.issue.id);
+        if (!found || !found.key) {
+          return;
+        }
+        const label = issueLabel(found);
+        setParentIssue({ ...found, raw: found.raw || edit.issue.raw || null });
+        setParentQuery(label);
+        setParentCommitted(label);
+      })
+      .catch(() => {
+        if (active) {
+          setIssueCatalog(local);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [account.origin, account.token, project && project.id, issue.id]);
+
   const people = [...(library.people || [])];
   if (issue.assignee_id && !people.some((person) => person.id === issue.assignee_id)) {
     people.push({
@@ -4266,14 +4726,49 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     while (current && !seen.has(current)) {
       seen.add(current);
       ids.push(current);
-      const found = Object.values((project && project.issues) || {}).find((item) => item.id === current);
-      current = found && found.raw ? found.raw.parent_id : null;
+      const stored = Object.values((project && project.issues) || {}).find((item) => item.id === current);
+      if (stored && stored.raw) {
+        current = stored.raw.parent_id || null;
+        continue;
+      }
+      const listed = issueCatalog.find((item) => item.id === current);
+      current = listed ? listed.parentId || null : null;
     }
     return ids;
   }
 
+  function chooseParent(option) {
+    const chosen = issueCatalog.find((item) => item.id === option.id) || {
+      id: option.id,
+      key: "",
+      title: "",
+      type: option.type,
+      projectId: option.projectId,
+      parentId: null,
+      raw: null,
+    };
+    setParentIssue(chosen);
+    setParentQuery(option.label);
+    setParentCommitted(option.label);
+  }
+
+  function chooseAssignee(option) {
+    setAssigneeId(option.id == null ? "" : String(option.id));
+    const shown = option.id == null ? "" : option.label;
+    setAssigneeQuery(shown);
+    setAssigneeCommitted(shown);
+  }
+
   async function save() {
-    const parent = parents.find((item) => String(item.id) === parentId);
+    if (lookupDirty(assigneeCommitted, assigneeQuery)) {
+      setError(LOOKUP_PERSON);
+      return;
+    }
+    if (lookupDirty(parentCommitted, parentQuery)) {
+      setError(LOOKUP_ISSUE);
+      return;
+    }
+    const parent = parentIssue;
     const childTypes = project
       ? Object.values(project.issues)
           .filter((item) => item.raw && item.raw.parent_id === issue.id)
@@ -4291,7 +4786,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       priority,
       assigneeId: assigneeId ? Number(assigneeId) : null,
       parent: parent
-        ? { id: parent.id, type: parent.raw.type, projectId: issue.project_id }
+        ? { id: parent.id, type: parent.type, projectId: issue.project_id }
         : null,
       ancestorIds: parent ? ancestorIds(parent.id) : [],
       childTypes,
@@ -4322,7 +4817,18 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     const failure = await onSave(prepared.changes, {
       online: connected,
       sprint: chosen,
-      parent: parent ? { ...parent.raw, id: parent.id } : null,
+      parent: parent
+        ? (parent.raw
+          ? { ...parent.raw, id: parent.id }
+          : {
+              id: parent.id,
+              key: parent.key,
+              title: parent.title,
+              type: parent.type,
+              project_id: issue.project_id,
+              parent_id: parent.parentId || null,
+            })
+        : null,
     });
     if (failure) {
       setError(failure);
@@ -4354,26 +4860,34 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       {PRIORITY_OPTIONS.map((item) => (
         <Choice key={item.id} selected={priority === item.id} title={item.title} onPress={() => setPriority(item.id)} />
       ))}
-      <Text style={styles.label}>Assignee</Text>
-      <Choice selected={assigneeId === ""} title="Unassigned" onPress={() => setAssigneeId("")} />
-      {people.map((person) => (
-        <Choice
-          key={person.id}
-          selected={assigneeId === String(person.id)}
-          title={person.display_name}
-          onPress={() => setAssigneeId(String(person.id))}
-        />
-      ))}
-      <Text style={styles.label}>Parent</Text>
-      <Choice selected={parentId === ""} title="No parent" onPress={() => setParentId("")} />
-      {parents.map((item) => (
-        <Choice
-          key={item.id}
-          selected={parentId === String(item.id)}
-          title={`${item.raw.key || "New"} ${item.raw.title}`}
-          onPress={() => setParentId(String(item.id))}
-        />
-      ))}
+      <LookupField
+        label="Assignee"
+        placeholder="Unassigned"
+        query={assigneeQuery}
+        options={suggestPeople(people, assigneeQuery)}
+        onChangeText={(text) => {
+          setAssigneeQuery(text);
+          if (!text.trim()) {
+            setAssigneeId("");
+            setAssigneeCommitted("");
+          }
+        }}
+        onPick={chooseAssignee}
+      />
+      <LookupField
+        label="Parent"
+        placeholder="No parent"
+        query={parentQuery}
+        options={suggestIssues(issueCatalog, parentQuery)}
+        onChangeText={(text) => {
+          setParentQuery(text);
+          if (!text.trim()) {
+            setParentIssue(null);
+            setParentCommitted("");
+          }
+        }}
+        onPick={chooseParent}
+      />
       <Text style={styles.label}>Sprint</Text>
       {showUnscheduled ? (
         <Choice selected={sprintId === ""} title="Unscheduled" onPress={() => setSprintId("")} />
@@ -4443,7 +4957,58 @@ function OptionRow({ label, options, value, onChange }) {
   );
 }
 
-function RecipeFields({ draft, onChange, showIdentity, showType, showPeople, showScope, showItems, scope, onScope }) {
+function RecipeFields({
+  account,
+  library,
+  projectId,
+  draft,
+  onChange,
+  showIdentity,
+  showType,
+  showPeople,
+  showScope,
+  showItems,
+  scope,
+  onScope,
+}) {
+  const [issueCatalog, setIssueCatalog] = useState(() => savedIssueCatalog(library, projectId, null));
+  const [assigneeQuery, setAssigneeQuery] = useState(draft.assignee || "");
+  const [assigneeCommitted, setAssigneeCommitted] = useState(draft.assignee || "");
+  const [parentQuery, setParentQuery] = useState(draft.parentKey || "");
+  const [parentCommitted, setParentCommitted] = useState(draft.parentKey || "");
+  const people = library && library.people ? library.people : [];
+
+  useEffect(() => {
+    const local = savedIssueCatalog(library, projectId, null);
+    if (!account || !projectId) {
+      setIssueCatalog(local);
+      return undefined;
+    }
+    let active = true;
+    read(account.origin, account.token, `/api/v1/projects/${projectId}/issues`)
+      .then((rows) => {
+        if (!active) {
+          return;
+        }
+        const remote = (rows || [])
+          .filter((row) => Number(row.id) > 0)
+          .map((row) => parentRecordFromRow(row, projectId));
+        setIssueCatalog(remote.length ? remote : local);
+      })
+      .catch(() => {
+        if (active) {
+          setIssueCatalog(local);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [account && account.origin, account && account.token, projectId, library]);
+
+  const assigneeShown = assigneeQuery === assigneeCommitted ? (draft.assignee || assigneeQuery) : assigneeQuery;
+  const parentShown = parentQuery === parentCommitted
+    ? (parentLookupLabel(issueCatalog, draft.parentKey) || parentQuery)
+    : parentQuery;
   function updateItem(index, patch) {
     onChange({
       items: (draft.items || []).map((item, itemIndex) => (
@@ -4486,8 +5051,52 @@ function RecipeFields({ draft, onChange, showIdentity, showType, showPeople, sho
       ) : null}
       {showPeople ? (
         <View>
-          <Field label="Assignee" value={draft.assignee} onChange={(assignee) => onChange({ assignee })} placeholder="Unassigned" />
-          <Field label="Parent" value={draft.parentKey} onChange={(parentKey) => onChange({ parentKey })} placeholder="KEEL-12" />
+          <LookupField
+            label="Assignee"
+            placeholder="Unassigned"
+            query={assigneeShown}
+            options={suggestPeople(people, assigneeShown)}
+            onChangeText={(text) => {
+              setAssigneeQuery(text);
+              if (!text.trim()) {
+                setAssigneeCommitted("");
+                onChange({ assignee: "", assigneeQuery: "", assigneeCommitted: "" });
+                return;
+              }
+              onChange({ assignee: draft.assignee || "", assigneeQuery: text, assigneeCommitted });
+            }}
+            onPick={(option) => {
+              const shown = option.id == null ? "" : option.label;
+              setAssigneeQuery(shown);
+              setAssigneeCommitted(shown);
+              onChange({ assignee: shown, assigneeQuery: shown, assigneeCommitted: shown });
+            }}
+          />
+          <LookupField
+            label="Parent"
+            placeholder="No parent"
+            query={parentShown}
+            options={suggestIssues(issueCatalog, parentShown)}
+            onChangeText={(text) => {
+              setParentQuery(text);
+              if (!text.trim()) {
+                setParentCommitted("");
+                onChange({ parentKey: "", parentQuery: "", parentCommitted: "" });
+                return;
+              }
+              onChange({ parentQuery: text, parentCommitted });
+            }}
+            onPick={(option) => {
+              const chosen = issueCatalog.find((item) => item.id === option.id);
+              setParentQuery(option.label);
+              setParentCommitted(option.label);
+              onChange({
+                parentKey: chosen && chosen.key ? chosen.key : "",
+                parentQuery: option.label,
+                parentCommitted: option.label,
+              });
+            }}
+          />
         </View>
       ) : null}
       {showItems ? (
@@ -4604,6 +5213,7 @@ function RecipeFields({ draft, onChange, showIdentity, showType, showPeople, sho
 
 function Schedules({
   account,
+  library,
   view,
   projects,
   projectId,
@@ -4666,7 +5276,17 @@ function Schedules({
         <View style={styles.project}>
           <Text style={styles.projectName}>New series</Text>
           {formError ? <Text style={styles.error}>{formError}</Text> : null}
-          <RecipeFields draft={recipe} onChange={onChange} showIdentity showType showPeople showItems />
+          <RecipeFields
+            account={account}
+            library={library}
+            projectId={projectId}
+            draft={recipe}
+            onChange={onChange}
+            showIdentity
+            showType
+            showPeople
+            showItems
+          />
           <PrimaryButton
             label="Create series"
             disabled={busy}
@@ -4683,6 +5303,8 @@ function Schedules({
 
 function SeriesScreen({
   account,
+  library,
+  projectId,
   series,
   recipe,
   mode,
@@ -4706,6 +5328,9 @@ function SeriesScreen({
   onFind,
   onSettings,
   onSignOut,
+  reminders,
+  reminderNote,
+  onReminder,
 }) {
   const [formError, setFormError] = useState("");
   const pending = mode === "pending";
@@ -4734,6 +5359,9 @@ function SeriesScreen({
       {ready ? null : <ActivityIndicator color="#0068B0" />}
       {ready && recipe && !pending ? (
         <RecipeFields
+          account={account}
+          library={library}
+          projectId={projectId}
           draft={recipe}
           onChange={onChange}
           onScope={onScope}
@@ -4768,6 +5396,43 @@ function SeriesScreen({
           setFormError(failure || "");
         }}
       />
+      ) : null}
+      {series && series.id ? (
+        <ReminderEditor
+          busy={busy}
+          canReset={resolveRule({ id: 0, series_id: series.id }, bag({ reminders })).source === "series"}
+          conflict={reminderConflict(bag({ reminders }), "series", { seriesId: series.id })}
+          hint="Each occurrence uses its own start and due. A missing date skips that reminder."
+          note={reminderNote}
+          onChoosePhone={() => {
+            const conflict = reminderConflict(bag({ reminders }), "series", { seriesId: series.id });
+            if (conflict) {
+              onReminder({ type: "choose-phone", queueId: conflict.id });
+            }
+          }}
+          onChooseServer={() => {
+            const conflict = reminderConflict(bag({ reminders }), "series", { seriesId: series.id });
+            if (conflict) {
+              onReminder({ type: "choose-server", queueId: conflict.id });
+            }
+          }}
+          onReset={() => onReminder({ type: "reset", scope: "series", ids: { seriesId: series.id } })}
+          onSave={async (form) => {
+            const built = bodyFromForm(form);
+            if (built.error) {
+              return built.error;
+            }
+            return onReminder({
+              type: "save",
+              scope: "series",
+              ids: { seriesId: series.id },
+              body: built.body,
+            });
+          }}
+          rule={(resolveRule({ id: 0, series_id: series.id }, bag({ reminders })).rule)}
+          source={resolveRule({ id: 0, series_id: series.id }, bag({ reminders })).source}
+          title="Reminders"
+        />
       ) : null}
     </ScrollView>
   );
@@ -6034,11 +6699,14 @@ function IssueDetail({
   onRemoveComment,
   onRepeat,
   onEditSeries,
+  reminderNote,
+  onReminder,
 }) {
   const [stack, setStack] = useState([issueId]);
   const [page, setPage] = useState(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
   const [childTitle, setChildTitle] = useState("");
   const [addingChild, setAddingChild] = useState(false);
   const addingChildLock = useRef(false);
@@ -6047,7 +6715,11 @@ function IssueDetail({
   const leavingEdit = useRef(false);
   const [commentBody, setCommentBody] = useState("");
   const [relation, setRelation] = useState("blocks");
-  const [linkKey, setLinkKey] = useState("");
+  const [linkIssue, setLinkIssue] = useState(null);
+  const [linkQuery, setLinkQuery] = useState("");
+  const [linkCommitted, setLinkCommitted] = useState("");
+  const [linkCatalog, setLinkCatalog] = useState([]);
+  const [linkRemote, setLinkRemote] = useState(false);
   const currentId = stack[stack.length - 1];
   const saved = findIssue(library, currentId);
   const project = Object.values(library.projects || {}).find(
@@ -6057,17 +6729,61 @@ function IssueDetail({
   useEffect(() => {
     setStack([issueId]);
     setEditing(false);
+    setRemindersOpen(false);
   }, [issueId]);
 
   useEffect(() => {
     setEditing(false);
+    setRemindersOpen(false);
     setChildTitle("");
     childSentTitle.current = "";
     childKey.current = newClientKey();
     setCommentBody("");
     setRelation("blocks");
-    setLinkKey("");
+    setLinkIssue(null);
+    setLinkQuery("");
+    setLinkCommitted("");
   }, [currentId]);
+
+  useEffect(() => {
+    const excludeId = Number(currentId);
+    const local = savedIssueCatalog(library, null, excludeId);
+    const needle = linkQuery.trim();
+    if (!needle) {
+      setLinkCatalog(local);
+      setLinkRemote(false);
+      return undefined;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      if (holdOffline || excludeId < 0) {
+        if (active) {
+          setLinkCatalog(local);
+          setLinkRemote(false);
+        }
+        return;
+      }
+      read(account.origin, account.token, `/api/v1/search?q=${encodeURIComponent(needle)}`)
+        .then((payload) => {
+          if (!active) {
+            return;
+          }
+          const remote = linkRowsFromSearch(payload, excludeId, local);
+          setLinkCatalog(remote.length ? remote : local);
+          setLinkRemote(remote.length > 0);
+        })
+        .catch(() => {
+          if (active) {
+            setLinkCatalog(local);
+            setLinkRemote(false);
+          }
+        });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [linkQuery, library, currentId, holdOffline, account.origin, account.token]);
 
   useEffect(() => {
     if (!childTitle.trim()) {
@@ -6139,6 +6855,11 @@ function IssueDetail({
   }, [account.origin, account.token, currentId, holdOffline]);
 
   function goBack() {
+    if (remindersOpen) {
+      setRemindersOpen(false);
+      setError("");
+      return true;
+    }
     if (editing) {
       if (leavingEdit.current) {
         return true;
@@ -6243,6 +6964,17 @@ function IssueDetail({
     await onRemember(detail.issue, detail.page);
   }
 
+  function chooseLink(option) {
+    const chosen = linkCatalog.find((item) => item.id === option.id) || {
+      id: option.id,
+      key: "",
+      title: "",
+    };
+    setLinkIssue(chosen);
+    setLinkQuery(option.label);
+    setLinkCommitted(option.label);
+  }
+
   async function addLink() {
     if (holdOffline) {
       setError("Offline is locked.");
@@ -6252,8 +6984,11 @@ function IssueDetail({
       setError("This issue is not on the server yet.");
       return;
     }
-    const parts = issueKeyParts(linkKey);
-    if (!parts) {
+    if (lookupDirty(linkCommitted, linkQuery)) {
+      setError(LOOKUP_ISSUE);
+      return;
+    }
+    if (!linkIssue || !linkIssue.id) {
       setError("Choose an issue to link.");
       return;
     }
@@ -6262,30 +6997,18 @@ function IssueDetail({
       setError("That is not a valid dependency kind.");
       return;
     }
+    if (Number(linkIssue.id) === Number(currentId)) {
+      setError("An issue cannot depend on itself.");
+      return;
+    }
     try {
-      let otherId = savedIssueId(library, linkKey);
-      if (!otherId) {
-        const projects = await read(account.origin, account.token, "/api/v1/projects");
-        const project = (projects || []).find((item) => String(item.key).toUpperCase() === parts.key);
-        const issues = project
-          ? await read(account.origin, account.token, `/api/v1/projects/${project.id}/issues`)
-          : [];
-        const found = (issues || []).find((item) => Number(item.number) === parts.number);
-        otherId = found ? found.id : null;
-      }
-      if (!otherId) {
-        setError("Choose an issue to link.");
-        return;
-      }
-      if (Number(otherId) === Number(currentId)) {
-        setError("An issue cannot depend on itself.");
-        return;
-      }
       await send(account.origin, account.token, "POST", "/api/v1/dependencies", {
-        ...linkEnds(Number(currentId), Number(otherId), relation),
+        ...linkEnds(Number(currentId), Number(linkIssue.id), relation),
       });
       await reloadIssue();
-      setLinkKey("");
+      setLinkIssue(null);
+      setLinkQuery("");
+      setLinkCommitted("");
       setError("");
     } catch (err) {
       if (err.status === 401) {
@@ -6317,9 +7040,38 @@ function IssueDetail({
     }
   }
 
+  const remindersOn = saved && saved.raw
+    ? reminderIsOn(
+      {
+        id: Number(currentId),
+        series_id: saved.raw.series_id || (page && page.seriesId) || null,
+      },
+      bag(library),
+    )
+    : false;
+
   return (
     <ScrollView contentContainerStyle={styles.workContent} style={styles.work}>
-      {editing && saved && saved.raw ? (
+      {remindersOpen && page ? (
+        <View>
+          <Text style={styles.issueKey}>{page.key || "New"}</Text>
+          <Text style={styles.detailTitle}>{page.title}</Text>
+          <IssueReminder
+            closed={
+              (saved && saved.raw && (saved.raw.status === "done" || saved.raw.status === "cancelled"))
+              || (page && (page.status === "done" || page.status === "cancelled"))
+            }
+            issueId={Number(currentId)}
+            library={library}
+            missingDue={saved && saved.raw ? !saved.raw.due_at : !page.due || page.due === "None"}
+            missingStart={saved && saved.raw ? !saved.raw.start_at : !page.start || page.start === "None"}
+            note={reminderNote}
+            onReminder={onReminder}
+            seriesId={(saved && saved.raw && saved.raw.series_id) || page.seriesId || null}
+          />
+        </View>
+      ) : null}
+      {editing && !remindersOpen && saved && saved.raw ? (
         <EditIssue
           account={account}
           issue={saved.raw}
@@ -6368,7 +7120,7 @@ function IssueDetail({
       ) : null}
       {page === null && !error ? <ActivityIndicator color="#0068B0" /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {!editing && page ? (
+      {!editing && !remindersOpen && page ? (
         <View>
           {saved && saved.pending && !(saved.conflict) ? (
             <Text style={styles.pending}>{NOT_ON_SERVER}</Text>
@@ -6379,6 +7131,12 @@ function IssueDetail({
           {saved && saved.raw && !(saved.conflict) ? (
             <View style={styles.toolbarActions}>
               <TextButton label="Edit" onPress={() => setEditing(true)} disabled={false} />
+              <TextButton
+                accessibilityLabel={remindersOn ? "Reminders are on" : "Reminders are off"}
+                label={remindersOn ? "Reminders on" : "Reminders"}
+                onPress={() => setRemindersOpen(true)}
+                disabled={false}
+              />
               <TextButton label="Delete" onPress={askDelete} disabled={false} />
             </View>
           ) : null}
@@ -6497,7 +7255,27 @@ function IssueDetail({
               <Choice selected={relation === "blocks"} title="Blocks" onPress={() => setRelation("blocks")} />
               <Choice selected={relation === "blocked_by"} title="Blocked by" onPress={() => setRelation("blocked_by")} />
               <Choice selected={relation === "relates_to"} title="Relates to" onPress={() => setRelation("relates_to")} />
-              <Field label="Issue" value={linkKey} onChange={setLinkKey} placeholder="KEEL-12" />
+              <LookupField
+                label="Issue"
+                placeholder="Choose an issue"
+                query={linkQuery}
+                options={linkRemote
+                  ? linkCatalog.slice(0, 10).map((issue) => ({
+                    id: issue.id,
+                    label: issueLabel(issue),
+                    type: issue.type,
+                    projectId: issue.projectId,
+                  }))
+                  : suggestIssues(linkCatalog, linkQuery)}
+                onChangeText={(text) => {
+                  setLinkQuery(text);
+                  if (!text.trim()) {
+                    setLinkIssue(null);
+                    setLinkCommitted("");
+                  }
+                }}
+                onPick={chooseLink}
+              />
               <PrimaryButton label="Add link" onPress={addLink} disabled={false} />
             </View>
           ) : (
@@ -6997,6 +7775,257 @@ function TextButton({ label, onPress, disabled, accessibilityLabel }) {
   );
 }
 
+const REMINDER_SOURCE = {
+  issue: "Using this issue's reminder.",
+  series: "Using the series reminder.",
+  default: "Using your default reminder.",
+  none: "No reminder is set.",
+};
+
+function ReminderOffset({ row, onChange, disabled }) {
+  return (
+    <View>
+      <Field
+        label="Amount"
+        keyboardType="number-pad"
+        value={row.amount === 0 ? "0" : String(row.amount || "")}
+        onChange={(amount) => onChange({ amount })}
+        disabled={disabled}
+      />
+      <View style={styles.toolbarActions}>
+        {["minute", "hour", "day"].map((unit) => (
+          <TextButton
+            key={unit}
+            label={row.unit === unit ? `● ${unit}` : unit}
+            onPress={() => onChange({ unit })}
+            disabled={disabled}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function ReminderEditor({
+  title,
+  source,
+  rule,
+  note,
+  hint,
+  missingStart,
+  missingDue,
+  closed,
+  conflict,
+  busy,
+  canReset,
+  showResume,
+  onSave,
+  onReset,
+  onChoosePhone,
+  onChooseServer,
+  onResume,
+}) {
+  const [form, setForm] = useState(() => formFromRule(rule));
+  const [error, setError] = useState("");
+  const ruleKey = JSON.stringify(rule || null);
+  useEffect(() => {
+    setForm(formFromRule(rule));
+  }, [ruleKey]);
+
+  function setRows(which, index, patch) {
+    setForm((current) => ({
+      ...current,
+      [which]: current[which].map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
+    }));
+  }
+
+  return (
+    <View>
+      <Text style={styles.sectionHeading}>{title}</Text>
+      <Text style={styles.message}>{REMINDER_SOURCE[source] || REMINDER_SOURCE.none}</Text>
+      {hint ? <Text style={styles.message}>{hint}</Text> : null}
+      {missingStart ? <Text style={styles.message}>No start time, so start reminders stay off.</Text> : null}
+      {missingDue ? <Text style={styles.message}>No due time, so due and overdue reminders stay off.</Text> : null}
+      {closed ? <Text style={styles.message}>This issue is closed, so reminders stay quiet until it is reopened.</Text> : null}
+      {note ? <Text style={styles.message}>{note}</Text> : null}
+      {conflict ? (
+        <View>
+          <Text style={styles.error}>This reminder changed on the server. Keep the phone copy or the server copy.</Text>
+          <View style={styles.toolbarActions}>
+            <TextButton label="Keep phone" onPress={onChoosePhone} disabled={busy} />
+            <TextButton label="Keep server" onPress={onChooseServer} disabled={busy} />
+          </View>
+        </View>
+      ) : null}
+      <Text style={styles.label}>Before start</Text>
+      {form.startRows.map((row, index) => (
+        <ReminderOffset
+          key={`start-${index}`}
+          disabled={busy}
+          row={row}
+          onChange={(patch) => setRows("startRows", index, patch)}
+        />
+      ))}
+      <TextButton
+        label="Add start offset"
+        disabled={busy}
+        onPress={() => setForm((current) => ({
+          ...current,
+          startRows: current.startRows.concat({ amount: "", unit: "hour" }),
+        }))}
+      />
+      <View style={styles.projectSwitch}>
+        <Text style={styles.choiceText}>At start</Text>
+        <Switch
+          accessibilityLabel="At start"
+          disabled={busy}
+          onValueChange={(atStart) => setForm((current) => ({ ...current, atStart }))}
+          thumbColor={form.atStart ? "#FFFFFF" : "#8AA0B2"}
+          trackColor={{ false: "#D5E2EC", true: "#0068B0" }}
+          value={form.atStart}
+        />
+      </View>
+      <Text style={styles.label}>Before due</Text>
+      {form.dueRows.map((row, index) => (
+        <ReminderOffset
+          key={`due-${index}`}
+          disabled={busy}
+          row={row}
+          onChange={(patch) => setRows("dueRows", index, patch)}
+        />
+      ))}
+      <TextButton
+        label="Add due offset"
+        disabled={busy}
+        onPress={() => setForm((current) => ({
+          ...current,
+          dueRows: current.dueRows.concat({ amount: "", unit: "hour" }),
+        }))}
+      />
+      <View style={styles.projectSwitch}>
+        <Text style={styles.choiceText}>At due</Text>
+        <Switch
+          accessibilityLabel="At due"
+          disabled={busy}
+          onValueChange={(atDue) => setForm((current) => ({ ...current, atDue }))}
+          thumbColor={form.atDue ? "#FFFFFF" : "#8AA0B2"}
+          trackColor={{ false: "#D5E2EC", true: "#0068B0" }}
+          value={form.atDue}
+        />
+      </View>
+      <Text style={styles.label}>Overdue</Text>
+      <View style={styles.toolbarActions}>
+        {[
+          ["off", "Off"],
+          ["every_n", "Every"],
+          ["daily_at", "Daily at"],
+        ].map(([kind, label]) => (
+          <TextButton
+            key={kind}
+            label={form.overdueKind === kind ? `● ${label}` : label}
+            disabled={busy}
+            onPress={() => setForm((current) => ({ ...current, overdueKind: kind }))}
+          />
+        ))}
+      </View>
+      {form.overdueKind === "every_n" ? (
+        <View>
+          <Field
+            label="Repeat amount"
+            keyboardType="number-pad"
+            value={form.overdueAmount}
+            onChange={(overdueAmount) => setForm((current) => ({ ...current, overdueAmount }))}
+            disabled={busy}
+          />
+          <View style={styles.toolbarActions}>
+            {["minute", "hour", "day"].map((unit) => (
+              <TextButton
+                key={unit}
+                label={form.overdueUnit === unit ? `● ${unit}` : unit}
+                disabled={busy}
+                onPress={() => setForm((current) => ({ ...current, overdueUnit: unit }))}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {form.overdueKind === "daily_at" ? (
+        <Field
+          label="Time"
+          value={form.overdueClock}
+          onChange={(overdueClock) => setForm((current) => ({ ...current, overdueClock }))}
+          disabled={busy}
+          placeholder="09:00"
+        />
+      ) : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <PrimaryButton
+        label="Save reminder"
+        disabled={busy}
+        onPress={async () => {
+          const failure = await onSave(form);
+          setError(failure || "");
+        }}
+      />
+      {canReset ? <TextButton label="Reset reminder" onPress={onReset} disabled={busy} /> : null}
+      {showResume ? <TextButton label="Turn overdue back on" onPress={onResume} disabled={busy} /> : null}
+    </View>
+  );
+}
+
+function IssueReminder({
+  issueId,
+  seriesId,
+  library,
+  note,
+  missingStart,
+  missingDue,
+  closed,
+  onReminder,
+}) {
+  if (!Number.isInteger(issueId)) {
+    return null;
+  }
+  const reminders = bag(library);
+  const resolved = resolveRule({ id: issueId, series_id: seriesId || null }, reminders);
+  const conflict = reminderConflict(reminders, "issue", { issueId });
+  const state = (reminders.states || []).find((row) => row.issue_id === issueId);
+  return (
+    <ReminderEditor
+      busy={false}
+      canReset={resolved.source === "issue"}
+      closed={closed}
+      conflict={conflict}
+      missingDue={missingDue}
+      missingStart={missingStart}
+      note={note}
+      onChoosePhone={() => {
+        if (conflict) {
+          onReminder({ type: "choose-phone", queueId: conflict.id });
+        }
+      }}
+      onChooseServer={() => {
+        if (conflict) {
+          onReminder({ type: "choose-server", queueId: conflict.id });
+        }
+      }}
+      onReset={() => onReminder({ type: "reset", scope: "issue", ids: { issueId } })}
+      onResume={() => onReminder({ type: "resume", issueId })}
+      onSave={async (form) => {
+        const built = bodyFromForm(form);
+        if (built.error) {
+          return built.error;
+        }
+        return onReminder({ type: "save", scope: "issue", ids: { issueId }, body: built.body });
+      }}
+      rule={resolved.rule}
+      showResume={Boolean(state && state.overdue_dismissed)}
+      source={resolved.source}
+      title="Reminders"
+    />
+  );
+}
+
 function AccountScreen({
   view,
   link,
@@ -7010,6 +8039,9 @@ function AccountScreen({
   onRevoke,
   onSignOut,
   phoneAlert,
+  reminders,
+  reminderNote,
+  onReminder,
 }) {
   const profile = view && view.profile;
   const [displayName, setDisplayName] = useState(profile ? profile.display_name : "");
@@ -7046,6 +8078,35 @@ function AccountScreen({
       {link === "loading" || (refreshing && !profile) ? <ActivityIndicator color="#0068B0" /> : null}
       {link === "offline" ? <Text style={styles.message}>{ACCOUNT_OFFLINE}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ReminderEditor
+        busy={busy}
+        canReset={Boolean(reminders && reminders.defaultRule)}
+        conflict={reminderConflict(bag({ reminders }), "default", {})}
+        note={reminderNote}
+        onChoosePhone={() => {
+          const conflict = reminderConflict(bag({ reminders }), "default", {});
+          if (conflict) {
+            onReminder({ type: "choose-phone", queueId: conflict.id });
+          }
+        }}
+        onChooseServer={() => {
+          const conflict = reminderConflict(bag({ reminders }), "default", {});
+          if (conflict) {
+            onReminder({ type: "choose-server", queueId: conflict.id });
+          }
+        }}
+        onReset={() => onReminder({ type: "reset", scope: "default", ids: {} })}
+        onSave={async (form) => {
+          const built = bodyFromForm(form);
+          if (built.error) {
+            return built.error;
+          }
+          return onReminder({ type: "save", scope: "default", ids: {}, body: built.body });
+        }}
+        rule={reminders && reminders.defaultRule}
+        source={reminders && reminders.defaultRule ? "default" : "none"}
+        title="Reminders"
+      />
       {profile ? (
         <View>
           <Text style={styles.sectionHeading}>Profile</Text>

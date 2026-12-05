@@ -27,10 +27,32 @@ $GitAliases = [ordered]@{
     conflicts         = "diff --name-only --diff-filter=U"
     oops              = "reset --soft HEAD~1"
     purge             = "clean -fdx -e .venv/ -e venv/ -e user/"
+    "prune-worktrees" = '!f() { bash "$(git rev-parse --show-toplevel)/scripts/prune-worktrees.sh" "$@"; }; f'
 }
+function ConvertTo-WindowsArg([string]$Text) {
+    # PowerShell re-reads a native argument that contains quotes. The
+    # prune-worktrees alias holds "$(git ...)", and that second read splits
+    # it so git config is left with no value. CreateProcess receives this
+    # quoting unchanged.
+    if ($Text -notmatch '[\s"]') { return $Text }
+    $escaped = $Text -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1'
+    return '"' + $escaped + '"'
+}
+
 foreach ($name in $GitAliases.Keys) {
-    git config --local "alias.$name" $GitAliases[$name]
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.FileName = "git"
+    $start.UseShellExecute = $false
+    # Set-Location does not update the directory Process.Start inherits.
+    # deploy-worktree only changes PowerShell's location, so without this
+    # git config --local runs outside the repository.
+    $start.WorkingDirectory = $Root
+    $alias = ConvertTo-WindowsArg "alias.$name"
+    $value = ConvertTo-WindowsArg $GitAliases[$name]
+    $start.Arguments = "config --local $alias $value"
+    $set = [System.Diagnostics.Process]::Start($start)
+    $set.WaitForExit()
+    if ($set.ExitCode -ne 0) { exit $set.ExitCode }
 }
 
 $MinPy = "3.12"

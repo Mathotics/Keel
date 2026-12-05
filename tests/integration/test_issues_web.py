@@ -661,6 +661,138 @@ def test_assign_to_me_sets_the_signed_in_user(
     assert 'value="Tester"' in client.get("/issues/KEEL-1").text
 
 
+def test_assign_to_active_sprint_sets_the_active_sprint(
+    client: TestClient,
+    project: Json,
+) -> None:
+    planned = client.post(
+        f"/api/v1/projects/{project['id']}/sprints",
+        json={"name": "Later"},
+    ).json()
+    active = client.post(
+        f"/api/v1/projects/{project['id']}/sprints",
+        json={"name": "Now"},
+    ).json()
+    client.post(f"/api/v1/sprints/{active['id']}/start")
+    submit_issue(client, project, title="Ready")
+    issue_id = client.get(f"/api/v1/projects/{project['id']}/issues").json()[0]["id"]
+
+    page = client.get("/issues/KEEL-1")
+    start = page.text.index(f'action="/web/issues/{issue_id}/sprint"')
+    form = page.text[start : page.text.index("</form>", start)]
+    assert "Assign to active sprint" in form
+    assert 'name="assign_to_active_sprint"' in form
+    assert f'data-keel-assign-sprint="{active["id"]}"' in form
+    assert f'data-keel-assign-sprint="{planned["id"]}"' not in form
+
+    response = client.post(
+        f"/web/issues/{issue_id}/sprint",
+        data={
+            "assign_to_active_sprint": "1",
+            "sprint_id": str(planned["id"]),
+        },
+        follow_redirects=False,
+    )
+    assert response.headers["location"] == "/issues/KEEL-1"
+    stored = client.get(f"/api/v1/issues/{issue_id}").json()
+    assert stored["sprint_id"] == active["id"]
+    assert f'value="{active["id"]}" selected' in client.get("/issues/KEEL-1").text
+
+
+def test_assign_to_active_sprint_is_absent_without_one(
+    client: TestClient,
+    project: Json,
+) -> None:
+    client.post(
+        f"/api/v1/projects/{project['id']}/sprints",
+        json={"name": "Later"},
+    )
+    submit_issue(client, project, title="Ready")
+    issue_id = client.get(f"/api/v1/projects/{project['id']}/issues").json()[0]["id"]
+    page = client.get("/issues/KEEL-1")
+    start = page.text.index(f'action="/web/issues/{issue_id}/sprint"')
+    form = page.text[start : page.text.index("</form>", start)]
+    assert "Assign to active sprint" not in form
+    create = client.get(f"/create?project={project['key']}")
+    assert "Assign to active sprint" not in create.text
+
+    refused = client.post(
+        f"/web/issues/{issue_id}/sprint",
+        data={"assign_to_active_sprint": "1", "sprint_id": ""},
+        follow_redirects=False,
+    )
+    error = parse_qs(urlparse(refused.headers["location"]).query)["error"][0]
+    assert error == "This project has no active sprint."
+    stored = client.get(f"/api/v1/issues/{issue_id}").json()
+    assert stored["sprint_id"] is None
+
+
+def test_assign_to_active_sprint_on_create_keeps_the_draft(
+    client: TestClient,
+    project: Json,
+) -> None:
+    planned = client.post(
+        f"/api/v1/projects/{project['id']}/sprints",
+        json={"name": "Later"},
+    ).json()
+    active = client.post(
+        f"/api/v1/projects/{project['id']}/sprints",
+        json={"name": "Now"},
+    ).json()
+    client.post(f"/api/v1/sprints/{active['id']}/start")
+    offered = client.get(f"/create?project={project['key']}")
+    start = offered.text.index('for="issue-sprint"')
+    field = offered.text[start : offered.text.index('for="issue-labels"', start)]
+    assert "Assign to active sprint" in field
+    assert f'data-keel-assign-sprint="{active["id"]}"' in field
+    assert "formnovalidate" in field
+
+    kept = client.post(
+        "/web/issues",
+        data={
+            "assign_to_active_sprint": "1",
+            "project_id": str(project["id"]),
+            "type": "story",
+            "title": "Hold this",
+            "description": "Notes",
+            "status": "in_progress",
+            "priority": "p2",
+            "assignee_query": "Tester",
+            "sprint_id": str(planned["id"]),
+            "labels": "urgent",
+        },
+    )
+    assert kept.status_code == 200
+    html = kept.text
+    assert 'value="Hold this"' in html
+    assert ">Notes<" in html
+    assert 'value="in_progress" selected' in html or (
+        'value="in_progress"selected' in html
+    )
+    assert 'value="p2" selected' in html or 'value="p2"selected' in html
+    assert 'value="Tester"' in html
+    assert f'value="{active["id"]}" selected' in html or (
+        f'value="{active["id"]}"selected' in html
+    )
+    assert f'value="{planned["id"]}" selected' not in html
+    assert 'value="urgent"' in html
+    assert client.get(f"/api/v1/projects/{project['id']}/issues").json() == []
+
+    created = client.post(
+        "/web/issues",
+        data={
+            "project_id": str(project["id"]),
+            "type": "story",
+            "title": "Hold this",
+            "sprint_id": str(active["id"]),
+        },
+        follow_redirects=False,
+    )
+    assert created.headers["location"] == "/issues/KEEL-1"
+    filed = client.get(f"/api/v1/projects/{project['id']}/issues").json()[0]
+    assert filed["sprint_id"] == active["id"]
+
+
 def test_assign_to_me_on_create_keeps_the_draft(
     client: TestClient,
     project: Json,
@@ -876,6 +1008,8 @@ def test_type_and_description_can_be_changed_from_the_issue_page(
     assert page.status_code == 200
     assert '<div class="keel-markdown">' not in page.text
     assert "A **longer** note." in page.text
+    assert "<strong>longer</strong>" in page.text
+    assert "data-keel-md-face" in page.text
     assert 'id="issue-description"' in page.text
     assert "Edit description" not in page.text
     assert "Add a description" not in page.text
@@ -908,7 +1042,8 @@ def test_definition_of_done_can_be_changed_from_the_issue_page(
 
     page = client.get("/issues/KEEL-1")
     assert "- A **passing** build." in page.text
-    assert "<strong>passing</strong>" not in page.text
+    assert "<strong>passing</strong>" in page.text
+    assert "data-keel-md-face" in page.text
     assert 'id="issue-definition-of-done"' in page.text
     assert "Edit definition of done" not in page.text
 
