@@ -53,13 +53,18 @@ install_prod() {
   "${py}" -m pip install -e "${PROD_ROOT}"
 }
 
+# origin on the Pi is git@github.com (SSH). A missing deploy key prints
+# "Permission denied (publickey)" and must not run after HTTPS already worked,
+# or a successful deploy log still looks failed.
 fetch_version_tags() {
   if [[ -n "${GITHUB_TOKEN:-}" && -n "${GITHUB_REPOSITORY:-}" ]]; then
     local header
     header="$(github_basic_extraheader)"
-    git_fetch -c "http.https://github.com/.extraheader=${header}" \
+    if git_fetch -c "http.https://github.com/.extraheader=${header}" \
       "https://github.com/${GITHUB_REPOSITORY}.git" \
-      "+refs/tags/*:refs/tags/*" || true
+      "+refs/tags/*:refs/tags/*"; then
+      return 0
+    fi
   fi
   git_fetch origin "+refs/tags/*:refs/tags/*" || true
 }
