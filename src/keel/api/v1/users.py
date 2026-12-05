@@ -47,7 +47,7 @@ def update_user(
     session: SessionDep,
     access: AccessDep,
 ) -> UserRead:
-    access_service.require(access, Permission.RENAME_USERS)
+    access_service.assert_may_rename_user(session, access, user_id)
     user = user_service.rename_user(session, user_id, payload.display_name)
     return UserRead.model_validate(user)
 
