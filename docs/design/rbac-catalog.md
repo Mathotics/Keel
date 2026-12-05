@@ -6,8 +6,8 @@ A direct grant uses the same permissions as a role. Saving a grant adds anything
 
 ## Global roles
 
-* **Owner.** Unrestricted on the whole server and inside every project. More than one Owner is allowed. Only an Owner can grant or revoke Owner. The last Owner cannot be removed. An Owner is not also stored as Editor, Member, Custom, or No Access.
-* **Admin.** Every global permission. No project permission. An Admin can see project names and keys, and can create or delete projects and users. Opening a project still requires a project role or a direct project grant. An Admin is not also stored as Editor, Member, Custom, or No Access.
+* **Owner.** Unrestricted on the whole server and inside every project. More than one Owner is allowed. Only an Owner can grant or revoke Owner. Only an Owner can reset an Owner's password or rename an Owner. The last Owner cannot be removed. An Owner is not also stored as Editor, Member, Custom, or No Access.
+* **Admin.** Every global permission. No project permission. An Admin can see project names and keys, and can create or delete projects and users. An Admin may reset or rename another Admin, and may not reset or rename an Owner. Opening a project still requires a project role or a direct project grant. An Admin is not also stored as Editor, Member, Custom, or No Access.
 * **Editor.** View projects, and the global create, edit, and delete permissions for issues, schedules, and sprints, plus Create comments and Delete comments. Comments are created and deleted; there is no separate edit-comment permission. Creating and deleting projects and users stay with Admin, as do renaming users, resetting passwords, and the Admin menu. Work in a project still needs that project's role. Selecting Editor replaces Member, Custom, and No Access.
 * **Member.** View projects, the global create and edit permissions for issues and schedules, and the global Create comments permission. Not delete, not sprints, and not Delete comments. Work in a project still needs that project's role. This is the default global role.
 * **Custom.** No permissions of its own. The person's global access is only the permissions granted to that person, each one chosen for them. Selecting Custom replaces Member and No Access.
@@ -41,8 +41,8 @@ The project access page is `/projects/{key}/access`. The project page links to i
 * **View users.** The Users link under the Admin menu. It does not require Display Admin menu. When it is the only Admin item that person can open, the Admin menu still appears. `GET /api/v1/users` and `GET /api/v1/users/{user_id}` stay available to every signed-in person, including No Access, so assignee lists and the phone app can read display names. Creating, renaming, deleting, and resetting passwords still require this permission.
 * **Create users.** Requires View users. A new person is Member.
 * **Delete users.** Requires View users. A person still cannot delete their own user. Deleting an Owner follows the Owner rules above.
-* **Rename users.** Requires View users.
-* **Reset another user's password.** Requires View users. It does not change the signed-in person's own password.
+* **Rename users.** Requires View users. Renaming an Owner requires the actor to be an Owner. An Admin may rename another Admin.
+* **Reset another user's password.** Requires View users. It does not change the signed-in person's own password. Resetting an Owner requires the actor to be an Owner. An Admin may reset another Admin.
 * **Create issues.** Requires View projects. Necessary before creating an issue in a project. It does not create issues in every project.
 * **Edit issues.** Requires View projects. Necessary before editing issue fields in a project. It does not edit issues in every project. Updating status, assignee, or sprint placement is a separate project permission and has no global gate.
 * **Delete issues.** Requires View projects. Necessary before deleting an issue in a project. It does not delete issues in every project.

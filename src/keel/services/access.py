@@ -52,6 +52,7 @@ from keel.domain.access import (
 from keel.domain.errors import (
     LastProjectOwnerError,
     NotFoundError,
+    OwnerChangeDeniedError,
     PermissionDeniedError,
 )
 from keel.services import auth as auth_service
@@ -524,6 +525,25 @@ def save_everyone_grant(
     _replace_everyone_direct(session, project_id, direct)
 
 
+def assert_may_rename_user(session: Session, actor: Access, user_id: int) -> None:
+    """Renaming an Owner is an Owner change. Admins may rename other Admins."""
+    require(actor, Permission.RENAME_USERS)
+    _deny_owner_account_change(session, actor, user_id)
+
+
+def _deny_owner_account_change(session: Session, actor: Access, user_id: int) -> None:
+    """An Owner account is reset or renamed only by an Owner.
+
+    An Admin may reset or rename another Admin. That stays inside the Admin
+    tier and is how a locked-out Admin is recovered.
+    """
+    if RoleCode.OWNER not in global_roles(session, user_id):
+        return
+    if actor.is_owner:
+        return
+    raise OwnerChangeDeniedError("Only an Owner can reset or rename an Owner.")
+
+
 def assert_may_delete_user(session: Session, actor: Access, user_id: int) -> None:
     """Deleting an Owner is an Owner change. The last Owner stays."""
     require(actor, Permission.DELETE_USERS)
@@ -546,14 +566,13 @@ def reset_user_password(
     password: str,
     confirm: str,
 ) -> None:
-    require(actor, Permission.RESET_USER_PASSWORDS)
-    if actor.user_id == user_id:
-        from keel.domain.errors import InvalidPasswordError
-
-        raise InvalidPasswordError("Change your own password from your profile.")
-    person = user_service.get_user(session, user_id)
     from keel.domain.errors import InvalidPasswordError, PasswordMismatchError
 
+    require(actor, Permission.RESET_USER_PASSWORDS)
+    if actor.user_id == user_id:
+        raise InvalidPasswordError("Change your own password from your profile.")
+    person = user_service.get_user(session, user_id)
+    _deny_owner_account_change(session, actor, person.id)
     if password != confirm:
         raise PasswordMismatchError("The new passwords do not match.")
     if person.password_hash and verify_password(person.password_hash, password):

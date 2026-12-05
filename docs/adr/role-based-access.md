@@ -1,8 +1,10 @@
 # Role-based access
 
 * **Status:** Accepted
-* **Date:** 2026-11-14
+* **Date:** 2026-12-04
 
+> **Amendment.** An Admin may reset or rename another Admin. Those accounts share the Admin tier, and the reset permission is how a locked-out Admin is recovered. Resetting or renaming an Owner requires the actor to be an Owner. Anyone else receives `access.owner_change`. Taking an Owner's password would let an Admin sign in as that Owner and grant Owner to themselves.
+>
 > **Amendment.** View gantt is a project permission beside View calendar, and the same project roles hold it. The gantt pages check that permission with the other project routes.
 >
 > **Amendment.** Project routes check the matching project permission (KEEL-181). Reading or changing issues, comments, dependencies, sprints, schedules, the board, the backlog, the calendar, the gantt, and project settings follows that project's grant. Search, lookup, and label lists leave out projects the person cannot view. `GET /api/v1/users` and `GET /api/v1/users/{user_id}` stay available to every signed-in person, including No Access, so assignee lists and the phone app can read display names. The Users management page still requires View users.
@@ -60,6 +62,8 @@ A household tracker now has people who should not all administer the server or a
 
 * **Must** treat Owner as a bypass of every global and project check. Owner does not depend on also holding Admin.
 * **Must** allow more than one Owner. **Must** allow only an Owner to grant or revoke Owner. **Must Not** allow the last Owner to be removed, including by deleting that user.
+* **Must** let only an Owner reset an Owner's password or rename an Owner. Anyone else receives `access.owner_change`.
+* **May** let an Admin reset or rename another Admin. **Must Not** treat that as an Owner change.
 * **Must** give Admin every global permission and no project permission.
 * **Must** give every person a global role. Member is the default and holds View projects, the global create and edit permissions for issues and schedules, and the global Create comments permission. Granting Owner or Admin replaces Member. Removing the last of those assigns Member again.
 * **Must** offer Editor as a global role that holds View projects and the global create, edit, and delete permissions for issues, schedules, and sprints, plus Create comments and Delete comments. Editor does not include creating or deleting projects or users. Selecting Editor replaces Member and Custom. Selecting Owner or Admin replaces Editor. Clearing Editor assigns Member again. Work inside a project still needs the matching project permission.
@@ -78,7 +82,7 @@ A household tracker now has people who should not all administer the server or a
 * **Must** let every signed-in person open their profile, change their own password, manage their own API tokens, arrange home and nav, sign out, and open Help and License.
 * **Must** keep the rule that a person cannot delete their own user.
 * **Must** show the project list as every project when the person has View projects or is Owner, and otherwise only the projects where they hold a project role or a direct project grant.
-* **Must** reset another person's password only with that permission, and refuse to use it on the signed-in person.
+* **Must** reset another person's password only with that permission, refuse to use it on the signed-in person, and refuse to use it on an Owner unless the actor is an Owner.
 * **May** show an empty project list when the person can see no project.
 * **Must Not** require a permission to sign in, to call `GET /health`, or to load `/assets/`.
 

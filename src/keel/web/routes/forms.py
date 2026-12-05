@@ -27,6 +27,7 @@ from keel.domain.errors import (
     DomainError,
     InvalidSprintCadenceError,
     NotFoundError,
+    OwnerChangeDeniedError,
     PermissionDeniedError,
 )
 from keel.domain.hierarchy import child_type_of
@@ -450,7 +451,11 @@ def rename_user(
     if denied is not None:
         return denied
     try:
+        access_service.assert_may_rename_user(session, chrome.access, user_id)
         user_service.rename_user(session, user_id, display_name)
+    except OwnerChangeDeniedError:
+        session.rollback()
+        return forbidden_page(request, chrome)
     except DomainError as exc:
         session.rollback()
         return _back("/users", exc.message)
@@ -477,6 +482,9 @@ def reset_password(
             password,
             confirm,
         )
+    except OwnerChangeDeniedError:
+        session.rollback()
+        return forbidden_page(request, chrome)
     except DomainError as exc:
         session.rollback()
         return _back("/users", exc.message)

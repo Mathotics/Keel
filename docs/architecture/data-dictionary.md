@@ -504,7 +504,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Role](#role), [User](#user), [Permission](#permission).
 
-**How it works.** More than one Owner is allowed. Only an Owner can grant or revoke Owner. The last Owner cannot be removed. Owner bypasses the permission list. An Owner is not also stored as Editor, Member, Custom, or No Access. This is the access role. It is separate from the project role *Project Owner*, which is unrestricted inside one project and still needs the global permissions a project action requires.
+**How it works.** More than one Owner is allowed. Only an Owner can grant or revoke Owner. Only an Owner can reset an Owner's password or rename an Owner. An Admin may reset or rename another Admin. The last Owner cannot be removed. Owner bypasses the permission list. An Owner is not also stored as Editor, Member, Custom, or No Access. This is the access role. It is separate from the project role *Project Owner*, which is unrestricted inside one project and still needs the global permissions a project action requires.
 
 ### Role
 

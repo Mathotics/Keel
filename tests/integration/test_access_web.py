@@ -7,8 +7,10 @@ from keel.domain.access import GLOBAL_PERMISSIONS, Permission, RoleCode
 from keel.services import access as access_service
 from keel.services import projects as project_service
 from keel.services import users as user_service
+from tests.integration.conftest import TEST_PASSWORD
 
 ADA_PASSWORD = "ada-password-1"
+NEW_PASSWORD = "replacement-secret"
 
 
 def _ada(client: TestClient) -> dict[str, object]:
@@ -281,6 +283,103 @@ def test_no_access_removes_grants_and_project_roles(
     assert client.get("/api/v1/projects").json() == []
     assert client.get("/admin/access").status_code == 403
     assert client.get("/users").status_code == 403
+
+
+def _grant_admin(client: TestClient, user_id: object) -> None:
+    granted = client.put(
+        f"/api/v1/access/global/{user_id}",
+        json={"admin": True, "owner": False, "direct_permissions": []},
+    )
+    assert granted.status_code == 200, granted.text
+
+
+def _person_id(client: TestClient, display_name: str) -> int:
+    people = client.get("/api/v1/users").json()
+    person = next(item for item in people if item["display_name"] == display_name)
+    return int(person["id"])
+
+
+def test_an_admin_cannot_take_over_an_owner(client: TestClient) -> None:
+    ada = _ada(client)
+    _grant_admin(client, ada["id"])
+    _sign_in(client, "ada", ADA_PASSWORD)
+    owner_id = _person_id(client, "Tester")
+
+    refused = client.post(
+        f"/api/v1/users/{owner_id}/password",
+        json={"password": NEW_PASSWORD, "confirm": NEW_PASSWORD},
+    )
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["code"] == "access.owner_change"
+
+    renamed = client.patch(
+        f"/api/v1/users/{owner_id}",
+        json={"display_name": "Stolen"},
+    )
+    assert renamed.status_code == 403
+    assert renamed.json()["detail"]["code"] == "access.owner_change"
+
+    web_reset = client.post(
+        f"/web/users/{owner_id}/password",
+        data={"password": NEW_PASSWORD, "confirm": NEW_PASSWORD},
+    )
+    assert web_reset.status_code == 403
+    assert "You are signed in, but this page is not allowed." in web_reset.text
+
+    web_rename = client.post(
+        f"/web/users/{owner_id}/rename",
+        data={"display_name": "Stolen"},
+    )
+    assert web_rename.status_code == 403
+
+    _sign_in(client, "Tester", TEST_PASSWORD)
+    names = [item["display_name"] for item in client.get("/api/v1/users").json()]
+    assert "Tester" in names
+    assert "Stolen" not in names
+
+
+def test_an_admin_may_reset_and_rename_another_admin(client: TestClient) -> None:
+    ada = _ada(client)
+    bea = client.post(
+        "/api/v1/users",
+        json={
+            "display_name": "Bea",
+            "username": "bea",
+            "password": ADA_PASSWORD,
+            "email": "bea@example.com",
+        },
+    )
+    assert bea.status_code == 201, bea.text
+    _grant_admin(client, ada["id"])
+    _grant_admin(client, bea.json()["id"])
+    _sign_in(client, "ada", ADA_PASSWORD)
+
+    reset = client.post(
+        f"/api/v1/users/{bea.json()['id']}/password",
+        json={"password": NEW_PASSWORD, "confirm": NEW_PASSWORD},
+    )
+    assert reset.status_code == 204, reset.text
+    renamed = client.patch(
+        f"/api/v1/users/{bea.json()['id']}",
+        json={"display_name": "Bea Admin"},
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["display_name"] == "Bea Admin"
+
+    _sign_in(client, "bea", NEW_PASSWORD)
+    assert client.get("/users").status_code == 200
+
+
+def test_an_owner_can_still_reset_an_admin_password(client: TestClient) -> None:
+    ada = _ada(client)
+    _grant_admin(client, ada["id"])
+    reset = client.post(
+        f"/api/v1/users/{ada['id']}/password",
+        json={"password": NEW_PASSWORD, "confirm": NEW_PASSWORD},
+    )
+    assert reset.status_code == 204, reset.text
+    _sign_in(client, "ada", NEW_PASSWORD)
+    assert client.get("/users").status_code == 200
 
 
 def test_an_admin_cannot_remove_the_last_owner(client: TestClient) -> None:
