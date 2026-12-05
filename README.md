@@ -152,6 +152,13 @@ keel db restore path/to/copy.db
 keel db restore --yes path/to/copy.db
 ```
 
+Replace this worktree's private database with sample data for the phone emulator. The command only touches `.local/keel.db`. Sign in as `keel` / `keel`. Without `--yes` it prints the path and leaves the file alone.
+
+```powershell
+keel db sample
+keel db sample --yes
+```
+
 Point `KEEL_DATABASE_URL` at another file when you want the database somewhere else. Use three slashes before a Windows path and four before a Linux absolute path:
 
 ```text

@@ -1,7 +1,7 @@
 # Worktree-local development database
 
 * **Status:** Accepted
-* **Date:** 2026-11-02
+* **Date:** 2026-12-05
 
 ## Background
 
@@ -35,7 +35,7 @@ A migration applied in one worktree stamps the shared development database. Anot
 
 - The production database, and the main checkout’s database.
 - Teaching Alembic to store more than one head in one file.
-- A mock dataset. Later, when the shared database cannot be copied, that mock should look like a database someone has been using: several people (the `keel` / `keel` account still signs in and remains owner of everything), at least two projects, different access for each person, several sprints, issues that differ in title, description, definition of done, location, priority, assignee, creator, status, start, due, estimate, and remaining time, different repeating schedules, comments from different people, and revision history.
+- Loading the sample during worktree setup. `keel db sample --yes` does that separately, and only for `.local/keel.db`.
 - Reusing a database after the worktree folder is deleted. Creating that branch’s worktree again starts the choice over.
 
 ### Deliverables
@@ -57,6 +57,8 @@ A migration applied in one worktree stamps the shared development database. Anot
 * **May** provide the force-empty switch only on `deploy-worktree` for a worktree that does not yet have a private database.
 * **Must Not** migrate, stamp, or overwrite the shared development database or the production database as part of worktree setup.
 * **Must Not** point tests at the worktree database or the shared development database.
+* **Must** let `keel db sample --yes` replace only `.local/keel.db` with a database someone has been using: several people (the `keel` / `keel` account still signs in and remains owner), at least two projects, different access for each person, several sprints including one active sprint, issues that differ in title, description, definition of done, location, priority, assignee, creator, status, start, due, estimate, and remaining time, different repeating schedules, comments from different people, revision history, and a dependency between dated issues.
+* **Must Not** let `keel db sample` replace the shared development database, the production database, or any file other than that worktree database. Without `--yes` it leaves the file alone.
 
 ## Consequences
 
@@ -68,7 +70,7 @@ A migration applied in one worktree stamps the shared development database. Anot
 
 ### Technical Stack and Architecture
 
-This uses the existing worktree script, onboard’s `.env`, and the `KEEL_DATABASE_URL` setting the CLI and app already read. The new surface is terminal output from worktree setup. No new screen, role, or service. The main checkout and the Pi stay on their current entry points.
+This uses the existing worktree script, onboard’s `.env`, and the `KEEL_DATABASE_URL` setting the CLI and app already read. The new surface is terminal output from worktree setup. The sample dataset is a separate command, `keel db sample`, and it writes only the worktree file. The main checkout and the Pi stay on their current entry points.
 
 ### UML Diagrams
 
