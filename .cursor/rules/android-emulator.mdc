@@ -1,0 +1,25 @@
+---
+description: Verify mobile app changes on the Android emulator against this worktree's sample database.
+globs: mobile/**
+alwaysApply: false
+---
+
+# Android emulator
+
+A change under `mobile/` is finished only after the changed screen has been exercised on the local Android emulator. Read the emulator with `adb` (screencap or uiautomator). Its window may be on another monitor.
+
+- AVD: `Medium_Phone_API_37.0`. SDK: `%LOCALAPPDATA%\Android\Sdk`. If `adb devices` has no `emulator-5554`, start `%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe -avd Medium_Phone_API_37.0 -netdelay none -netspeed full`.
+- Data: this checkout's `.local/keel.db`. Load it with `keel db sample --yes` only when that file is missing. The command refuses every other database. Never point the emulator at `%LOCALAPPDATA%\Keel\keel.db` or the Pi.
+- Server: from this checkout, `python -m keel serve --host 0.0.0.0 --reload`, with `PYTHONPATH` set to this checkout's `src`. Inside the emulator this PC is `http://10.0.2.2:8000`. Sign in as `keel` / `keel`. The address placeholder `http://192.168.1.122:8000` is the Pi; replace it.
+- App: from `mobile/`, `npm run android`. `JAVA_HOME` is `C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot` and `ANDROID_HOME` is the SDK. Leave Metro running. JavaScript reloads through Metro. Native modules and `app.json` need `npm run android` again.
+- Do not use `scripts\build-android.ps1` for this loop. That script bumps `versionCode` and builds the release APK for a real phone.
+- Do not commit `mobile/node_modules`, `mobile/android`, `.env`, `.local/keel.db`, or keystores.
+- Push, biometrics, and exact alarms still need a physical phone. Say so when the change depends on them.
+
+If typed text lands in Gboard's stylus toolbar, disable that input method, enter the text, then enable it again:
+
+```powershell
+adb shell ime disable com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+adb shell input text "http://10.0.2.2:8000"
+adb shell ime enable com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+```

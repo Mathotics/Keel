@@ -159,6 +159,21 @@ keel db sample
 keel db sample --yes
 ```
 
+### Android emulator
+
+Check a `mobile/` change on the Medium Phone emulator (`Medium_Phone_API_37.0`) before treating it as done. Serve this checkout on every interface, then install the debug app. From the emulator, this computer is `http://10.0.2.2:8000`. Sign in as `keel` / `keel`. The address field's placeholder is the Pi; replace it for this loop.
+
+```powershell
+python -m keel serve --host 0.0.0.0 --reload
+```
+
+```powershell
+cd mobile
+npm run android
+```
+
+JavaScript edits reload through the Metro process that command starts. Native modules and `app.json` need the command again. `scripts\build-android.ps1` builds the release APK for a real phone and is not this loop. Push, biometrics, and exact alarms still need a phone.
+
 Point `KEEL_DATABASE_URL` at another file when you want the database somewhere else. Use three slashes before a Windows path and four before a Linux absolute path:
 
 ```text
