@@ -63,7 +63,7 @@ A migration applied in one worktree stamps the shared development database. Anot
 ## Consequences
 
 * **Good:** One branch can add a migration without blocking upgrade in another worktree. A worktree that can understand the shared revision still starts from that development data.
-* **Bad:** A worktree that cannot understand the shared revision starts empty, so the issues in the shared file are not there. The mock that would fill that gap is a later pass. Removing a worktree throws away that worktree’s database.
+* **Bad:** A worktree that cannot understand the shared revision starts empty, so the issues in the shared file are not there until someone runs `keel db sample --yes`. Removing a worktree throws away that worktree’s database.
 * **Risk:** Two branches can both add a migration with the same revision id and different contents. Each worktree upgrades only its own file, so they do not collide, and the duplicate id is still a problem when those branches merge.
 
 ## System Design
