@@ -11,7 +11,6 @@ from keel.services.request_log import (
     list_requests,
     parse_query,
 )
-from keel.settings import KeelSettings
 from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
 from keel.web.forbid import require_page
 from keel.web.paging import DEFAULT_PAGE_SIZE, PagerRequest, one_pager
@@ -46,9 +45,7 @@ def request_log_page(
         result=result,
         path=path,
     )
-    settings = request.app.state.settings
-    assert isinstance(settings, KeelSettings)
-    total = count_requests(session, query, settings)
+    total = count_requests(session, query)
     pager = one_pager(
         LOG_PATH,
         PagerRequest(
