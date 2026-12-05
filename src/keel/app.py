@@ -17,6 +17,7 @@ from keel.db.engine import create_db_engine, create_session_factory
 from keel.paths import asset_path, assets_dir
 from keel.services import auto_sprint
 from keel.services import notifications as notification_service
+from keel.services import request_log as request_log_service
 from keel.services.access import ensure_global_roles
 from keel.services.users import ensure_default_user
 from keel.settings import KeelSettings, get_settings
@@ -68,6 +69,7 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
             notification_service.dispatch_due_email(session)
             notification_service.dispatch_due_phone(session)
             notification_service.purge_expired(session, settings)
+            request_log_service.enforce_retention(session, settings)
             session.commit()
 
         async def poll() -> None:
@@ -79,6 +81,7 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
                         notification_service.dispatch_due_email(session)
                         notification_service.dispatch_due_phone(session)
                         notification_service.purge_expired(session, settings)
+                        request_log_service.enforce_retention(session, settings)
                         session.commit()
                 except asyncio.CancelledError:
                     raise
