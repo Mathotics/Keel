@@ -1,5 +1,8 @@
 import pytest
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
 
+from keel.db.models import RolePermission
 from keel.domain.access import (
     GLOBAL_PERMISSIONS,
     PROJECT_PERMISSIONS,
@@ -400,3 +403,44 @@ def test_an_everyone_grant_is_added_for_each_person() -> None:
     )[1]
     assert Permission.VIEW_ISSUES in gated
     assert Permission.CREATE_ISSUES not in gated
+
+
+def test_creating_a_person_or_project_role_does_not_rewrite_the_catalog(
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from keel.services import access as access_service
+    from keel.services import projects as project_service
+    from keel.services import users as user_service
+
+    calls: list[str] = []
+
+    def stop(_session: Session) -> None:
+        calls.append("seed")
+
+    monkeypatch.setattr(access_service, "seed_catalog", stop)
+    user = user_service.create_user(session, "Ada")
+    project = project_service.create_project(session, "KEEL", "Keel")
+    access_service.set_project_role(
+        session,
+        user.id,
+        project.id,
+        RoleCode.PROJECT_OWNER,
+    )
+    assert calls == []
+    assert access_service.global_roles(session, user.id) == frozenset({RoleCode.MEMBER})
+    assert (
+        access_service.project_role(session, user.id, project.id)
+        is RoleCode.PROJECT_OWNER
+    )
+
+
+def test_startup_repairs_a_missing_role_bundle(session: Session) -> None:
+    from keel.services import access as access_service
+
+    session.execute(delete(RolePermission))
+    session.flush()
+    access_service.ensure_global_roles(session)
+    restored = session.scalar(select(func.count()).select_from(RolePermission))
+    expected = sum(len(permissions) for permissions in ROLE_PERMISSIONS.values())
+    assert restored == expected

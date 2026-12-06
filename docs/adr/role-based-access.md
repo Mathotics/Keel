@@ -1,13 +1,15 @@
 # Role-based access
 
 * **Status:** Accepted
-* **Date:** 2026-12-04
+* **Date:** 2026-12-06
 
 > **Amendment.** An Admin may reset or rename another Admin. Those accounts share the Admin tier, and the reset permission is how a locked-out Admin is recovered. Resetting or renaming an Owner requires the actor to be an Owner. Anyone else receives `access.owner_change`. Taking an Owner's password would let an Admin sign in as that Owner and grant Owner to themselves.
 >
 > **Amendment.** View gantt is a project permission beside View calendar, and the same project roles hold it. The gantt pages check that permission with the other project routes.
 >
 > **Amendment.** Project routes check the matching project permission (KEEL-181). Reading or changing issues, comments, dependencies, sprints, schedules, the board, the backlog, the calendar, the gantt, and project settings follows that project's grant. Search, lookup, and label lists leave out projects the person cannot view. `GET /api/v1/users` and `GET /api/v1/users/{user_id}` stay available to every signed-in person, including No Access, so assignee lists and the phone app can read display names. The Users management page still requires View users.
+
+> **Amendment (2026-12-06).** Creating a user or assigning a project role does not rewrite the permission catalog. Startup still seeds and repairs it before anyone is served.
 
 ## Background
 
@@ -100,7 +102,7 @@ The permission list, role bundles, dependencies, and day-one usernames are the c
 
 The same FastAPI app, SQLite database, Alembic migration, and Jinja pages. Pure allow-or-deny rules live in `src/keel/domain/access.py`. `src/keel/services/access.py` loads roles and direct grants and is the only writer. HTML routes and `/api/v1` call it before a global read or change. `resolve_current_user` still only answers who is signed in.
 
-Stored shape: `permissions`, `permission_dependencies`, `roles`, `role_permissions`, `user_roles`, and `user_permissions`. A global row leaves `project_id` empty. Owner is the role with `bypass` and has no rows in `role_permissions`. Custom also has no rows in `role_permissions`, and that person's access is the direct grants saved for them. No Access has no rows in `role_permissions`. Saving it deletes that person's direct grants, project roles, and project grants, and a later check treats the person as holding nothing from the catalog. Editor's rows are View projects, the global create, edit, and delete permissions for issues, schedules, and sprints, and Create comments and Delete comments. Member's rows are View projects, the global create and edit permissions for issues and schedules, and Create comments. Startup seeds the catalog and guarantees an Owner. The upgrade also writes the day-one project roles. Creating a user assigns Member. Creating a project assigns Project Owner to the creator. A project can also store one role and a set of permissions for everyone on that project; those rows are `project_everyone_roles` and `project_everyone_permissions`. The project page links to `/projects/{key}/access`. A project create, edit, or delete of issues, schedules, or sprints, and creating or deleting comments, is kept only when the matching global permission is held. Project routes call that rule.
+Stored shape: `permissions`, `permission_dependencies`, `roles`, `role_permissions`, `user_roles`, and `user_permissions`. A global row leaves `project_id` empty. Owner is the role with `bypass` and has no rows in `role_permissions`. Custom also has no rows in `role_permissions`, and that person's access is the direct grants saved for them. No Access has no rows in `role_permissions`. Saving it deletes that person's direct grants, project roles, and project grants, and a later check treats the person as holding nothing from the catalog. Editor's rows are View projects, the global create, edit, and delete permissions for issues, schedules, and sprints, and Create comments and Delete comments. Member's rows are View projects, the global create and edit permissions for issues and schedules, and Create comments. Startup seeds the catalog and guarantees an Owner. Creating a user or assigning a project role leaves that catalog as it is. The upgrade also writes the day-one project roles. Creating a user assigns Member. Creating a project assigns Project Owner to the creator. A project can also store one role and a set of permissions for everyone on that project; those rows are `project_everyone_roles` and `project_everyone_permissions`. The project page links to `/projects/{key}/access`. A project create, edit, or delete of issues, schedules, or sprints, and creating or deleting comments, is kept only when the matching global permission is held. Project routes call that rule.
 
 A missing global permission becomes `access.denied`. HTML renders `forbidden.html` inside the normal shell. The API returns 403 and the domain error body. A person who is not signed in still goes to `/login`, or receives 401 from the API.
 

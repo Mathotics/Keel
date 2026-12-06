@@ -19,7 +19,7 @@ from keel.paths import asset_path, assets_dir
 from keel.services import auto_sprint
 from keel.services import notifications as notification_service
 from keel.services import request_log as request_log_service
-from keel.services.access import ensure_global_roles
+from keel.services.access import ensure_global_roles, seed_catalog
 from keel.services.users import ensure_default_user
 from keel.settings import KeelSettings, get_settings
 from keel.version import package_version
@@ -60,6 +60,7 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
         with session_factory() as session:
+            seed_catalog(session)
             ensure_default_user(
                 session,
                 default_user,
