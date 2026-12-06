@@ -15,6 +15,13 @@ router = APIRouter()
 SEE_OTHER = 303
 
 
+def _client_host(request: Request) -> str:
+    client = request.client
+    if client is None:
+        return ""
+    return client.host
+
+
 def _page(request: Request, template: str, **context: object) -> HTMLResponse:
     return get_templates().TemplateResponse(
         request,
@@ -54,7 +61,12 @@ def forgot_password_submit(
             "/forgot-password?error=" + _query("Enter a username."),
             status_code=SEE_OTHER,
         )
-    recovery_service.request_password_reset(session, login, request.app.state.settings)
+    recovery_service.request_password_reset(
+        session,
+        login,
+        request.app.state.settings,
+        _client_host(request),
+    )
     return RedirectResponse("/forgot-password?sent=1", status_code=SEE_OTHER)
 
 
@@ -84,7 +96,7 @@ def forgot_username_submit(
             "/forgot-username?error=" + _query("Enter an email address."),
             status_code=SEE_OTHER,
         )
-    recovery_service.request_username(session, address)
+    recovery_service.request_username(session, address, _client_host(request))
     return RedirectResponse("/forgot-username?sent=1", status_code=SEE_OTHER)
 
 

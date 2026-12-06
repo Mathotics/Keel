@@ -8,7 +8,12 @@ from fastapi.testclient import TestClient
 from keel.app import create_app
 from keel.services import users as user_service
 from keel.services.identity import SESSION_COOKIE
-from keel.services.recovery import INVALID_LINK, LOOKUP_NOTICE, RESET_NOTICE
+from keel.services.recovery import (
+    INVALID_LINK,
+    LOOKUP_NOTICE,
+    RESET_NOTICE,
+    reset_limits,
+)
 from tests.integration.conftest import TEST_PASSWORD
 
 
@@ -28,6 +33,11 @@ def _capture(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
 
     monkeypatch.setattr("keel.services.mail.send", send)
     return sent
+
+
+@pytest.fixture(autouse=True)
+def _clear_recovery_limits() -> None:
+    reset_limits()
 
 
 def _token(body: str) -> str:
@@ -155,6 +165,7 @@ def test_a_forged_host_does_not_change_the_reset_link(
         follow_redirects=False,
     )
     assert web.status_code == 303
+    reset_limits()
     api = anonymous_client.post(
         "/api/v1/password-resets",
         json={"username": "Tester"},
@@ -214,6 +225,84 @@ def test_allowed_hosts_rejects_a_forged_host(app: FastAPI) -> None:
         assert forged.status_code == 400
 
 
+def test_a_repeat_inside_the_cooldown_sends_no_extra_mail(
+    app: FastAPI,
+    anonymous_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _capture(monkeypatch)
+    _set_email(app, "Tester", "tester@example.com")
+    first = anonymous_client.post(
+        "/forgot-password",
+        data={"username": "Tester"},
+        follow_redirects=False,
+    )
+    assert RESET_NOTICE in anonymous_client.get(first.headers["location"]).text
+    second = anonymous_client.post(
+        "/api/v1/password-resets",
+        json={"username": "tester"},
+    )
+    assert second.status_code == 200
+    assert second.json() == {"notice": RESET_NOTICE}
+    lookup = anonymous_client.post(
+        "/api/v1/username-lookups",
+        json={"email": "tester@example.com"},
+    )
+    assert lookup.status_code == 200
+    assert lookup.json() == {"notice": LOOKUP_NOTICE}
+    assert len(sent) == 1
+    token = _token(sent[0][2])
+    page = anonymous_client.get(f"/reset-password?token={token}")
+    assert 'name="new_password"' in page.text
+
+
+def test_a_repeat_username_lookup_sends_no_extra_mail(
+    app: FastAPI,
+    anonymous_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _capture(monkeypatch)
+    _set_email(app, "Tester", "Tester@Example.com")
+    web = anonymous_client.post(
+        "/forgot-username",
+        data={"email": "tester@example.com"},
+        follow_redirects=False,
+    )
+    assert LOOKUP_NOTICE in anonymous_client.get(web.headers["location"]).text
+    api = anonymous_client.post(
+        "/api/v1/username-lookups",
+        json={"email": "TESTER@example.com"},
+    )
+    assert api.status_code == 200
+    assert api.json() == {"notice": LOOKUP_NOTICE}
+    assert len(sent) == 1
+
+
+def test_too_many_requests_from_one_address_send_no_mail(
+    app: FastAPI,
+    anonymous_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("keel.services.recovery.IP_LIMIT", 2)
+    sent = _capture(monkeypatch)
+    _set_email(app, "Tester", "tester@example.com")
+    for username in ("missing-one", "missing-two"):
+        response = anonymous_client.post(
+            "/api/v1/password-resets",
+            json={"username": username},
+        )
+        assert response.status_code == 200
+        assert response.json() == {"notice": RESET_NOTICE}
+    blocked = anonymous_client.post(
+        "/forgot-password",
+        data={"username": "Tester"},
+        follow_redirects=False,
+    )
+    assert blocked.status_code == 303
+    assert RESET_NOTICE in anonymous_client.get(blocked.headers["location"]).text
+    assert not sent
+
+
 def test_a_newer_reset_cancels_the_previous_link(
     app: FastAPI,
     anonymous_client: TestClient,
@@ -225,6 +314,7 @@ def test_a_newer_reset_cancels_the_previous_link(
         "/api/v1/password-resets",
         json={"username": "Tester"},
     )
+    reset_limits()
     anonymous_client.post(
         "/api/v1/password-resets",
         json={"username": "Tester"},
