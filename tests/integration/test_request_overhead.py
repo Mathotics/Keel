@@ -65,6 +65,15 @@ def test_the_home_page_resolves_the_caller_once(
         _context: object,
         _executemany: bool,
     ) -> None:
+        # BEGIN IMMEDIATE is how the engine takes the write lock. It is not
+        # another query.
+        if statement.strip().upper() in {
+            "BEGIN",
+            "BEGIN IMMEDIATE",
+            "COMMIT",
+            "ROLLBACK",
+        }:
+            return
         statements.append(statement)
 
     event.listen(engine, "before_cursor_execute", capture)

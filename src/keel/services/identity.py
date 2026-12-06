@@ -2,7 +2,7 @@ from collections.abc import MutableMapping
 from contextvars import ContextVar, Token
 from typing import Any, NamedTuple
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from keel.db.models import User
 from keel.services import auth as auth_service
@@ -116,11 +116,14 @@ def load_request_user(scope: MutableMapping[str, Any], session: Session) -> User
 
     Returns ``None`` when this request has not resolved a caller yet. The
     caller then resolves once and passes that user to ``adopt_request_user``.
+    A user left behind by a closed session is loaded again here. Its primary
+    key may have expired on rollback, so the id has to come from the request.
     """
     state = scope.setdefault("state", {})
     if state.get("keel_user_loaded"):
         loaded = state.get("keel_user")
-        return loaded if isinstance(loaded, User) else None
+        if not isinstance(loaded, User) or object_session(loaded) is session:
+            return loaded if isinstance(loaded, User) else None
     found, user_id, _name = remembered_caller(scope)
     if not found:
         return None
