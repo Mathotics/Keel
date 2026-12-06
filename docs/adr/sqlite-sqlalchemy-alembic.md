@@ -3,6 +3,8 @@
 * **Status:** Accepted
 * **Date:** 2026-09-02
 
+> **Amended 2026-12-06.** A file connection starts each transaction with `BEGIN IMMEDIATE`. A deferred begin let two writers hold shared locks and then time out with "database is locked" even though the busy timeout was set.
+
 ## Background
 
 The system-level architecture deliberately stopped short of choosing a storage technology. The [domain model](../architecture/domain-model.md) states only that every entity "must be durably stored," and [v1 scope](../architecture/v1-scope.md) lists the persistence technology choice as deferred, reasoning that *how* entities persist is a low-level detail below the system level. That deferral has now been reached: nothing further can be built until it is resolved.
@@ -70,14 +72,14 @@ Separately, the deferred feature queue in [v1 scope](../architecture/v1-scope.md
 * **Good:** Explicit migration application means a schema upgrade is never a silent side effect of starting the server, which matters when the file holds real work.
 * **Bad:** Three new runtime dependencies (SQLAlchemy, Alembic, and `platformdirs`), alongside Jinja2 from [ADR 009](server-rendered-jinja2.md). Every model change now requires generating a revision, which is friction during rapid iteration.
 * **Bad:** The default data location is not visible in the project folder, so users must be told where it is; a `keel db path` command is not in scope, so the location is documented in the README instead.
-* **Risk:** SQLite serializes writes, so concurrent writes from two collaborators can raise "database is locked." Mitigated by a busy timeout and short transactions; at one to three users, contention is unlikely.
+* **Risk:** SQLite serializes writes. A deferred transaction lets two writers each hold a shared lock and then fail with "database is locked" when the busy timeout expires. Transactions start with `BEGIN IMMEDIATE`, so the second writer waits for the lock instead. At one to three users, contention is unlikely.
 * **Risk:** Alembic autogenerate does not detect every change, notably `CHECK` constraint edits and some SQLite `ALTER` limitations. Mitigated by reviewing every generated revision by hand and using batch operations for SQLite alterations.
 
 ## System Design
 
 ### Technical Stack and Architecture
 
-SQLAlchemy 2.0 declarative models live in `keel/db/models/`, one module per entity, over a shared `DeclarativeBase`. `keel/db/engine.py` builds the engine from `KEEL_DATABASE_URL` and registers a connect-time listener applying `PRAGMA foreign_keys=ON`, a busy timeout, and WAL with `synchronous=NORMAL` on file databases. `keel/db/session.py` exposes a session dependency with per-request commit or rollback.
+SQLAlchemy 2.0 declarative models live in `keel/db/models/`, one module per entity, over a shared `DeclarativeBase`. `keel/db/engine.py` builds the engine from `KEEL_DATABASE_URL` and registers a connect-time listener applying `PRAGMA foreign_keys=ON`, a busy timeout, and WAL with `synchronous=NORMAL` on file databases. The driver is left in autocommit so a begin listener can open each transaction with `BEGIN IMMEDIATE`. `keel/db/session.py` exposes a session dependency with per-request commit or rollback.
 
 Only the service layer touches models; the domain layer operates on plain values, and the API and web layers receive already-loaded objects. Alembic lives in `migrations/` at the repository root, with its `env.py` reading the same settings object, so the CLI and the application never disagree about which file they address.
 
