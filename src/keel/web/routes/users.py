@@ -2,7 +2,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from keel.domain.access import Permission
-from keel.web.context import ChromeDep, get_templates, page_context
+from keel.services import users as user_service
+from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
 from keel.web.forbid import require_page
 from keel.web.paging import DEFAULT_PAGE_SIZE, PagerRequest, one_pager, page_rows
 
@@ -13,6 +14,7 @@ router = APIRouter()
 def users_page(
     request: Request,
     chrome: ChromeDep,
+    session: SessionDep,
     error: str | None = None,
     page: int = 1,
     size: int = DEFAULT_PAGE_SIZE,
@@ -20,6 +22,7 @@ def users_page(
     denied = require_page(request, chrome, Permission.VIEW_USERS.value)
     if denied is not None:
         return denied
+    people = user_service.list_users(session)
     pager = one_pager(
         "/users",
         PagerRequest(
@@ -27,7 +30,7 @@ def users_page(
             field_id="user-list-size",
             aria_label="User pages",
             empty="0 users",
-            total=len(chrome.users),
+            total=len(people),
             page=page,
             size=size,
         ),
@@ -38,7 +41,7 @@ def users_page(
         page_context(
             request,
             chrome,
-            users=page_rows(chrome.users, pager.window),
+            users=page_rows(people, pager.window),
             pager=pager,
             error=error,
         ),

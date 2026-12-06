@@ -3,7 +3,12 @@
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from keel.services.identity import SESSION_COOKIE, finish_lookup, resolve_current_user
+from keel.services.identity import (
+    SESSION_COOKIE,
+    finish_lookup,
+    remembered_caller,
+    resolve_current_user,
+)
 from keel.services.request_log import (
     begin_capture,
     finish_capture,
@@ -56,6 +61,11 @@ class RequestLogMiddleware:
 
 
 def _signed_in(scope: Scope) -> tuple[int, str] | None:
+    found, user_id, name = remembered_caller(scope)
+    if found:
+        if user_id is None:
+            return None
+        return user_id, name or ""
     request = Request(scope)
     factory = request.app.state.session_factory
     with factory() as session:

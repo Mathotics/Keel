@@ -34,18 +34,16 @@ def forbidden_response(request: Request) -> HTMLResponse:
 
 def _chrome(request: Request, session: Session) -> Chrome:
     from keel.services import notifications as notification_service
-    from keel.services import users as user_service
     from keel.services.access import load_access
-    from keel.services.identity import SESSION_COOKIE, resolve_current_user
+    from keel.services.identity import SESSION_COOKIE, user_for_request
 
-    current = resolve_current_user(
+    current = user_for_request(
+        request.scope,
         session,
         authorization=request.headers.get("authorization"),
         session_cookie=request.cookies.get(SESSION_COOKIE),
-        touch=False,
     )
     return Chrome(
-        users=user_service.list_users(session),
         current_user=current,
         access=load_access(session, None if current is None else current.id),
         unread=(

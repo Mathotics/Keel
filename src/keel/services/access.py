@@ -190,6 +190,16 @@ def grant_default_global_role(session: Session, user: User) -> None:
 
 
 def load_access(session: Session, user_id: int | None) -> Access:
+    cache: dict[int | None, Access] = session.info.setdefault("access_cache", {})
+    cached = cache.get(user_id)
+    if cached is not None:
+        return cached
+    loaded = _load_access(session, user_id)
+    cache[user_id] = loaded
+    return loaded
+
+
+def _load_access(session: Session, user_id: int | None) -> Access:
     if user_id is None:
         return EMPTY_ACCESS
     roles = global_roles(session, user_id)
@@ -871,6 +881,7 @@ def _project_ids(session: Session, user_id: int) -> frozenset[int]:
 def _forget_held(session: Session) -> None:
     """Drop cached project permissions after a grant changes."""
     session.info.pop("held_project", None)
+    session.info.pop("access_cache", None)
 
 
 def _held_project(

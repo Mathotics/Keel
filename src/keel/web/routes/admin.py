@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from keel.domain.access import Permission
+from keel.services import users as user_service
 from keel.services.request_log import (
     LOG_PATH,
     RequestLogQuery,
@@ -80,6 +81,7 @@ def request_log_page(
             query=query,
             empty_message=empty,
             pager=pager,
+            users=user_service.list_users(session),
             today_href=_href(query, size=pager.window.page_size, span="today"),
             week_href=_href(query, size=pager.window.page_size, span="7"),
             month_href=_href(query, size=pager.window.page_size, span="30"),
