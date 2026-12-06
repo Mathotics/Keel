@@ -1,13 +1,15 @@
 # ADR 021: Repeating work via Scheduling Manager
 
 * **Status:** Accepted, amended by [ADR 024](ADR-024.md), [ADR 028](ADR-028.md), and [Structured scheduled issues](structured-scheduled-issues.md)
-* **Date:** 2026-09-15
+* **Date:** 2026-12-06
 
 > **Amended 2026-09-14.** The issue-page recipe is no longer an always-open panel. **Make this repeating** and **Edit series** open the same form in a same-page overlay ([ADR 024](ADR-024.md)). Schedules pages are unchanged.
 
 > **Amended 2026-09-15.** Stop is replaced by Delete of the recipe ([ADR 028](ADR-028.md)). Spawned issues remain.
 
 > **Amended 2026-11-04.** A schedule may spawn a tree of issues on each occurrence. That behavior is [Structured scheduled issues](structured-scheduled-issues.md). The out-of-scope line below records the earlier limit. Deleting the root issue of an occurrence removes that occurrence’s scheduled tree and skips the date. Deleting one child issue removes only that item from the occurrence.
+
+> **Amended 2026-12-06.** Series catch-up no longer runs on every request. Startup, the background poll, and series saves, resumes, and occurrence closes spawn what is due. Two catch-ups of the same day keep one root issue.
 
 ## Background
 
@@ -96,7 +98,7 @@ Keel has no way to express repeating work. If the same issue were reset to To Do
 
 ### Technical Stack and Architecture
 
-The feature adds a project **Schedules** page beside board, backlog, and sprints. Spawned work is ordinary issues. Auto-sprint remains on project settings and the sprints page ([ADR 019](auto-sprint-cadence.md)). Status rules stay those of [ADR 020](cancelled-status.md). `keel.services.series` owns recipes, Outlook-scoped edits, skip dates, and spawn. Catch-up runs in the same request session and background poll as auto-sprint so a rollover can receive copies.
+The feature adds a project **Schedules** page beside board, backlog, and sprints. Spawned work is ordinary issues. Auto-sprint remains on project settings and the sprints page ([ADR 019](auto-sprint-cadence.md)). Status rules stay those of [ADR 020](cancelled-status.md). `keel.services.series` owns recipes, Outlook-scoped edits, skip dates, and spawn. Catch-up runs at startup, on the background poll, and when a series is saved, resumed, or an occurrence closes, so a rollover can receive copies. Opening a page does not scan every series. Two catch-ups of the same day keep the occurrence the first one inserted.
 
 ### UML Diagrams
 

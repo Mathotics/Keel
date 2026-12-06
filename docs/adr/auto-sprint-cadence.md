@@ -1,7 +1,9 @@
 # ADR 019: Auto-sprint cadence
 
 * **Status:** Accepted, amended by [Auto-sprint lookahead](auto-sprint-lookahead.md)
-* **Date:** 2026-10-01
+* **Date:** 2026-12-06
+
+> **Amended 2026-12-06.** Catch-up no longer runs on every database request. Startup and the background poll advance overdue projects. Opening one project's board, backlog, or sprint list keeps that project's sprint current. Saving cadence does the same. A second rollover that loses a race keeps the sprint the first one opened.
 
 ## Background
 
@@ -86,7 +88,7 @@ Sprint open and close are only manual. A project that works in a regular rhythm 
 
 ### Technical Stack and Architecture
 
-This is a behavior change on existing surfaces, not a new product area. Cadence lives with project settings on `project.html`. Status, next close date, and rollover notices live on `sprints.html`. Start and Complete remain on `sprint_detail.html`. Lifecycle rules stay those of `keel.services.sprints` and [ADR 013](planning-realization.md). `keel.services.auto_sprint` prepares the next window, carries unfinished work, and starts it. While the app is running, each database-backed request and a background poll advance overdue projects using the server’s local calendar date, so a missed day is caught up once rather than replayed.
+This is a behavior change on existing surfaces, not a new product area. Cadence lives with project settings on `project.html`. Status, next close date, and rollover notices live on `sprints.html`. Start and Complete remain on `sprint_detail.html`. Lifecycle rules stay those of `keel.services.sprints` and [ADR 013](planning-realization.md). `keel.services.auto_sprint` prepares the next window, carries unfinished work, and starts it. While the app is running, startup and a background poll advance overdue projects using the server’s local calendar date, so a missed day is caught up once rather than replayed. Opening a project's board, backlog, or sprints keeps that project current without scanning the others. Saving cadence opens or rolls the window in that same save. Two rollovers at once share the one-active-sprint rule: the loser keeps the sprint the winner opened.
 
 ### UML Diagrams
 

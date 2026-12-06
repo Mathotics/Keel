@@ -59,6 +59,7 @@ def sprints_page(
     completed_size: int = DEFAULT_PAGE_SIZE,
 ) -> HTMLResponse:
     project = project_service.get_project_by_key(session, key)
+    auto_sprint.ensure_open(session, project.id)
     found = sprint_service.list_sprints(session, project.id)
     states = sprint_states_in_lifecycle_order()
     grouped: dict[str, Sequence[Sprint]] = {

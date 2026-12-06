@@ -52,6 +52,7 @@ def list_sprints(
     page: PageDep,
     state: SprintState | None = Query(default=None),
 ) -> list[SprintRead]:
+    auto_sprint.ensure_open(session, project_id)
     set_page_headers(
         response,
         total=sprint_service.count_sprints(session, project_id, state),

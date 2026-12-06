@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from keel.db.models import User
+from keel.db.session import get_session
 from keel.domain.currency import DEFAULT_CURRENCY, SYMBOLS
 from keel.domain.duration import format_minutes
 from keel.domain.enums import INITIAL_PRIORITY, label
@@ -18,7 +19,6 @@ from keel.paths import copyright_notice, templates_dir
 from keel.services import notifications as notification_service
 from keel.services import users as user_service
 from keel.services.access import Access, load_access
-from keel.services.auto_sprint import get_session
 from keel.services.identity import (
     SESSION_COOKIE,
     bind_acting_user,
@@ -134,7 +134,7 @@ def get_request_session(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
 ) -> Session:
-    """Bind the signed-in user after auto-sprint catch-up so history names a person."""
+    """Bind the signed-in user so history names a person."""
     bind_acting_user(_current_user(request, session))
     return session
 

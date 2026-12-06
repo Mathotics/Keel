@@ -1,12 +1,10 @@
-from collections.abc import Generator
 from datetime import date
 
-from fastapi import Request
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from keel.db.models import Project, Sprint
-from keel.db.session import session_factory_of
 from keel.domain.cadence import (
     MAX_SPRINT_AHEAD,
     MIN_SPRINT_AHEAD,
@@ -61,7 +59,22 @@ def ensure_open(
     project_id: int,
     today: date | None = None,
 ) -> Sprint | None:
-    """Keep one active sprint while auto-sprint is on. No-op when it is off."""
+    """Keep one active sprint while auto-sprint is on. No-op when it is off.
+
+    A second rollover that loses the race keeps the sprint the first one opened.
+    """
+    try:
+        with session.begin_nested():
+            return _keep_open(session, project_id, today)
+    except IntegrityError:
+        return sprint_service.active_sprint(session, project_id)
+
+
+def _keep_open(
+    session: Session,
+    project_id: int,
+    today: date | None = None,
+) -> Sprint | None:
     project = project_service.get_project(session, project_id)
     if project.sprint_cadence is SprintCadence.OFF:
         return None
@@ -151,20 +164,6 @@ def advance_all(session: Session, today: date | None = None) -> None:
         from keel.services import series as series_service
 
         series_service.advance_all(session, today)
-
-
-def get_session(request: Request) -> Generator[Session, None, None]:
-    """Request session that catches up auto-sprint before the handler runs."""
-    session = session_factory_of(request)()
-    try:
-        advance_all(session)
-        yield session
-        session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
 
 def _open_now(

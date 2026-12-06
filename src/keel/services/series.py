@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import Select, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from keel.db.models import Issue, Series, SeriesItem, SeriesSkip, Sprint
@@ -608,6 +609,29 @@ def _spawn_calendar(
 
 
 def _spawn_one(
+    session: Session,
+    series: Series,
+    occurrence_on: date,
+    windows: Sequence[Sprint],
+) -> Issue:
+    """Insert one occurrence. A concurrent insert of the same day is kept."""
+    try:
+        with session.begin_nested():
+            return _insert_occurrence(session, series, occurrence_on, windows)
+    except IntegrityError:
+        found = session.scalar(
+            select(Issue).where(
+                Issue.series_id == series.id,
+                Issue.series_item_id.is_(None),
+                Issue.occurrence_on == occurrence_on,
+            ),
+        )
+        if found is None:
+            raise
+        return found
+
+
+def _insert_occurrence(
     session: Session,
     series: Series,
     occurrence_on: date,
