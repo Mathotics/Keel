@@ -42,7 +42,7 @@ if (-not (Test-SigningEnv)) {
     if (-not $env:LOCALAPPDATA) {
         Fail "set KEEL_ANDROID_KEYSTORE_PATH, KEEL_ANDROID_KEYSTORE_PASSWORD, KEEL_ANDROID_KEY_ALIAS, and KEEL_ANDROID_KEY_PASSWORD"
     }
-    $SigningEnv = Join-Path $env:LOCALAPPDATA "Keel\android-signing.env"
+    $SigningEnv = Join-Path (Join-Path $env:LOCALAPPDATA "Keel") "android-signing.env"
     if (-not (Test-Path -LiteralPath $SigningEnv)) {
         Fail "signing file not found at $SigningEnv"
     }
@@ -81,7 +81,7 @@ if (-not $env:ANDROID_HOME) {
     }
 }
 
-$versionScript = Join-Path $Root "scripts\version_tag.py"
+$versionScript = Join-Path $Root "scripts/version_tag.py"
 $versionLines = @(& python $versionScript android | Where-Object { $_ -and $_.ToString().Trim() })
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($versionLines.Count -lt 2) {
@@ -116,12 +116,12 @@ Push-Location $Mobile
 try {
     [System.IO.File]::WriteAllText($AppJson, $appText, $utf8)
     # A bare `npx expo` with no local install downloads the newest Expo, which is not this app's SDK.
-    if (-not (Test-Path -LiteralPath "node_modules\expo\package.json")) {
+    if (-not (Test-Path -LiteralPath "node_modules/expo/package.json")) {
         Write-Host "Installing mobile dependencies..."
         npm ci
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
-    & node ".\node_modules\expo\bin\cli" prebuild --platform android --clean --no-install
+    & node "./node_modules/expo/bin/cli" prebuild --platform android --clean --no-install
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $gradle = if ($Windows) { ".\android\gradlew.bat" } else { "./android/gradlew" }
     if (-not $Windows) {
@@ -135,7 +135,7 @@ try {
     [System.IO.File]::WriteAllText($AppJson, $originalApp, $utf8)
 }
 
-$built = Join-Path $Mobile "android\app\build\outputs\apk\release\app-release.apk"
+$built = Join-Path $Mobile "android/app/build/outputs/apk/release/app-release.apk"
 if (-not (Test-Path -LiteralPath $built)) {
     Fail "Gradle did not produce $built"
 }
