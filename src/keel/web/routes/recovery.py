@@ -54,7 +54,7 @@ def forgot_password_submit(
             "/forgot-password?error=" + _query("Enter a username."),
             status_code=SEE_OTHER,
         )
-    recovery_service.request_password_reset(session, login, str(request.base_url))
+    recovery_service.request_password_reset(session, login, request.app.state.settings)
     return RedirectResponse("/forgot-password?sent=1", status_code=SEE_OTHER)
 
 

@@ -25,7 +25,7 @@ Collections are nested under their parent; single resources are flat, so a clien
 | `DELETE` | `/api/v1/users/{user_id}` | Delete, refused while referenced or when deleting yourself |
 | `GET` | `/api/v1/profile` | The signed-in user, including `email`, `first_name`, `last_name`, and `date_of_birth`. The user list does not include those fields |
 | `PATCH` | `/api/v1/profile` | Change your display name and username — `{display_name, username}` are required. Optional `email`, `first_name`, `last_name`, and `date_of_birth` change only when sent. `null` or `""` clears a name, and `null` clears the date. Email is required on a profile that has none, and `null` or `""` does not clear it |
-| `POST` | `/api/v1/password-resets` | Public. `{username}` sends a one-hour reset link when that profile has an email. Always the same `notice` for a non-blank username. A blank username is 422 |
+| `POST` | `/api/v1/password-resets` | Public. `{username}` sends a one-hour reset link when that profile has an email and `KEEL_PUBLIC_URL` is an absolute http(s) address. The link uses that address, not the request Host. Always the same `notice` for a non-blank username. A blank username is 422 |
 | `POST` | `/api/v1/username-lookups` | Public. `{email}` emails the username when one profile has that address. Always the same `notice`. A blank address is 422 |
 | `POST` | `/api/v1/profile/password` | Change your password — `{current_password, new_password, confirm_password}` |
 | `GET` | `/api/v1/profile/tokens` | List your API tokens (prefix, label, timestamps; no secret) |

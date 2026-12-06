@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
@@ -17,6 +18,9 @@ from keel.services import auth as auth_service
 from keel.services import mail
 from keel.services import users as user_service
 from keel.services.passwords import validate_password, verify_password
+from keel.settings import KeelSettings
+
+logger = logging.getLogger(__name__)
 
 RESET_NOTICE = "If that username has an email on file, a reset link was sent."
 LOOKUP_NOTICE = "If that address is on a profile, the username was sent."
@@ -32,10 +36,27 @@ class ResetLinkInvalidError(DomainError):
         super().__init__(INVALID_LINK)
 
 
-def request_password_reset(session: Session, username: str, link_base: str) -> None:
-    """Send a one-hour link when the username has an email. Otherwise do nothing."""
+def request_password_reset(
+    session: Session,
+    username: str,
+    settings: KeelSettings,
+) -> None:
+    """Send a one-hour link when the username has an email. Otherwise do nothing.
+
+    The link base is ``KEEL_PUBLIC_URL``. When that setting is missing or not
+    an absolute http(s) address, this logs a warning and sends nothing.
+    """
     user = user_service.find_by_username(session, username)
     if user is None or not user.email.strip():
+        return
+    link_base = settings.configured_public_url()
+    if not link_base:
+        configured = settings.public_url.strip()
+        reason = "is not set" if not configured else "is not a usable http(s) address"
+        logger.warning(
+            "Password reset mail was not sent because KEEL_PUBLIC_URL %s.",
+            reason,
+        )
         return
     session.execute(
         delete(PasswordResetToken).where(

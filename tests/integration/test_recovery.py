@@ -1,9 +1,11 @@
+import logging
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from keel.app import create_app
 from keel.services import users as user_service
 from keel.services.identity import SESSION_COOKIE
 from keel.services.recovery import INVALID_LINK, LOOKUP_NOTICE, RESET_NOTICE
@@ -136,6 +138,80 @@ def test_reset_signs_this_browser_in_and_ends_other_sessions(
     again = anonymous_client.get(f"/reset-password?token={token}")
     assert INVALID_LINK in again.text
     assert "Request a new link" in again.text
+
+
+def test_a_forged_host_does_not_change_the_reset_link(
+    app: FastAPI,
+    anonymous_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _capture(monkeypatch)
+    app.state.settings.public_url = "https://keel.example/app/"
+    _set_email(app, "Tester", "tester@example.com")
+    web = anonymous_client.post(
+        "/forgot-password",
+        data={"username": "Tester"},
+        headers={"Host": "attacker.example"},
+        follow_redirects=False,
+    )
+    assert web.status_code == 303
+    api = anonymous_client.post(
+        "/api/v1/password-resets",
+        json={"username": "Tester"},
+        headers={"Host": "attacker.example"},
+    )
+    assert api.status_code == 200
+    assert api.json() == {"notice": RESET_NOTICE}
+    assert len(sent) == 2
+    for _to, _subject, body in sent:
+        assert "https://keel.example/app/reset-password?token=" in body
+        assert "attacker.example" not in body
+
+
+def test_reset_mail_is_withheld_without_a_public_url(
+    app: FastAPI,
+    anonymous_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sent = _capture(monkeypatch)
+    _set_email(app, "Tester", "tester@example.com")
+    app.state.settings.public_url = "not a url"
+    with caplog.at_level(logging.WARNING, logger="keel.services.recovery"):
+        withheld = anonymous_client.post(
+            "/forgot-password",
+            data={"username": "Tester"},
+            headers={"Host": "attacker.example"},
+            follow_redirects=False,
+        )
+    assert withheld.status_code == 303
+    page = anonymous_client.get(withheld.headers["location"])
+    assert RESET_NOTICE in page.text
+    assert not sent
+    assert "KEEL_PUBLIC_URL is not a usable http(s) address" in caplog.text
+
+    app.state.settings.public_url = ""
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="keel.services.recovery"):
+        api = anonymous_client.post(
+            "/api/v1/password-resets",
+            json={"username": "Tester"},
+            headers={"Host": "attacker.example"},
+        )
+    assert api.status_code == 200
+    assert api.json() == {"notice": RESET_NOTICE}
+    assert not sent
+    assert "KEEL_PUBLIC_URL is not set" in caplog.text
+
+
+def test_allowed_hosts_rejects_a_forged_host(app: FastAPI) -> None:
+    app.state.settings.allowed_hosts = "keel.test"
+    guarded = create_app(app.state.settings)
+    with TestClient(guarded) as client:
+        allowed = client.get("/health", headers={"Host": "keel.test"})
+        assert allowed.status_code == 200
+        forged = client.get("/health", headers={"Host": "attacker.example"})
+        assert forged.status_code == 400
 
 
 def test_a_newer_reset_cancels_the_previous_link(

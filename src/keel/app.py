@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
@@ -118,6 +119,13 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
     )
     application.add_middleware(RequestLogMiddleware)
     application.add_middleware(RequireLogin)
+    trusted = settings.trusted_host_names()
+    if trusted:
+        application.add_middleware(
+            TrustedHostMiddleware,
+            allowed_hosts=trusted,
+            www_redirect=False,
+        )
     return application
 
 

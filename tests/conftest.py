@@ -39,7 +39,12 @@ def settings() -> KeelSettings:
     """
     name = uuid.uuid4().hex
     url = f"sqlite+pysqlite:///file:{name}?mode=memory&cache=shared&uri=true"
-    return KeelSettings(_env_file=None, database_url=url, default_user="Tester")
+    return KeelSettings(
+        _env_file=None,
+        database_url=url,
+        default_user="Tester",
+        public_url="http://keel.test",
+    )
 
 
 @pytest.fixture

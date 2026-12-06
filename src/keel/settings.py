@@ -1,4 +1,5 @@
 from functools import lru_cache
+from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +17,10 @@ class KeelSettings(BaseSettings):
 
     host: str = "127.0.0.1"
     port: int = 8000
+    # Absolute http(s) address people open. Reset links use this, not Host.
+    public_url: str = ""
+    # Comma-separated hostnames. Empty accepts any Host header.
+    allowed_hosts: str = ""
     reload: bool = False
     log_level: str = "info"
     database_url: str | None = None
@@ -46,6 +51,30 @@ class KeelSettings(BaseSettings):
         if self.database_url:
             return self.database_url
         return f"sqlite+pysqlite:///{database_path().as_posix()}"
+
+    def configured_public_url(self) -> str:
+        """Absolute http(s) base for emailed links, or empty when unusable.
+
+        Query and fragment are dropped. Userinfo, a missing host, or a scheme
+        other than http or https makes this empty so callers refuse to send.
+        """
+        raw = self.public_url.strip()
+        controls = any(
+            ord(character) < 32 or ord(character) == 127 for character in raw
+        )
+        if not raw or controls:
+            return ""
+        parsed = urlsplit(raw)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            return ""
+        if parsed.username is not None or parsed.password is not None:
+            return ""
+        path = parsed.path.rstrip("/")
+        return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
+
+    def trusted_host_names(self) -> list[str]:
+        """Hostnames allowed in the Host header. Empty means do not check."""
+        return [part.strip() for part in self.allowed_hosts.split(",") if part.strip()]
 
 
 @lru_cache

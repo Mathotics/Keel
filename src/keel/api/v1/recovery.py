@@ -33,7 +33,11 @@ def request_password_reset(
     username = payload.username.strip()
     if not username:
         raise HTTPException(status_code=422, detail="Enter a username.")
-    recovery_service.request_password_reset(session, username, str(request.base_url))
+    recovery_service.request_password_reset(
+        session,
+        username,
+        request.app.state.settings,
+    )
     return NoticeRead(notice=RESET_NOTICE)
 
 
