@@ -29,7 +29,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      # v3 installs the removed SDK package `tools` and targets Node 20.
+      # v4 installs platform-tools only and runs on Node 24.
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses >/dev/null || true
