@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from keel.db.models import Issue, Notice, Project
 from keel.db.models.phone_device import PhoneDevice
 from keel.domain.enums import IssueType, NotificationType
+from keel.domain.errors import InvalidNotificationError
 from keel.services import issues as issue_service
 from keel.services import notifications as notification_service
 from keel.services import phone as phone_service
@@ -290,6 +291,19 @@ def test_firebase_sends_once_per_registered_phone(
     provider, url = phone_service.setup(session, ada)
     assert provider == "fcm"
     assert url is None
+
+
+def test_a_phone_token_is_not_taken_from_another_person(session: Session) -> None:
+    ada = _user(session, "Ada")
+    bea = _user(session, "Bea")
+    phone_service.register_token(session, ada, "phone-a")
+    with pytest.raises(InvalidNotificationError, match="someone else"):
+        phone_service.register_token(session, bea, "phone-a")
+    device = session.scalar(select(PhoneDevice).where(PhoneDevice.token == "phone-a"))
+    assert device is not None
+    assert device.user_id == ada
+    phone_service.register_token(session, ada, "phone-a")
+    assert device.user_id == ada
 
 
 def test_a_stale_firebase_token_is_dropped(

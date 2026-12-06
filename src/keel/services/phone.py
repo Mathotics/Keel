@@ -86,7 +86,11 @@ def describe(provider: str, url: str | None) -> str:
 
 
 def register_token(session: Session, user_id: int, token: str) -> None:
-    """Remember this phone's Firebase token for the signed-in person."""
+    """Remember this phone's Firebase token for the signed-in person.
+
+    A token already stored for someone else stays with them. That person
+    drops it with ``forget_token`` before another person can register it.
+    """
     cleaned = token.strip()
     if not cleaned:
         raise InvalidNotificationError("A phone token is required.")
@@ -95,8 +99,11 @@ def register_token(session: Session, user_id: int, token: str) -> None:
     existing = session.scalar(select(PhoneDevice).where(PhoneDevice.token == cleaned))
     if existing is None:
         session.add(PhoneDevice(user_id=user_id, token=cleaned))
+    elif existing.user_id != user_id:
+        raise InvalidNotificationError(
+            "That phone is already registered to someone else."
+        )
     else:
-        existing.user_id = user_id
         existing.updated_at = utc_now()
     session.flush()
 

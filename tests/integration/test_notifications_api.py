@@ -1,12 +1,15 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
+from keel.db.models.phone_device import PhoneDevice
 from keel.domain.enums import NotificationType
 from keel.services import notifications as notification_service
 from keel.services import phone as phone_service
 from keel.services import users as user_service
 from keel.settings import KeelSettings
+from tests.integration.conftest import TEST_PASSWORD
 
 
 def _grid(
@@ -156,3 +159,43 @@ def test_the_phone_registers_for_the_configured_provider(
         json={"token": "phone-a"},
     )
     assert removed.status_code == 204
+
+
+def test_another_person_cannot_take_a_registered_phone(
+    app: FastAPI,
+    client: TestClient,
+) -> None:
+    saved = client.put(
+        "/api/v1/notifications/phone/token",
+        json={"token": "shared-phone"},
+    )
+    assert saved.status_code == 204
+    owner_id = client.get("/api/v1/profile").json()["id"]
+    created = client.post(
+        "/api/v1/users",
+        json={
+            "display_name": "Ada",
+            "password": TEST_PASSWORD,
+            "email": "ada-phone@example.com",
+        },
+    )
+    assert created.status_code == 201
+    client.post("/logout", follow_redirects=False)
+    signed = client.post(
+        "/login",
+        data={"username": "Ada", "password": TEST_PASSWORD},
+        follow_redirects=False,
+    )
+    assert signed.status_code == 303
+    stolen = client.put(
+        "/api/v1/notifications/phone/token",
+        json={"token": "shared-phone"},
+    )
+    assert stolen.status_code == 422
+    assert stolen.json()["detail"]["code"] == "notification.invalid"
+    with app.state.session_factory() as session:
+        device = session.scalar(
+            select(PhoneDevice).where(PhoneDevice.token == "shared-phone")
+        )
+        assert device is not None
+        assert device.user_id == owner_id
