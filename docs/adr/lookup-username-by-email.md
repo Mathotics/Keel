@@ -1,7 +1,7 @@
 # Lookup username by email
 
 * **Status:** Accepted
-* **Date:** 2026-10-31
+* **Date:** 2026-12-06
 
 ## Background
 
@@ -46,7 +46,7 @@ Forgetting the username blocks both sign-in and the password reset, because each
 * **Must** show the same notice for every submit: if that address is on a profile, the username was sent. The notice must not say whether a profile has the address, or whether a message was actually handed off.
 * **Must** compare the address case-insensitively, under the uniqueness rule in email password reset. A profile that still has no email is not a match. At most one username can match.
 * **Must** send the username only to that address, and only when a profile has it. The message must not include a password or any other profile field.
-* **May** send again when they submit again. Each submit shows the same notice.
+* **Must** send at most one email to that person in 5 minutes, shared with password reset. A repeat inside that cooldown shows the same notice and sends nothing. A later submit may send again. More than 8 recovery requests from one client address in 15 minutes send nothing either.
 * **May** keep the step visually in line with sign-in on the web and with the signed-out screen on Android.
 * **Must Not** show the username or any other profile field on the web page or the Android screen.
 * **Must Not** sign them in, change the password, or send a reset link from this flow.

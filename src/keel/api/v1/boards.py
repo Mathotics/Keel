@@ -9,6 +9,7 @@ from keel.domain.access import Permission
 from keel.domain.enums import IssueType, label
 from keel.schemas.board import BoardColumnRead, BoardLaneRead, BoardRead
 from keel.schemas.issue import IssueRead
+from keel.services import auto_sprint
 from keel.services import backlog as backlog_service
 from keel.services import boards as board_service
 from keel.services import labels as label_service
@@ -33,6 +34,7 @@ def read_board(
     sprint: str | None = Query(default=None),
     label: str | None = Query(default=None),
 ) -> BoardRead:
+    auto_sprint.ensure_open(session, project_id)
     assignee_id, unassigned = board_service.parse_assignee_filter(assignee)
     sprint_id, unscheduled = board_service.parse_sprint_filter(sprint)
     label_name, unlabeled = board_service.parse_label_filter(label)

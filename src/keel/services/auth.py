@@ -128,10 +128,12 @@ def user_for_session(
     now = utc_now()
     if _aware(row.expires_at) <= now:
         session.delete(row)
+        session.info["keel_auth_write"] = True
         session.flush()
         return None
     if touch and not _seen_recently(row.last_seen_at, now):
         row.last_seen_at = now
+        session.info["keel_auth_write"] = True
         session.flush()
     return session.get(User, row.user_id)
 
@@ -219,6 +221,7 @@ def user_for_api_token(
     now = utc_now()
     if touch and not _seen_recently(row.last_used_at, now):
         row.last_used_at = now
+        session.info["keel_auth_write"] = True
         session.flush()
     user = session.get(User, row.user_id)
     return user

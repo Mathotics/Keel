@@ -181,13 +181,25 @@ def assign_day_one(session: Session) -> None:
 
 
 def grant_default_global_role(session: Session, user: User) -> None:
-    """A new person is Member until someone assigns Owner or Admin."""
-    seed_catalog(session)
+    """A new person is Member until someone assigns Owner or Admin.
+
+    The catalog is already in place from startup. This does not rewrite it.
+    """
     if not global_roles(session, user.id):
         replace_global_roles(session, user.id, frozenset({RoleCode.MEMBER}))
 
 
 def load_access(session: Session, user_id: int | None) -> Access:
+    cache: dict[int | None, Access] = session.info.setdefault("access_cache", {})
+    cached = cache.get(user_id)
+    if cached is not None:
+        return cached
+    loaded = _load_access(session, user_id)
+    cache[user_id] = loaded
+    return loaded
+
+
+def _load_access(session: Session, user_id: int | None) -> Access:
     if user_id is None:
         return EMPTY_ACCESS
     roles = global_roles(session, user_id)
@@ -278,7 +290,6 @@ def set_project_role(
 ) -> None:
     if ROLE_SCOPE[role] is not Scope.PROJECT:
         raise NotFoundError("That role is not a project role.")
-    seed_catalog(session)
     session.execute(
         delete(UserRole).where(
             UserRole.user_id == user_id,
@@ -870,6 +881,7 @@ def _project_ids(session: Session, user_id: int) -> frozenset[int]:
 def _forget_held(session: Session) -> None:
     """Drop cached project permissions after a grant changes."""
     session.info.pop("held_project", None)
+    session.info.pop("access_cache", None)
 
 
 def _held_project(

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from keel.domain.access import Permission
 from keel.domain.enums import label
 from keel.services import access as access_service
+from keel.services import auto_sprint
 from keel.services import boards as board_service
 from keel.services import issues as issue_service
 from keel.services import projects as project_service
@@ -200,6 +201,7 @@ def board_page(
     error: str | None = None,
 ) -> HTMLResponse:
     project = project_service.get_project_by_key(session, key)
+    auto_sprint.ensure_open(session, project.id)
     return _render(
         request,
         chrome,

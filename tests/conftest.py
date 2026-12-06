@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from keel.app import create_app
 from keel.db.base import Base
 from keel.db.engine import create_db_engine, create_session_factory
+from keel.services.access import seed_catalog
 from keel.settings import KeelSettings
 
 TEST_LAYERS = ("unit", "integration", "system")
@@ -39,7 +40,12 @@ def settings() -> KeelSettings:
     """
     name = uuid.uuid4().hex
     url = f"sqlite+pysqlite:///file:{name}?mode=memory&cache=shared&uri=true"
-    return KeelSettings(_env_file=None, database_url=url, default_user="Tester")
+    return KeelSettings(
+        _env_file=None,
+        database_url=url,
+        default_user="Tester",
+        public_url="http://keel.test",
+    )
 
 
 @pytest.fixture
@@ -48,6 +54,10 @@ def engine(settings: KeelSettings) -> Iterator[Engine]:
     held = engine.connect()
     Base.metadata.create_all(held)
     held.commit()
+    factory = create_session_factory(engine)
+    with factory() as session:
+        seed_catalog(session)
+        session.commit()
     yield engine
     held.close()
     engine.dispose()

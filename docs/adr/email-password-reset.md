@@ -1,7 +1,7 @@
 # Email password reset
 
 * **Status:** Accepted
-* **Date:** 2026-10-31
+* **Date:** 2026-12-06
 
 ## Background
 
@@ -62,11 +62,13 @@ A person who has forgotten their password cannot get back in unless someone with
 * **Must** put a control on the Android sign-in screen that sends the reset for the username in that screen's username field. If the field is empty, the screen tells them to enter a username and does not claim a message was sent.
 * **Must** show the same notice for every completed submit, on the web and on Android: if that username has an email on file, a reset link was sent. The notice must not say whether the username exists, whether an email is on file, or whether a message was actually handed off.
 * **Must** send the link only to the email stored on that username's profile. A profile that still has no email sends nothing, and the public notice stays the same.
+* **Must** build that link from `KEEL_PUBLIC_URL`, an absolute http(s) address configured on the server. **Must Not** take the link base from the Host header or any other client-supplied address. When `KEEL_PUBLIC_URL` is unset or not an absolute http(s) URL, send nothing, log a warning, and keep the public notice the same.
 * **Must** collect an email when adding a person, and require one when saving a profile. An empty value is refused. Saving cannot clear an address.
 * **Must** let a person who already has no email sign in. Their profile must get an email on the next save. Until then, a reset for that username sends nothing.
 * **Must** keep each email on at most one profile. Comparison is case-insensitive, so `Name@example.com` and `name@example.com` are the same address.
 * **Must** refuse a profile save that takes an address another profile already has, and tell that person the address is already used. That refusal is the one place this story says an address is taken. The public reset notice must not.
-* **Must** keep the link good for one hour. A newer request for that username cancels the previous unused link.
+* **Must** keep the link good for one hour. A newer request outside the 5-minute cooldown cancels the previous unused link.
+* **Must** send at most one recovery email to a person in 5 minutes, whether that message is a reset link or a username. **Must** accept at most 8 recovery requests from one client address in 15 minutes. A request past either limit sends nothing, does not replace a live reset link, and keeps the public notice the same.
 * **Must** show a form for a new password and a confirmation on the web page the link opens. Opening the link, or submitting a password that fails the rules, must not use the link up.
 * **Must** apply the same password rules as a profile change: 12 to 128 characters, not the username, not the current password, and both fields must match. Failures stay on the form with the same kinds of messages the profile already uses.
 * **Must** on a valid new password, replace the password, use up the link, sign this browser in as that person, and end their other browser sessions. API tokens stay. They land on the home page, the same place a sign-in with no return address lands.
@@ -88,7 +90,7 @@ A person who has forgotten their password cannot get back in unless someone with
 
 ### Technical Stack and Architecture
 
-The feature adds a request path on the existing public web sign-in page, the same send from the Android signed-out screen, and two public web pages: ask for a link, and choose a new password from that link. The phone opens the choose-password page from the email; it does not grow a native password form. The Android app already signs in by asking the server, so that screen has to be able to ask the server to send the reset as well. The message goes to the email already stored on the profile. After success the browser is signed in and lands on the home page. Profile password change, the people-admin screens, and `keel users set-password` stay as they are. A message is handed to a separate SMTP service when `KEEL_SMTP_HOST` and `KEEL_SMTP_FROM` are set. Keel does not run that service. If they are unset, or the handoff fails, the person still sees the same notice and no message goes out.
+The feature adds a request path on the existing public web sign-in page, the same send from the Android signed-out screen, and two public web pages: ask for a link, and choose a new password from that link. The phone opens the choose-password page from the email; it does not grow a native password form. The Android app already signs in by asking the server, so that screen has to be able to ask the server to send the reset as well. The message goes to the email already stored on the profile. After success the browser is signed in and lands on the home page. Profile password change, the people-admin screens, and `keel users set-password` stay as they are. A message is handed to a separate SMTP service when `KEEL_SMTP_HOST` and `KEEL_SMTP_FROM` are set. Keel does not run that service. If they are unset, or the handoff fails, the person still sees the same notice and no message goes out. The link in that message is `KEEL_PUBLIC_URL` plus the reset path. Keel does not copy the browser's Host header into the link. If `KEEL_PUBLIC_URL` is unset or not an absolute http(s) URL, the notice stays the same and no reset message goes out.
 
 ### UML Diagrams
 

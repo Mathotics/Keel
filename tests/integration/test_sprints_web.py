@@ -16,6 +16,22 @@ def project(client: TestClient) -> Json:
     return created
 
 
+def test_a_sprint_page_does_not_catch_up_every_project(
+    client: TestClient,
+    project: Json,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    caught: list[str] = []
+
+    def stop(*_args: object, **_kwargs: object) -> None:
+        caught.append("all")
+
+    monkeypatch.setattr("keel.services.auto_sprint.advance_all", stop)
+    page = client.get(f"/projects/{project['key']}/sprints")
+    assert page.status_code == 200
+    assert caught == []
+
+
 def test_an_end_before_the_start_returns_to_the_form_with_the_message(
     client: TestClient,
     project: Json,

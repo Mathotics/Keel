@@ -8,6 +8,7 @@ from keel.services.identity import (
     SESSION_COOKIE,
     bind_acting_user,
     finish_lookup,
+    remember_caller,
     reset_acting_user,
     resolve_current_user,
 )
@@ -45,8 +46,8 @@ class RequireLogin:
                 session,
                 authorization=request.headers.get("authorization"),
                 session_cookie=request.cookies.get(SESSION_COOKIE),
-                touch=False,
             )
+            remember_caller(scope, user)
             # Copy the id and name before the lookup session closes. A sync
             # route runs in a worker thread that cannot see a context var set
             # inside that worker, so the bind has to happen on this task.

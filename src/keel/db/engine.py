@@ -13,6 +13,11 @@ def _configure_sqlite(dbapi_connection: Any, _record: Any) -> None:
     """SQLite ignores foreign keys unless each connection opts in."""
     if not isinstance(dbapi_connection, sqlite3.Connection):
         return
+    # pysqlite's own BEGIN is deferred. Two deferred transactions each take a
+    # shared lock and then neither can commit, so the busy timeout fires and
+    # the loser raises "database is locked". Leaving the driver in autocommit
+    # lets the begin listener open the write lock before any read.
+    dbapi_connection.isolation_level = None
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
@@ -61,6 +66,11 @@ def ensure_database_directory(url: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
 
 
+def _begin_immediate(connection: Any) -> None:
+    """Take the write lock at the start of the transaction."""
+    connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
 def create_db_engine(url: str) -> Engine:
     kwargs: dict[str, Any] = {}
     # A shared-cache memory database is opened from the app thread as well as
@@ -69,6 +79,7 @@ def create_db_engine(url: str) -> Engine:
         kwargs["connect_args"] = {"check_same_thread": False}
     engine = create_engine(url, **kwargs)
     event.listen(engine, "connect", _configure_sqlite)
+    event.listen(engine, "begin", _begin_immediate)
     return engine
 
 

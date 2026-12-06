@@ -1,9 +1,14 @@
+import threading
 from datetime import date
+from pathlib import Path
 from typing import Self
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from keel.db.base import Base
+from keel.db.engine import create_db_engine, create_session_factory
 from keel.db.models import Issue, Project, Series
 from keel.domain.enums import (
     INITIAL_PRIORITY,
@@ -887,3 +892,48 @@ def test_an_illegal_recipe_label_is_refused(session: Session) -> None:
     project = _project(session)
     with pytest.raises(InvalidIssueError):
         _weekly(session, project, labels=["!!!"])
+
+
+def test_two_catch_ups_spawn_one_occurrence(tmp_path: Path) -> None:
+    url = f"sqlite+pysqlite:///{(tmp_path / 'race.db').as_posix()}"
+    engine = create_db_engine(url)
+    Base.metadata.create_all(engine)
+    factory = create_session_factory(engine)
+    with factory() as session:
+        project = project_service.create_project(session, "HOME", "Home")
+        series = _weekly(
+            session,
+            project,
+            sprint_basis=SeriesSprintBasis.CREATED_ON,
+            today=date(2026, 9, 1),
+        )
+        session.commit()
+        series_id = series.id
+    barrier = threading.Barrier(2)
+    failures: list[BaseException] = []
+
+    def catch_up() -> None:
+        try:
+            with factory() as session:
+                barrier.wait(timeout=5)
+                series_service.advance_series(session, series_id, date(2026, 9, 14))
+                session.commit()
+        except BaseException as exc:
+            failures.append(exc)
+
+    threads = [threading.Thread(target=catch_up) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert failures == []
+    with factory() as session:
+        roots = session.scalars(
+            select(Issue).where(
+                Issue.series_id == series_id,
+                Issue.series_item_id.is_(None),
+            ),
+        ).all()
+    engine.dispose()
+    assert len(roots) == 1
+    assert roots[0].occurrence_on == date(2026, 9, 14)

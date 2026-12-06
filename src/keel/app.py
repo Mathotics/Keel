@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
@@ -18,7 +19,7 @@ from keel.paths import asset_path, assets_dir
 from keel.services import auto_sprint
 from keel.services import notifications as notification_service
 from keel.services import request_log as request_log_service
-from keel.services.access import ensure_global_roles
+from keel.services.access import ensure_global_roles, seed_catalog
 from keel.services.users import ensure_default_user
 from keel.settings import KeelSettings, get_settings
 from keel.version import package_version
@@ -59,6 +60,7 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
         with session_factory() as session:
+            seed_catalog(session)
             ensure_default_user(
                 session,
                 default_user,
@@ -118,6 +120,13 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
     )
     application.add_middleware(RequestLogMiddleware)
     application.add_middleware(RequireLogin)
+    trusted = settings.trusted_host_names()
+    if trusted:
+        application.add_middleware(
+            TrustedHostMiddleware,
+            allowed_hosts=trusted,
+            www_redirect=False,
+        )
     return application
 
 

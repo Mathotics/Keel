@@ -205,7 +205,6 @@ def test_the_web_guard_renders_the_forbidden_page(session: Session) -> None:
     allowed = require_project_page(
         request,
         Chrome(
-            users=(viewer_user,),
             current_user=viewer_user,
             access=viewer,
             unread=False,
@@ -217,7 +216,6 @@ def test_the_web_guard_renders_the_forbidden_page(session: Session) -> None:
     denied = require_project_page(
         request,
         Chrome(
-            users=(blocked_user,),
             current_user=blocked_user,
             access=blocked,
             unread=False,

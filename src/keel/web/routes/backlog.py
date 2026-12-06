@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
 from keel.domain.access import Permission
+from keel.services import auto_sprint
 from keel.services import backlog as backlog_service
 from keel.services import projects as project_service
 from keel.services import sprints as sprint_service
@@ -28,6 +29,7 @@ def backlog_page(
     size: int = DEFAULT_PAGE_SIZE,
 ) -> HTMLResponse:
     project = project_service.get_project_by_key(session, key)
+    auto_sprint.ensure_open(session, project.id)
     backlog = backlog_service.project_backlog(session, project.id)
     pager = one_pager(
         f"/projects/{project.key}/backlog",

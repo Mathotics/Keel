@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import lru_cache
@@ -9,6 +8,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from keel.db.models import User
+from keel.db.session import get_session
 from keel.domain.currency import DEFAULT_CURRENCY, SYMBOLS
 from keel.domain.duration import format_minutes
 from keel.domain.enums import INITIAL_PRIORITY, label
@@ -16,13 +16,12 @@ from keel.domain.money import format_money_display, format_money_edit, format_ra
 from keel.domain.schedule import format_clock
 from keel.paths import copyright_notice, templates_dir
 from keel.services import notifications as notification_service
-from keel.services import users as user_service
 from keel.services.access import Access, load_access
-from keel.services.auto_sprint import get_session
 from keel.services.identity import (
     SESSION_COOKIE,
     bind_acting_user,
     resolve_current_user,
+    user_for_request,
 )
 from keel.version import package_version
 from keel.web.markdown import render_markdown
@@ -116,14 +115,14 @@ def _as_naive_utc(value: datetime) -> datetime:
 class Chrome:
     """What the shared bar and footer need on every page."""
 
-    users: Sequence[User]
     current_user: User | None
     access: Access
     unread: bool
 
 
 def _current_user(request: Request, session: Session) -> User | None:
-    return resolve_current_user(
+    return user_for_request(
+        request.scope,
         session,
         authorization=request.headers.get("authorization"),
         session_cookie=request.cookies.get(SESSION_COOKIE),
@@ -134,7 +133,7 @@ def get_request_session(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
 ) -> Session:
-    """Bind the signed-in user after auto-sprint catch-up so history names a person."""
+    """Bind the signed-in user so history names a person."""
     bind_acting_user(_current_user(request, session))
     return session
 
@@ -147,7 +146,6 @@ def get_chrome(
     if current is not None and request.url.path == "/notifications":
         notification_service.mark_all_read(session, current.id)
     return Chrome(
-        users=user_service.list_users(session),
         current_user=current,
         access=load_access(session, current.id if current is not None else None),
         unread=(
@@ -171,7 +169,6 @@ def page_context(request: Request, chrome: Chrome, **extra: Any) -> dict[str, An
         "request": request,
         "version": package_version(),
         "copyright_notice": copyright_notice(),
-        "users": chrome.users,
         "current_user": chrome.current_user,
         "access": chrome.access,
         "unread_notices": chrome.unread,

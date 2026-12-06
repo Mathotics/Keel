@@ -1,8 +1,13 @@
+import threading
 from datetime import date
+from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from keel.db.base import Base
+from keel.db.engine import create_db_engine, create_session_factory
 from keel.db.models import Project, Sprint
 from keel.domain.enums import IssueStatus, IssueType, SprintCadence, SprintState
 from keel.domain.errors import InvalidSprintCadenceError
@@ -575,3 +580,42 @@ def test_ahead_does_nothing_while_auto_sprint_is_off(
     auto_sprint.set_ahead(project, 2)
     auto_sprint.ensure_open(session, project.id, TODAY)
     assert sprint_service.list_sprints(session, project.id) == []
+
+
+def test_two_rollovers_leave_one_active_sprint(tmp_path: Path) -> None:
+    url = f"sqlite+pysqlite:///{(tmp_path / 'race.db').as_posix()}"
+    engine = create_db_engine(url)
+    Base.metadata.create_all(engine)
+    factory = create_session_factory(engine)
+    with factory() as session:
+        project = project_service.create_project(session, "KEEL", "Keel")
+        auto_sprint.apply_cadence(session, project, SprintCadence.WEEKLY, None, TODAY)
+        session.commit()
+        project_id = project.id
+    barrier = threading.Barrier(2)
+    failures: list[BaseException] = []
+
+    def roll() -> None:
+        try:
+            with factory() as session:
+                barrier.wait(timeout=5)
+                auto_sprint.ensure_open(session, project_id, date(2026, 9, 19))
+                session.commit()
+        except BaseException as exc:
+            failures.append(exc)
+
+    threads = [threading.Thread(target=roll) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert failures == []
+    with factory() as session:
+        active = session.scalars(
+            select(Sprint).where(
+                Sprint.project_id == project_id,
+                Sprint.state == SprintState.ACTIVE,
+            ),
+        ).all()
+    engine.dispose()
+    assert len(active) == 1

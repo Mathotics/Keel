@@ -1,7 +1,7 @@
 # App notification system
 
 * **Status:** Accepted
-* **Date:** 2026-11-11
+* **Date:** 2026-12-06
 
 ## Background
 
@@ -83,6 +83,7 @@ People learn about comments, assignment, edits, and deletions only by opening th
 * **Must** cover preference defaults, who is notified, bundling, and retention with service tests; the bell, page, and profile grid with web tests; and the dot and list with mobile tests.
 * **Must Not** notify the actor, watchers, or people who only commented.
 * **Must Not** send a phone alert through a provider the owner did not select.
+* **Must Not** move a Firebase token from one person to another when the second person registers it. The token stays with the person who registered it until that person deletes it.
 * **Must Not** keep unread notices past the issued retention when that cap is on.
 
 ## Consequences
@@ -114,7 +115,7 @@ Settings, on `KeelSettings` and `.env`:
 
 The lifespan loop in `src/keel/app.py` sends due alerts and purges expired notices.
 
-Phone delivery reads the provider at send time. Firebase posts one message per registered device token. ntfy posts once to the person's topic. The notice row and the preferences stay as they are.
+Phone delivery reads the provider at send time. Firebase posts one message per registered device token. A token already stored for one person is not given to someone else who submits it. That person deletes the token before another account on the same phone can register it. ntfy posts once to the person's topic. The notice row and the preferences stay as they are.
 
 ### UML Diagrams
 

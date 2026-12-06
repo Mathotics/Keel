@@ -74,6 +74,8 @@ Settings come from the environment and from a `.env` file in the directory where
 | --- | --- | --- |
 | `KEEL_HOST` | `127.0.0.1` | Bind address. Use `0.0.0.0` when other machines should connect |
 | `KEEL_PORT` | `8000` | Bind port |
+| `KEEL_PUBLIC_URL` | unset | Absolute http(s) address people use to open Keel, such as `http://192.168.1.122:8000`. Password-reset links are built from this. Unset, or a value that is not an absolute http(s) URL, means reset mail is not sent and a warning is logged. The request page still shows the same notice |
+| `KEEL_ALLOWED_HOSTS` | unset | Comma-separated hostnames this process accepts in the Host header, such as `192.168.1.122,100.83.123.25`. Unset accepts any Host. A rejected Host is HTTP 400 |
 | `KEEL_RELOAD` | `false` | Restart when Python files change |
 | `KEEL_LOG_LEVEL` | `info` | Uvicorn log level |
 | `KEEL_DATABASE_URL` | SQLite in the OS user data directory | Where Keel stores its data |
@@ -92,7 +94,7 @@ Settings come from the environment and from a `.env` file in the directory where
 
 `KEEL_DEFAULT_USER` wins over `KEEL_SEED_SIGN_IN`. A database that already has people is left as it is.
 
-Password reset and username lookup hand each message to an SMTP server, then that server delivers it. On the production Pi that server is Postfix on the same machine: Keel connects to `127.0.0.1` port 25, and Postfix sends the message on to the recipient's mail server. Leave `KEEL_SMTP_HOST` or `KEEL_SMTP_FROM` unset and the pages still show their notice, but nothing is sent. The reset link is the address the person used to reach Keel, so that address has to be one they can open from the device that reads the mail. The Pi steps are under [Deploy](#deploy).
+Password reset and username lookup hand each message to an SMTP server, then that server delivers it. On the production Pi that server is Postfix on the same machine: Keel connects to `127.0.0.1` port 25, and Postfix sends the message on to the recipient's mail server. Leave `KEEL_SMTP_HOST` or `KEEL_SMTP_FROM` unset and the pages still show their notice, but nothing is sent. The reset link is `KEEL_PUBLIC_URL` plus `/reset-password`. That address has to be one the person can open from the device that reads the mail. Keel does not take the link from the Host header. Leave `KEEL_PUBLIC_URL` unset and the page still shows its notice, but no reset message is sent. A person gets at most one of these messages every 5 minutes, and one client address gets at most 8 recovery requests every 15 minutes. Past either limit the notice stays the same and nothing is sent. The Pi steps are under [Deploy](#deploy).
 
 Phone alerts use the same notices as email. Set `KEEL_PUSH_PROVIDER` to `fcm` or `ntfy`, restart Keel, and turn Phone alert on for the event types you want. Firebase needs the service-account file on the server and `mobile/google-services.json` in the next APK build. The phone registers itself the next time Keel opens. ntfy needs the base URL. The profile page and the Android account screen show the topic to subscribe to in the ntfy app. A failed send leaves the in-app notice and does not undo the issue save.
 
@@ -241,6 +243,7 @@ The maintained production host is a Raspberry Pi. The app runs as a user systemd
 | --- | --- |
 | `KEEL_HOST` | `0.0.0.0` |
 | `KEEL_PORT` | `8000` |
+| `KEEL_PUBLIC_URL` | The address people open, such as `http://192.168.1.122:8000` |
 | `KEEL_RELOAD` | `false` |
 | `KEEL_LOG_LEVEL` | `info` |
 | `KEEL_DATABASE_URL` | `sqlite+pysqlite:////mnt/library/keel-data/keel.db` |
@@ -275,6 +278,7 @@ KEEL_SMTP_HOST=127.0.0.1
 KEEL_SMTP_PORT=25
 KEEL_SMTP_FROM=keel@example.com
 KEEL_SMTP_STARTTLS=false
+KEEL_PUBLIC_URL=http://keel.example:8000
 ```
 
 Leave the SMTP username and password unset. Local Postfix already trusts localhost, and port 25 on localhost does not use STARTTLS. Restart Keel so it reads the file:
@@ -303,7 +307,7 @@ PY
 
 `handed off` means Keel's side of the path works. `mailq` and `journalctl -u postfix` then show whether delivery finished. A queue stuck on "connection timed out" or "network unreachable" means the path out to port 25 is blocked, which is common on a home connection. In that case set `relayhost` to a submission server that will send for you, and point Keel at that host with port 587, STARTTLS, and a login. Receivers also check that the public address the Pi uses is allowed to send for the From domain (an SPF record, and a reverse DNS name the provider controls). Mail from a home address often lands in spam until those exist.
 
-Deploy does not overwrite an existing `keel.env`. Each person also needs an email on their profile. A profile that still has none can sign in, and a reset for that username sends nothing until they save an address. The link in the reset message is the URL that request came in on, plus `/reset-password`, so request it through the same host and port the phone or browser will open.
+Deploy does not overwrite an existing `keel.env`. Each person also needs an email on their profile. A profile that still has none can sign in, and a reset for that username sends nothing until they save an address. The link in the reset message is `KEEL_PUBLIC_URL` plus `/reset-password`. Set that to the host and port the phone or browser will open. Keel does not copy the request's Host header into the link.
 
 Later updates are [`scripts/deploy-prod.sh`](scripts/deploy-prod.sh), invoked by the Deploy workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) after CI on `main` succeeds. Do not put VPN hostnames or addresses in this repository.
 
@@ -433,7 +437,7 @@ The script defaults to a checkout at `/mnt/library/Keel` and data under `/mnt/li
 
 **A new password is rejected.** Use at least 12 characters, at most 128, and a password that is not the username. The first-run `keel` password is the exception to that rule.
 
-**Forgot password or forgot username shows its notice and no mail arrives.** Keel only hands the message off when `KEEL_SMTP_HOST` and `KEEL_SMTP_FROM` are set. The log says `Mail is not configured` when those two are missing, and `was not handed off` when Postfix refuses the connection. On the Pi, `KEEL_SMTP_STARTTLS` has to be `false` for localhost port 25. Confirm the profile has an email, restart Keel after changing the env file, then check `mailq` and `journalctl -u postfix` for the delivery itself.
+**Forgot password or forgot username shows its notice and no mail arrives.** Keel only hands the message off when `KEEL_SMTP_HOST` and `KEEL_SMTP_FROM` are set. Reset mail also waits for `KEEL_PUBLIC_URL` to be an absolute http(s) address; the log says `KEEL_PUBLIC_URL is not set` or `is not a usable http(s) address` when that is missing. The log says `Mail is not configured` when the SMTP host or From address is missing, and `was not handed off` when Postfix refuses the connection. On the Pi, `KEEL_SMTP_STARTTLS` has to be `false` for localhost port 25. Confirm the profile has an email, restart Keel after changing the env file, then check `mailq` and `journalctl -u postfix` for the delivery itself.
 
 **Changes in `.env` seem to do nothing.** Keel reads `.env` from the working directory. Start `keel serve` from the repository root, or export the variables in the shell.
 
