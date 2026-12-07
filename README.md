@@ -201,11 +201,7 @@ Reload when files change:
 keel serve --reload
 ```
 
-The same process is `python -m keel serve`, or Uvicorn directly:
-
-```powershell
-uvicorn keel.app:app --host 127.0.0.1 --port 8000
-```
+The same process is `python -m keel serve`. Start Keel that way. Sign-in limits, the phone token, and the background poller live in the one process, and a second `keel serve` on the same database file exits. See [Run Keel as one process](docs/adr/single-process.md).
 
 With the development tools installed, `poe serve` runs `keel serve`, and extra arguments are forwarded (`poe serve --reload`).
 
@@ -231,7 +227,7 @@ keel users set-password "Their Username"
 
 ### Deploy
 
-Keel is one process: `keel serve`. It speaks plain HTTP on `KEEL_HOST` and `KEEL_PORT`. Put a proxy or load balancer in front when you want HTTPS. Keep the SQLite file and the env file outside the git checkout so a deploy cannot overwrite them.
+Keel is one process: `keel serve` ([Run Keel as one process](docs/adr/single-process.md)). It speaks plain HTTP on `KEEL_HOST` and `KEEL_PORT`. Put a proxy or load balancer in front when you want HTTPS. Keep the SQLite file and the env file outside the git checkout so a deploy cannot overwrite them.
 
 On a server, set `KEEL_SEED_SIGN_IN=false` before the first start when you do not want the built-in `keel` account. Add people and passwords with `keel users set-password` after `keel db upgrade`. A database that already has people never receives the built-in account. A machine that already has Docker can run the same process from the [Docker](#docker) image.
 
