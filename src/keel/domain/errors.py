@@ -230,6 +230,11 @@ class OwnerChangeDeniedError(DomainError):
     status_code = 403
 
 
+class GlobalGrantDeniedError(DomainError):
+    code = "access.global_grant"
+    status_code = 403
+
+
 class InvalidReminderError(DomainError):
     code = "reminder.invalid"
     status_code = 422

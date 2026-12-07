@@ -62,6 +62,8 @@ def change_password(
     acting: ActingUserDep,
 ) -> Response:
     fresh = user_service.get_user(session, _user(acting))
+    client = request.client
+    host = "" if client is None else client.host
     try:
         token = auth_service.change_password(
             session,
@@ -69,6 +71,7 @@ def change_password(
             payload.current_password,
             payload.new_password,
             payload.confirm_password,
+            client_host=host,
         )
     except LoginRefused as exc:
         session.rollback()

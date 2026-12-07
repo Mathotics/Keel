@@ -58,6 +58,13 @@ def _secure(request: Request) -> bool:
     return request.url.scheme == "https"
 
 
+def _client_host(request: Request) -> str:
+    client = request.client
+    if client is None:
+        return ""
+    return client.host
+
+
 def _attach_session(response: RedirectResponse, token: str, request: Request) -> None:
     response.set_cookie(
         SESSION_COOKIE,
@@ -116,7 +123,12 @@ def login_submit(
 ) -> RedirectResponse:
     destination = safe_next(next)
     try:
-        user = auth_service.authenticate(session, username, password)
+        user = auth_service.authenticate(
+            session,
+            username,
+            password,
+            client_host=_client_host(request),
+        )
     except LoginRefused as exc:
         session.rollback()
         target = "/login?error=" + _query(exc.message)
@@ -299,6 +311,7 @@ def update_password(
             current_password,
             new_password,
             confirm_password,
+            client_host=_client_host(request),
         )
     except LoginRefused as exc:
         session.rollback()

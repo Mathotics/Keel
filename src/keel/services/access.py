@@ -50,6 +50,7 @@ from keel.domain.access import (
     resolve_global_roles,
 )
 from keel.domain.errors import (
+    GlobalGrantDeniedError,
     LastProjectOwnerError,
     NotFoundError,
     OwnerChangeDeniedError,
@@ -247,7 +248,14 @@ def save_global_grant(
 ) -> GlobalGrant:
     require(actor, Permission.MANAGE_GLOBAL_RBAC)
     person = user_service.get_user(session, user_id)
+    if actor.user_id is not None and actor.user_id == person.id:
+        raise GlobalGrantDeniedError("You cannot change your own global access.")
     current = global_roles(session, person.id)
+    target_is_admin = RoleCode.ADMIN in current
+    if requested_admin != target_is_admin and not _may_set_admin(session, actor):
+        raise GlobalGrantDeniedError(
+            "Only an Owner or Admin can grant or revoke Admin.",
+        )
     target_is_owner = RoleCode.OWNER in current
     others = _owner_count(session)
     if target_is_owner:
@@ -627,6 +635,14 @@ def visible_project_ids(access: Access, projects: list[Project]) -> list[Project
     if access.is_owner or access.allows(Permission.VIEW_PROJECTS.value):
         return projects
     return [project for project in projects if project.id in access.project_ids]
+
+
+def _may_set_admin(session: Session, actor: Access) -> bool:
+    if actor.is_owner:
+        return True
+    if actor.user_id is None:
+        return False
+    return RoleCode.ADMIN in global_roles(session, actor.user_id)
 
 
 def global_roles(session: Session, user_id: int) -> frozenset[RoleCode]:
