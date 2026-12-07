@@ -149,7 +149,10 @@ def sprint_detail_page(
             size=size,
         ),
     )
-    names = {user.id: user.display_name for user in user_service.list_users(session)}
+    visible = page_rows(found, pager.window)
+    names = user_service.display_names(
+        session, (issue.assignee_id for issue in visible)
+    )
     return get_templates().TemplateResponse(
         request,
         "sprint_detail.html",
@@ -158,7 +161,7 @@ def sprint_detail_page(
             chrome,
             project=project,
             sprint=sprint,
-            issues=page_rows(found, pager.window),
+            issues=visible,
             names=names,
             pager=pager,
             error=error,

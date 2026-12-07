@@ -43,7 +43,10 @@ def backlog_page(
             size=size,
         ),
     )
-    names = {user.id: user.display_name for user in user_service.list_users(session)}
+    visible = page_rows(backlog, pager.window)
+    names = user_service.display_names(
+        session, (item.issue.assignee_id for item in visible)
+    )
     return get_templates().TemplateResponse(
         request,
         "backlog.html",
@@ -51,7 +54,7 @@ def backlog_page(
             request,
             chrome,
             project=project,
-            issues=page_rows(backlog, pager.window),
+            issues=visible,
             names=names,
             sprints=sprint_service.list_assignable_sprints(session, project.id),
             pager=pager,

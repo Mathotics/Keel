@@ -106,6 +106,7 @@ def schedules_page(
         ),
     )
     visible = page_rows(found, pager.window)
+    people = user_service.list_users(session)
     return get_templates().TemplateResponse(
         request,
         "schedules.html",
@@ -132,12 +133,12 @@ def schedules_page(
             months=list(enumerate(MONTH_NAMES, start=1)),
             parent_label="",
             assignee_label="",
-            users=user_service.list_users(session),
+            users=people,
             items_json="[]",
             items_config=_items_config(
                 types_in_hierarchy_order(),
                 priorities_in_rank_order(),
-                user_service.list_users(session),
+                people,
             ),
             error=error,
             notice=notice,
@@ -164,6 +165,7 @@ def schedule_detail_page(
     if series.project_id != project.id:
         raise NotFoundError(f"No series {series_id} in {project.key}.")
     selected = set(parse_weekdays(series.weekdays))
+    people = user_service.list_users(session)
     return get_templates().TemplateResponse(
         request,
         "schedule_detail.html",
@@ -192,12 +194,12 @@ def schedule_detail_page(
                 session,
                 series.assignee_id,
             ),
-            users=user_service.list_users(session),
+            users=people,
             items_json=_items_json(session, series.id),
             items_config=_items_config(
                 types_in_hierarchy_order(),
                 priorities_in_rank_order(),
-                user_service.list_users(session),
+                people,
             ),
             error=error,
             notice=notice,
