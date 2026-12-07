@@ -10,6 +10,7 @@
       <div class="keel-panel">
         <h2>Add someone</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/users">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p class="keel-fields__full">
               <label for="new-user">Display name</label>
@@ -47,6 +48,7 @@
             <td>
               {% if access.allows('rename_users') %}
               <form class="keel-form keel-form--inline" method="post" action="/web/users/{{ user.id }}/rename">
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="rename-{{ user.id }}">Rename {{ user.display_name }}</label>
                 <input id="rename-{{ user.id }}" name="display_name" type="text" maxlength="100" value="{{ user.display_name }}" required/>
                 <button type="submit">Rename</button>
@@ -59,6 +61,7 @@
             <td>
               {% if access.allows('reset_user_passwords') and current_user and user.id != current_user.id %}
               <form class="keel-form keel-form--inline" method="post" action="/web/users/{{ user.id }}/password">
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="reset-{{ user.id }}">New password for {{ user.display_name }}</label>
                 <input id="reset-{{ user.id }}" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="New password"/>
                 <label class="keel-visually-hidden" for="reset-confirm-{{ user.id }}">Confirm password for {{ user.display_name }}</label>
@@ -68,6 +71,7 @@
               {% endif %}
               {% if access.allows('delete_users') and (not current_user or user.id != current_user.id) %}
               <form class="keel-form keel-form--inline keel-form--danger" method="post" action="/web/users/{{ user.id }}/delete">
+                {% include "_csrf.html" %}
                 <button type="submit">Delete</button>
               </form>
               {% endif %}

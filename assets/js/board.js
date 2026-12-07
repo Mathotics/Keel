@@ -106,7 +106,7 @@
         }
         const response = await fetch(`/api/v1/issues/${issueId}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: keelCsrfHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(payload),
         });
         if (!response.ok) {
@@ -128,7 +128,9 @@
       const next = `${window.location.pathname}${window.location.search}`;
       fetch("/web/board-filters", {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: keelCsrfHeaders({
+          "Content-Type": "application/x-www-form-urlencoded",
+        }),
         body: new URLSearchParams({ collapsed, next }),
         redirect: "manual",
       });
@@ -153,7 +155,9 @@
     const next = `${window.location.pathname}${window.location.search}`;
     fetch("/web/board-lanes", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: keelCsrfHeaders({
+        "Content-Type": "application/x-www-form-urlencoded",
+      }),
       body: new URLSearchParams({ collapsed, present, next }),
       redirect: "manual",
     });

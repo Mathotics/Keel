@@ -24,6 +24,7 @@ from keel.services.users import ensure_default_user
 from keel.settings import KeelSettings, get_settings
 from keel.version import package_version
 from keel.web import routes as web_routes
+from keel.web.csrf import CsrfMiddleware
 from keel.web.request_log import RequestLogMiddleware
 from keel.web.require_login import RequireLogin
 
@@ -120,6 +121,7 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
     )
     application.add_middleware(RequestLogMiddleware)
     application.add_middleware(RequireLogin)
+    application.add_middleware(CsrfMiddleware)
     trusted = settings.trusted_host_names()
     if trusted:
         application.add_middleware(

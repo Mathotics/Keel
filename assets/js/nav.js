@@ -17,7 +17,9 @@
       .join(",");
     fetch("/web/nav", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: keelCsrfHeaders({
+        "Content-Type": "application/x-www-form-urlencoded",
+      }),
       body: new URLSearchParams({ order, next: location.pathname }),
       redirect: "manual",
     });

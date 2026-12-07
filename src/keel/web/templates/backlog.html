@@ -41,6 +41,7 @@
             <td>
               {% if sprints %}
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ item.issue.id }}/sprint" data-keel-autosubmit>
+                {% include "_csrf.html" %}
                 <input type="hidden" name="next" value="/projects/{{ project.key }}/backlog"/>
                 <label class="keel-visually-hidden" for="backlog-sprint-{{ item.issue.id }}">Sprint for {{ project.key }}-{{ item.issue.number }}</label>
                 <select id="backlog-sprint-{{ item.issue.id }}" name="sprint_id">

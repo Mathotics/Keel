@@ -14,6 +14,7 @@
       <div class="keel-panel">
         <h2>Profile</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/profile">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p>
               <label for="first-name">First name</label>
@@ -51,6 +52,7 @@
         <p class="keel-note"><a href="{{ phone_subscribe_url }}">{{ phone_subscribe_url }}</a></p>
         {% endif %}
         <form class="keel-form" method="post" action="/web/profile/notifications">
+          {% include "_csrf.html" %}
           <div class="keel-table-scroll">
             <table class="keel-table">
               <thead>
@@ -102,6 +104,7 @@
       <div class="keel-panel">
         <h2>Password</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/profile/password">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p class="keel-fields__full">
               <label for="current-password">Current password</label>
@@ -123,6 +126,7 @@
         <h2>API tokens</h2>
         <p class="keel-note">A token signs in as you. Send it as <code>Authorization: Bearer</code>. The secret is shown once.</p>
         <form class="keel-form keel-form--stacked" method="post" action="/web/profile/tokens">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p class="keel-fields__full">
               <label for="token-label">Label</label>
@@ -144,6 +148,7 @@
                 <td>{% if token.last_used_at %}{{ token.last_used_at|when }}{% else %}Never{% endif %}</td>
                 <td>
                   <form class="keel-form keel-form--inline keel-form--danger" method="post" action="/web/profile/tokens/{{ token.id }}/revoke">
+                    {% include "_csrf.html" %}
                     <button type="submit">Revoke</button>
                   </form>
                 </td>

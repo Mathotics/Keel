@@ -17,7 +17,9 @@
       .join(".");
     fetch("/web/inbox", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: keelCsrfHeaders({
+        "Content-Type": "application/x-www-form-urlencoded",
+      }),
       body: new URLSearchParams({ collapsed, next: "/" }),
       redirect: "manual",
     });
@@ -41,7 +43,9 @@
       .join(",");
     fetch("/web/home/order", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: keelCsrfHeaders({
+        "Content-Type": "application/x-www-form-urlencoded",
+      }),
       body: new URLSearchParams({ order, next: "/" }),
       redirect: "manual",
     });

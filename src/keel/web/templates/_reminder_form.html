@@ -1,4 +1,5 @@
 <form class="keel-form keel-form--stacked" method="post" action="{{ reminder_form.action }}">
+  {% include "_csrf.html" %}
   <input type="hidden" name="base_updated_at" value="{{ reminder_form.base_updated_at }}"/>
   <fieldset>
     <legend>Before the start</legend>
@@ -89,6 +90,7 @@
 </form>
 {% if reminder_form.reset_action %}
 <form class="keel-form" method="post" action="{{ reminder_form.reset_action }}">
+  {% include "_csrf.html" %}
   <input type="hidden" name="base_updated_at" value="{{ reminder_form.base_updated_at }}"/>
   <button type="submit">{{ reminder_form.reset_label }}</button>
 </form>

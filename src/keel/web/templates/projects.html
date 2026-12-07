@@ -9,6 +9,7 @@
       <div class="keel-panel">
         <h2>New project</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/projects">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p>
               <label for="new-key">Key</label>
