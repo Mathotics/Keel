@@ -1,5 +1,6 @@
 """Record signed-in requests after the response status is known."""
 
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -29,7 +30,9 @@ class RequestLogMiddleware:
         if scope["type"] != "http" or skip_request_path(scope["path"]):
             await self.app(scope, receive, send)
             return
-        identity = _signed_in(scope)
+        # Both lookups below can wait on the SQLite lock, which must not stall
+        # the event loop.
+        identity = await run_in_threadpool(_signed_in, scope)
         if identity is None:
             await self.app(scope, receive, send)
             return
@@ -49,7 +52,8 @@ class RequestLogMiddleware:
             await self.app(scope, receive, send_wrapper)
         finally:
             note = keep_change_note(method, status_code, finish_capture(token))
-            _store(
+            await run_in_threadpool(
+                _store,
                 scope,
                 user_id=user_id,
                 actor_name=actor_name,
