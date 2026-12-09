@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
@@ -8,6 +10,13 @@ from keel.services import projects as project_service
 from keel.services import sprints as sprint_service
 from keel.services import users as user_service
 from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
+from keel.web.filters import (
+    FilterRequest,
+    filter_context,
+    filter_request,
+    read_bar,
+    sprint_menu,
+)
 from keel.web.guards import require_project_key
 from keel.web.paging import DEFAULT_PAGE_SIZE, PagerRequest, one_pager, page_rows
 
@@ -24,15 +33,28 @@ def backlog_page(
     request: Request,
     chrome: ChromeDep,
     session: SessionDep,
+    raw: Annotated[FilterRequest, Depends(filter_request)],
     error: str | None = None,
     page: int = 1,
     size: int = DEFAULT_PAGE_SIZE,
 ) -> HTMLResponse:
     project = project_service.get_project_by_key(session, key)
     auto_sprint.ensure_open(session, project.id)
-    backlog = backlog_service.project_backlog(session, project.id)
+    action = f"/projects/{project.key}/backlog"
+    bar = read_bar(
+        session,
+        raw,
+        base=action,
+        include_projects=False,
+        access=chrome.access,
+    )
+    backlog = backlog_service.project_backlog(
+        session,
+        project.id,
+        filters=bar.criteria,
+    )
     pager = one_pager(
-        f"/projects/{project.key}/backlog",
+        action,
         PagerRequest(
             label="Issues per page",
             field_id="backlog-issue-size",
@@ -41,6 +63,7 @@ def backlog_page(
             total=len(backlog),
             page=page,
             size=size,
+            keep=bar.fields,
         ),
     )
     names = {user.id: user.display_name for user in user_service.list_users(session)}
@@ -53,8 +76,25 @@ def backlog_page(
             project=project,
             issues=page_rows(backlog, pager.window),
             names=names,
-            sprints=sprint_service.list_assignable_sprints(session, project.id),
+            schedule_sprints=sprint_service.list_assignable_sprints(
+                session, project.id
+            ),
             pager=pager,
-            error=error,
+            **filter_context(
+                bar,
+                action=action,
+                show_project=False,
+                show_layout=False,
+                sprints=sprint_menu(
+                    session,
+                    project_id=project.id,
+                    project_ids=(),
+                ),
+                project_keys={},
+                prefix=False,
+                separate=False,
+                preserve=(),
+                error=error,
+            ),
         ),
     )

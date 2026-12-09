@@ -45,7 +45,7 @@ The same URLs and pages serve a phone. A wide window keeps the desktop layout wi
 | `/projects/{key}` | `project.html` | Project summary, rename, sprint cadence, sprints in advance, and delete, issue counts by status |
 | `/board` | `board.html` | Master Kanban of every project's current work; shared filter bar including project; sprint names prefixed by project key |
 | `/projects/{key}/board` | `board.html` | Kanban columns, the shared filter bar without project, optional rows per sprint, drag-and-drop |
-| `/projects/{key}/backlog` | `backlog.html` | Unscheduled unfinished issues, oldest first |
+| `/projects/{key}/backlog` | `backlog.html` | Unscheduled unfinished issues, oldest first. The shared filter bar, without the project filter, narrows that list ([Common filtering](../adr/common-filtering.md)) |
 | `/projects/{key}/sprints` | `sprints.html` | Sprints by state, auto-sprint status, create form |
 | `/projects/{key}/sprints/{id}` | `sprint_detail.html` | Sprint issues, start or complete |
 | `/projects/{key}/schedules` | `schedules.html` | Repeating series list; New series is a tab on the same URL (`?tab=new`) |
@@ -130,7 +130,7 @@ Each card also carries a status select and a Move button inside a form posting t
 
 ## Backlog
 
-A flat table of the project's issues that have no sprint and are not closed, oldest first. There is no manual ordering: [ADR 013](../adr/planning-realization.md) removed backlog rank, so the backlog needs no drag-and-drop. Rows show the key, type, priority, title, status, assignee, start, due, and a control to schedule an issue into an active or planned sprint. A completed sprint is not offered. When the project has neither, the cell says there is no active or planned sprint. Changing that control submits immediately once `userpicker.js` has run; a Schedule button remains for when it has not. Each option names the sprint and its state ([Sprint assignment choices](../adr/sprint-assignment-choices.md)).
+A flat table of the project's issues that have no sprint and are not closed, oldest first. The shared filter bar sits above the table and narrows that list. The project filter is omitted. A sprint choice matches nothing, because these issues are unscheduled. There is no manual ordering: [ADR 013](../adr/planning-realization.md) removed backlog rank, so the backlog needs no drag-and-drop. Rows show the key, type, priority, title, status, assignee, start, due, and a control to schedule an issue into an active or planned sprint. A completed sprint is not offered. When the project has neither, the cell says there is no active or planned sprint. Changing that control submits immediately once `userpicker.js` has run; a Schedule button remains for when it has not. Each option names the sprint and its state ([Sprint assignment choices](../adr/sprint-assignment-choices.md)).
 
 ## Sprints
 
