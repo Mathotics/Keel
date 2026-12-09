@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from keel.domain.errors import DomainError, NotFoundError, PermissionDeniedError
@@ -22,7 +23,7 @@ def register_error_handlers(application: FastAPI) -> None:
         ):
             from keel.web.forbid import forbidden_response
 
-            return forbidden_response(request)
+            return await run_in_threadpool(forbidden_response, request)
         return JSONResponse(
             status_code=exc.status_code,
             content={"detail": exc.as_detail()},
@@ -33,7 +34,7 @@ def register_error_handlers(application: FastAPI) -> None:
         if _html_page(request):
             from keel.web.forbid import missing_response
 
-            return missing_response(request, exc.message)
+            return await run_in_threadpool(missing_response, request, exc.message)
         return JSONResponse(status_code=404, content={"detail": exc.message})
 
     async def http_error(request: Request, exc: Exception) -> Response:
@@ -47,7 +48,7 @@ def register_error_handlers(application: FastAPI) -> None:
                 if detail in {"", "Not Found"}
                 else detail
             )
-            return missing_response(request, message)
+            return await run_in_threadpool(missing_response, request, message)
         return await http_exception_handler(request, exc)
 
     application.add_exception_handler(DomainError, domain_error)
