@@ -9,12 +9,13 @@ DEFAULT_ORDER: tuple[str, ...] = (
     "create",
     "board",
     "calendar",
-    "gantt",
-    "wbs",
+    "charts",
     "backlog",
     "sprints",
     "schedules",
 )
+# Older cookies stored Gantt and WBS as their own links. Both become Charts.
+_LEGACY = {"gantt": "charts", "wbs": "charts"}
 PROJECT_ITEMS = frozenset({"backlog", "sprints", "schedules"})
 KNOWN = frozenset(DEFAULT_ORDER)
 LABELS = {
@@ -22,8 +23,7 @@ LABELS = {
     "create": "Create",
     "board": "Board",
     "calendar": "Calendar",
-    "gantt": "Gantt",
-    "wbs": "WBS",
+    "charts": "Charts",
     "backlog": "Backlog",
     "sprints": "Sprints",
     "schedules": "Schedules",
@@ -38,13 +38,14 @@ class NavLink:
     label: str
     href: str
     modifier: str = ""
+    children: tuple["NavLink", ...] = ()
 
 
 def known_keys(parts: Sequence[str]) -> tuple[str, ...]:
     """Unique known keys in the order given, nothing added."""
     seen: list[str] = []
     for part in parts:
-        key = part.strip()
+        key = _LEGACY.get(part.strip(), part.strip())
         if key in KNOWN and key not in seen:
             seen.append(key)
     return tuple(seen)
@@ -109,6 +110,9 @@ def links_for(order: Sequence[str], project_key: str | None) -> list[NavLink]:
     for key in complete(order):
         if key in PROJECT_ITEMS and not project_key:
             continue
+        if key == "charts":
+            found.append(_charts(project_key))
+            continue
         found.append(
             NavLink(
                 key=key,
@@ -118,6 +122,19 @@ def links_for(order: Sequence[str], project_key: str | None) -> list[NavLink]:
             ),
         )
     return found
+
+
+def _charts(project_key: str | None) -> NavLink:
+    """Gantt and WBS share one menu. Each link still follows the open project."""
+    return NavLink(
+        key="charts",
+        label=LABELS["charts"],
+        href="",
+        children=(
+            NavLink(key="gantt", label="Gantt", href=_href("gantt", project_key)),
+            NavLink(key="wbs", label="WBS", href=_href("wbs", project_key)),
+        ),
+    )
 
 
 def _href(key: str, project_key: str | None) -> str:

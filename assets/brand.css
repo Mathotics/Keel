@@ -120,28 +120,33 @@ body {
 /* Native disclosure so Help works without JavaScript. The open panel overlays
    page content instead of stretching the sticky bar. */
 .keel-help,
-.keel-admin {
+.keel-admin,
+.keel-charts {
   position: relative;
   flex-shrink: 0;
 }
 
 .keel-help > summary,
-.keel-admin > summary {
+.keel-admin > summary,
+.keel-charts > summary {
   list-style: none;
 }
 
 .keel-help > summary::marker,
-.keel-admin > summary::marker {
+.keel-admin > summary::marker,
+.keel-charts > summary::marker {
   content: "";
 }
 
 .keel-help > summary::-webkit-details-marker,
-.keel-admin > summary::-webkit-details-marker {
+.keel-admin > summary::-webkit-details-marker,
+.keel-charts > summary::-webkit-details-marker {
   display: none;
 }
 
 .keel-help__menu,
-.keel-admin__menu {
+.keel-admin__menu,
+.keel-charts__menu {
   position: absolute;
   top: calc(100% + 0.25rem);
   right: 0;
@@ -157,8 +162,19 @@ body {
   border-radius: 0.25rem;
 }
 
+.keel-charts__menu {
+  right: auto;
+  left: 0;
+}
+
+.keel-charts > summary[aria-current="page"],
+.keel-charts__menu a[aria-current="page"] {
+  background: var(--keel-sheet);
+}
+
 .keel-help__menu a,
-.keel-admin__menu a {
+.keel-admin__menu a,
+.keel-charts__menu a {
   white-space: nowrap;
 }
 
@@ -2993,9 +3009,17 @@ select.keel-type-select[data-type] {
     min-width: 0;
   }
 
-  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-nav__item > a {
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-nav__item > a,
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-charts,
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-charts > summary {
     width: 100%;
     justify-content: center;
+  }
+
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-charts__menu {
+    position: static;
+    width: 100%;
+    margin-top: 0.25rem;
   }
 
   .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-nav__fallback {
