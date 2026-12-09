@@ -4,6 +4,8 @@
 * **Date:** 2026-09-02
 
 > **Amended 2026-12-06.** A file connection starts each transaction with `BEGIN IMMEDIATE`. A deferred begin let two writers hold shared locks and then time out with "database is locked" even though the busy timeout was set.
+>
+> **Amended 2026-12-08.** Only a transaction that will write starts with `BEGIN IMMEDIATE`: a request with a writing method, the poller, and sprint and series catch-up. Reads begin deferred. Taking the write lock for every read serialized every request, and a lock wait on the event loop stalled the request holding the lock, so polling pages failed with "database is locked." Database work never runs on the event loop.
 
 ## Background
 
@@ -72,14 +74,14 @@ Separately, the deferred feature queue in [v1 scope](../architecture/v1-scope.md
 * **Good:** Explicit migration application means a schema upgrade is never a silent side effect of starting the server, which matters when the file holds real work.
 * **Bad:** Three new runtime dependencies (SQLAlchemy, Alembic, and `platformdirs`), alongside Jinja2 from [ADR 009](server-rendered-jinja2.md). Every model change now requires generating a revision, which is friction during rapid iteration.
 * **Bad:** The default data location is not visible in the project folder, so users must be told where it is; a `keel db path` command is not in scope, so the location is documented in the README instead.
-* **Risk:** SQLite serializes writes. A deferred transaction lets two writers each hold a shared lock and then fail with "database is locked" when the busy timeout expires. Transactions start with `BEGIN IMMEDIATE`, so the second writer waits for the lock instead. At one to three users, contention is unlikely.
+* **Risk:** SQLite serializes writes. A deferred transaction lets two writers each hold a shared lock and then fail with "database is locked" when the busy timeout expires. A transaction that will write starts with `BEGIN IMMEDIATE`, so the second writer waits for the lock instead. Reads stay deferred, so under WAL they never wait on a writer. A wait for the lock runs in a worker thread, never on the event loop. At one to three users, contention is unlikely.
 * **Risk:** Alembic autogenerate does not detect every change, notably `CHECK` constraint edits and some SQLite `ALTER` limitations. Mitigated by reviewing every generated revision by hand and using batch operations for SQLite alterations.
 
 ## System Design
 
 ### Technical Stack and Architecture
 
-SQLAlchemy 2.0 declarative models live in `keel/db/models/`, one module per entity, over a shared `DeclarativeBase`. `keel/db/engine.py` builds the engine from `KEEL_DATABASE_URL` and registers a connect-time listener applying `PRAGMA foreign_keys=ON`, a busy timeout, and WAL with `synchronous=NORMAL` on file databases. The driver is left in autocommit so a begin listener can open each transaction with `BEGIN IMMEDIATE`. `keel/db/session.py` exposes a session dependency with per-request commit or rollback.
+SQLAlchemy 2.0 declarative models live in `keel/db/models/`, one module per entity, over a shared `DeclarativeBase`. `keel/db/engine.py` builds the engine from `KEEL_DATABASE_URL` and registers a connect-time listener applying `PRAGMA foreign_keys=ON`, a busy timeout, and WAL with `synchronous=NORMAL` on file databases. The driver is left in autocommit so a begin listener can open each transaction. It emits `BEGIN IMMEDIATE` when the session asked for the write lock through `take_write_lock`, and a deferred `BEGIN` otherwise. `keel/db/session.py` exposes a session dependency with per-request commit or rollback.
 
 Only the service layer touches models; the domain layer operates on plain values, and the API and web layers receive already-loaded objects. Alembic lives in `migrations/` at the repository root, with its `env.py` reading the same settings object, so the CLI and the application never disagree about which file they address.
 

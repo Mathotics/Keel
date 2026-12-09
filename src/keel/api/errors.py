@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from keel.domain.errors import DomainError, NotFoundError, PermissionDeniedError
 
@@ -12,7 +13,7 @@ def register_error_handlers(application: FastAPI) -> None:
         ):
             from keel.web.forbid import forbidden_response
 
-            return forbidden_response(request)
+            return await run_in_threadpool(forbidden_response, request)
         return JSONResponse(
             status_code=exc.status_code,
             content={"detail": exc.as_detail()},

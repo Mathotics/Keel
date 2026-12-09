@@ -26,8 +26,12 @@ class ActingUserToken(NamedTuple):
 
 
 def bind_acting_user(user: User | None) -> ActingUserToken:
-    name = None if user is None else user.display_name
-    user_id = None if user is None else user.id
+    if user is None:
+        return bind_acting_caller(None, None)
+    return bind_acting_caller(user.id, user.display_name)
+
+
+def bind_acting_caller(user_id: int | None, name: str | None) -> ActingUserToken:
     return ActingUserToken(
         _acting_display_name.set(name),
         _acting_user_id.set(user_id),
