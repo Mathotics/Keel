@@ -19,7 +19,7 @@ Goal-level journeys for the v1 features. All journeys are performed by the **own
 
 ## Work breakdown
 
-* **See how the work decomposes.** A user opens WBS and sees the issues assigned to them, across projects, including Done and Cancelled, each project above its issue tree. Inside a project, WBS shows that project's issues, whoever they are assigned to. A child sits under its parent when that parent is listed, with an outline number. Outline and Chart show the same tree. A Show form picks the facts on each node, including effort and cost rolled up from the issues on the page. Choosing a node opens the issue. The phone app opens the same chart from its menu ([Work breakdown structure](../adr/wbs-chart.md)).
+* **See how the work decomposes.** A user opens WBS and sees the issues assigned to them, across projects, including Done and Cancelled, each project above its tree. Inside a project, WBS shows that project's issues, whoever they are assigned to. Parent puts a child under its parent. Series shows each schedule recipe. Sprint, Label, and Assignee group the same issues. Outline and Chart show the same tree. A Show form picks the facts on each node, including effort and cost rolled up from the issues on the page. Choosing an issue opens it, and choosing a recipe opens that schedule. The phone app opens the same chart from its menu ([Work breakdown structure](../adr/wbs-chart.md)).
 
 ## Projects
 

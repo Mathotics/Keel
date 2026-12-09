@@ -14,11 +14,19 @@
         {%- if query -%}{{ href ~ ('&' if '?' in href else '?') ~ query }}{%- else -%}{{ href }}{%- endif -%}
       {%- endmacro %}
       <nav class="keel-tabs" aria-label="Breakdown">
+        {% for mode in wbs.breakdowns %}
+        <a class="keel-tabs__tab" href="{{ carry(mode.href, bar.query) }}"{% if mode.on %} aria-current="page"{% endif %}>{{ mode.label }}</a>
+        {% endfor %}
+      </nav>
+      <nav class="keel-tabs" aria-label="Layout">
         <a class="keel-tabs__tab" href="{{ carry(wbs.outline_href, bar.query) }}"{% if wbs.layout == "outline" %} aria-current="page"{% endif %}>Outline</a>
         <a class="keel-tabs__tab" href="{{ carry(wbs.chart_href, bar.query) }}"{% if wbs.layout == "chart" %} aria-current="page"{% endif %}>Chart</a>
       </nav>
       <p class="keel-lede">{{ wbs.intro }}</p>
       <form class="keel-wbs-fields" method="get" action="{{ wbs.base }}">
+        {% if wbs.breakdown != "parent" %}
+        <input type="hidden" name="by" value="{{ wbs.breakdown }}"/>
+        {% endif %}
         {% if wbs.layout == "chart" %}
         <input type="hidden" name="layout" value="chart"/>
         {% endif %}
@@ -35,15 +43,15 @@
         {% for name, value in bar.fields %}
         <input type="hidden" name="{{ name }}" value="{{ value }}"/>
         {% endfor %}
-        <button type="submit">Apply</button>
+        <button class="keel-button" type="submit">Apply</button>
       </form>
       <div class="keel-wbs-tools" data-keel-wbs-tools hidden>
-        <button type="button" data-keel-wbs-expand>Expand all</button>
-        <button type="button" data-keel-wbs-collapse>Collapse all</button>
+        <button class="keel-button" type="button" data-keel-wbs-expand>Expand all</button>
+        <button class="keel-button" type="button" data-keel-wbs-collapse>Collapse all</button>
         {% if wbs.layout == "chart" %}
-        <button type="button" data-keel-wbs-zoom="in">Zoom in</button>
-        <button type="button" data-keel-wbs-zoom="out">Zoom out</button>
-        <button type="button" data-keel-wbs-zoom="reset">Reset zoom</button>
+        <button class="keel-button" type="button" data-keel-wbs-zoom="in">Zoom in</button>
+        <button class="keel-button" type="button" data-keel-wbs-zoom="out">Zoom out</button>
+        <button class="keel-button" type="button" data-keel-wbs-zoom="reset">Reset zoom</button>
         {% endif %}
       </div>
       {% if wbs.empty %}
@@ -51,12 +59,16 @@
       {% endif %}
       {% macro node_body(node) -%}
         <span class="keel-wbs__code">{{ node.code }}</span>
+        {% if node.key %}
         {% if node.href %}
         <a class="keel-wbs__key" href="{{ node.href }}">{{ node.key }}</a>
         {% else %}
         <span class="keel-wbs__key">{{ node.key }}</span>
         {% endif %}
+        {% endif %}
+        {% if node.title %}
         <span class="keel-wbs__title">{{ node.title }}</span>
+        {% endif %}
         {% for fact in node.facts %}
         <span class="keel-wbs__fact"><span class="keel-wbs__fact-label">{{ fact.label }}</span> {{ fact.value }}</span>
         {% endfor %}

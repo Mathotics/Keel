@@ -982,9 +982,17 @@ body {
   text-decoration: none;
 }
 
+button.keel-button {
+  font: inherit;
+  font-size: var(--keel-control-font-size);
+  cursor: pointer;
+  appearance: none;
+}
+
 .keel-main a.keel-button:hover,
 .keel-main a.keel-button:focus-visible,
-.keel-button:hover {
+.keel-button:hover,
+.keel-button:focus-visible {
   color: var(--keel-blue-deep);
   background: var(--keel-sheet);
 }
@@ -1514,6 +1522,10 @@ body {
   align-items: center;
   gap: 0.4rem;
   margin: 0 0 1.15rem;
+}
+
+.keel-tabs + .keel-tabs {
+  margin-top: -0.55rem;
 }
 
 .keel-tabs__tab {

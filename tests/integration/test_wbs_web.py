@@ -46,6 +46,16 @@ def test_the_outline_nests_a_child_and_the_chart_is_the_same_tree(
     assert 'name="show" value="priority"' in page.text
     assert "data-keel-wbs-tools" in page.text
     assert "hidden" in page.text
+    assert 'aria-label="Breakdown"' in page.text
+    assert ">Parent<" in page.text
+    assert ">Series<" in page.text
+    assert ">Sprint<" in page.text
+    assert ">Label<" in page.text
+    assert ">Assignee<" in page.text
+    assert 'href="/wbs?by=sprint"' in page.text
+    grouped = client.get("/wbs?by=sprint")
+    assert "Unscheduled" in grouped.text
+    assert "1.1.1.1" not in grouped.text
     chart = client.get("/wbs?layout=chart")
     assert 'class="keel-wbs keel-wbs--chart"' in chart.text
     assert "Zoom in" in chart.text

@@ -1,13 +1,23 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from keel.domain.enums import IssueStatus, IssueType
+from keel.domain.enums import (
+    IssueStatus,
+    IssueType,
+    RecurrenceFreq,
+    SeriesSpawnMode,
+    SeriesSprintBasis,
+)
 from keel.services import issues as issue_service
+from keel.services import labels as label_service
 from keel.services import projects as project_service
+from keel.services import series as series_service
+from keel.services import sprints as sprint_service
 from keel.services import users as user_service
 from keel.services import wbs as wbs_service
 from keel.services.issues import IssueFilters
+from keel.services.series_tree import ItemDraft
 
 
 def _node(chart: wbs_service.WbsChart, key: str) -> wbs_service.WbsNode:
@@ -232,3 +242,123 @@ def test_clearing_every_field_leaves_the_key_and_title(session: Session) -> None
     assert chart.layout == "chart"
     assert chart.chart_href == "/wbs?layout=chart&fields=1"
     assert all(not choice.on for choice in chart.choices)
+
+
+def test_sprint_label_and_assignee_group_the_same_issues(session: Session) -> None:
+    project = project_service.create_project(session, "KEEL", "Keel")
+    ada = user_service.create_user(session, "Ada")
+    bo = user_service.create_user(session, "Bo")
+    spring = sprint_service.create_sprint(session, project.id, "Spring")
+    epic = issue_service.create_issue(
+        session,
+        project.id,
+        IssueType.EPIC,
+        "Hull",
+        assignee_id=ada.id,
+    )
+    frame = issue_service.create_issue(
+        session,
+        project.id,
+        IssueType.STORY,
+        "Frame",
+        assignee_id=ada.id,
+        parent_id=epic.id,
+        sprint_id=spring.id,
+    )
+    issue_service.create_issue(
+        session,
+        project.id,
+        IssueType.STORY,
+        "Loose",
+        assignee_id=bo.id,
+    )
+    label_service.set_issue_labels(session, frame.id, ["Deck", "Paint"])
+    by_sprint = wbs_service.open_wbs(session, project_id=project.id, breakdown="sprint")
+    assert [node.key for node in by_sprint.nodes] == ["Spring", "Unscheduled"]
+    assert [node.key for node in by_sprint.nodes[0].children] == ["KEEL-2"]
+    assert by_sprint.nodes[0].children[0].children == ()
+    assert [node.title for node in by_sprint.nodes[1].children] == ["Hull", "Loose"]
+    assert _fact(by_sprint.nodes[0], "Type") == "Sprint"
+    assert by_sprint.outline_href == "/wbs?by=sprint"
+    by_label = wbs_service.open_wbs(session, project_id=project.id, breakdown="label")
+    assert [node.key for node in by_label.nodes] == ["deck", "paint", "Unlabeled"]
+    assert [node.key for node in by_label.nodes[0].children] == ["KEEL-2"]
+    assert [node.key for node in by_label.nodes[1].children] == ["KEEL-2"]
+    by_person = wbs_service.open_wbs(
+        session,
+        project_id=project.id,
+        breakdown="assignee",
+    )
+    assert [node.key for node in by_person.nodes] == ["Ada", "Bo"]
+    assert [node.title for node in by_person.nodes[0].children] == ["Hull", "Frame"]
+
+
+def test_a_series_keeps_its_item_tree_and_mine_includes_the_whole_recipe(
+    session: Session,
+) -> None:
+    project = project_service.create_project(session, "KEEL", "Keel")
+    ada = user_service.create_user(session, "Ada")
+    series = series_service.create_series(
+        session,
+        project.id,
+        title="Spring chores",
+        type=IssueType.EPIC,
+        spawn_mode=SeriesSpawnMode.CALENDAR,
+        sprint_basis=SeriesSprintBasis.DUE_ON,
+        freq=RecurrenceFreq.WEEKLY,
+        starts_on=date(2026, 9, 14),
+        weekdays=(0,),
+        look_ahead_n=1,
+        today=date(2026, 9, 12),
+        assignee_id=ada.id,
+        items=(
+            ItemDraft(
+                title="Porch",
+                type=IssueType.STORY,
+                key="porch",
+                assignee_id=ada.id,
+            ),
+            ItemDraft(
+                title="Bulb",
+                type=IssueType.SUBTASK,
+                key="bulb",
+                parent_key="porch",
+            ),
+        ),
+    )
+    series_service.create_series(
+        session,
+        project.id,
+        title="Nobody's list",
+        type=IssueType.STORY,
+        spawn_mode=SeriesSpawnMode.CALENDAR,
+        sprint_basis=SeriesSprintBasis.DUE_ON,
+        freq=RecurrenceFreq.WEEKLY,
+        starts_on=date(2026, 9, 14),
+        weekdays=(0,),
+        look_ahead_n=1,
+        today=date(2026, 9, 12),
+    )
+    mine = wbs_service.open_wbs(session, ada.id, breakdown="series")
+    assert [node.key for node in _walk(mine.nodes)] == [
+        "KEEL",
+        "Spring chores",
+        "Porch",
+        "Bulb",
+    ]
+    recipe = _node(mine, "Spring chores")
+    assert recipe.href == f"/projects/KEEL/schedules/{series.id}"
+    assert recipe.children[0].children[0].key == "Bulb"
+    assert _fact(recipe, "Status") == "Active"
+    assert mine.empty_note == "No schedule assigned to you matches this breakdown."
+    project_chart = wbs_service.open_wbs(
+        session,
+        None,
+        project_id=project.id,
+        base=f"/projects/{project.key}/wbs",
+        breakdown="series",
+    )
+    assert [node.key for node in project_chart.nodes] == [
+        "Nobody's list",
+        "Spring chores",
+    ]

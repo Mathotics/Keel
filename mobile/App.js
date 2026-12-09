@@ -231,6 +231,8 @@ export default function App() {
   const [wbsLink, setWbsLink] = useState("offline");
   const [wbsProjectId, setWbsProjectId] = useState(null);
   const [wbsLayout, setWbsLayout] = useState("outline");
+  const [wbsBreakdown, setWbsBreakdown] = useState("parent");
+  const [wbsSeries, setWbsSeries] = useState([]);
   const [wbsFields, setWbsFields] = useState(["type", "status"]);
   const [wbsExplicit, setWbsExplicit] = useState(false);
   const [remoteSeries, setRemoteSeries] = useState(null);
@@ -1836,8 +1838,34 @@ export default function App() {
           return [];
         }
       }));
+      const seriesLists = await Promise.all(scope.map(async (project) => {
+        try {
+          const rows = await readAll(
+            currentAccount.origin,
+            currentAccount.token,
+            `/api/v1/projects/${project.id}/series`,
+          );
+          return (rows || []).map((series) => ({
+            ...series,
+            projectKey: project.key,
+            projectName: project.name,
+            currency: project.currency || "USD",
+          }));
+        } catch (err) {
+          if (err.status === 401) {
+            throw err;
+          }
+          return [];
+        }
+      }));
+      let remembered = currentLibrary;
+      seriesLists.forEach((rows, index) => {
+        remembered = rememberSeries(remembered, scope[index].id, rows);
+      });
+      setLibrary(remembered);
       setRemoteWbs(issues);
       setWbsSprints(lists.flat());
+      setWbsSeries(seriesLists.flat());
       setWbsLink("online");
       setWorkError("");
     } catch (err) {
@@ -1846,6 +1874,7 @@ export default function App() {
       }
       setRemoteWbs(null);
       setWbsSprints([]);
+      setWbsSeries([]);
       setWbsLink("offline");
     }
   }
@@ -3845,6 +3874,8 @@ export default function App() {
             people: library.people || [],
             sprints: wbsSprints,
             layout: wbsLayout,
+            breakdown: wbsBreakdown,
+            series: wbsLink === "online" ? wbsSeries : null,
             show: wbsFields,
             explicit: wbsExplicit,
           })}
@@ -3859,6 +3890,7 @@ export default function App() {
             setWbsExplicit(true);
           }}
           onFilter={setListFilter}
+          onBreakdown={setWbsBreakdown}
           onLayout={setWbsLayout}
           onOpenIssue={(id) => {
             listPhase.current = "wbs";
@@ -5822,8 +5854,8 @@ function WbsBranch({ nodes, onOpen }) {
             style={styles.wbsNode}
           >
             <Text style={styles.wbsCode}>{node.code}</Text>
-            <Text style={styles.wbsKey}>{node.key}</Text>
-            <Text style={styles.wbsTitle}>{node.title}</Text>
+            {node.key ? <Text style={styles.wbsKey}>{node.key}</Text> : null}
+            {node.title ? <Text style={styles.wbsTitle}>{node.title}</Text> : null}
             {node.facts.map((fact) => (
               <Text key={fact.label} style={styles.wbsFact}>{fact.label} {fact.value}</Text>
             ))}
@@ -5845,6 +5877,7 @@ function WbsScreen({
   showProject,
   onFilter,
   onField,
+  onBreakdown,
   onLayout,
   refreshing,
   onRefresh,
@@ -5859,6 +5892,18 @@ function WbsScreen({
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0068B0" />}
       style={styles.work}
     >
+      {chart ? (
+        <View style={styles.toolbarActions}>
+          {chart.modes.map((mode) => (
+            <TextButton
+              key={mode.key}
+              label={selected(chart.breakdown, mode.key, mode.label)}
+              onPress={() => onBreakdown(mode.key)}
+              disabled={busy}
+            />
+          ))}
+        </View>
+      ) : null}
       <View style={styles.toolbarActions}>
         <TextButton label={selected(chart && chart.layout, "outline", "Outline")} onPress={() => onLayout("outline")} disabled={busy} />
         <TextButton label={selected(chart && chart.layout, "chart", "Chart")} onPress={() => onLayout("chart")} disabled={busy} />
@@ -5903,8 +5948,8 @@ function WbsScreen({
           style={[styles.wbsLine, { marginLeft: Math.min(row.depth, 6) * 14 }]}
         >
           <Text style={styles.wbsCode}>{row.code}</Text>
-          <Text style={styles.wbsKey}>{row.key}</Text>
-          <Text style={styles.wbsTitle}>{row.title}</Text>
+          {row.key ? <Text style={styles.wbsKey}>{row.key}</Text> : null}
+          {row.title ? <Text style={styles.wbsTitle}>{row.title}</Text> : null}
           {row.facts.map((fact) => (
             <Text key={fact.label} style={styles.wbsFact}>{fact.label} {fact.value}</Text>
           ))}

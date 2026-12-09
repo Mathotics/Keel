@@ -432,6 +432,7 @@ def _wbs_page(
     base: str,
 ) -> HTMLResponse:
     layout = wbs_service.parse_layout(request.query_params.get("layout"))
+    breakdown = wbs_service.parse_breakdown(request.query_params.get("by"))
     explicit = request.query_params.get("fields") == "1" or bool(
         request.query_params.getlist("show")
     )
@@ -439,7 +440,12 @@ def _wbs_page(
         request.query_params.getlist("show"),
         explicit=explicit,
     )
-    kept = wbs_service.kept_pairs(layout, chosen, explicit=explicit)
+    kept = wbs_service.kept_pairs(
+        layout,
+        chosen,
+        explicit=explicit,
+        breakdown=breakdown,
+    )
     bar = read_bar(
         session,
         raw,
@@ -465,6 +471,7 @@ def _wbs_page(
         layout=layout,
         show=tuple(chosen),
         explicit=explicit,
+        breakdown=breakdown,
     )
     projects = list(project_service.list_projects(session))
     scope = None if project is None else project.id

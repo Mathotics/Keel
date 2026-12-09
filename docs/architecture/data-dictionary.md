@@ -260,7 +260,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 ### Work breakdown
 
-**Definition.** The issue parent tree, one node per issue, as an outline or a box chart.
+**Definition.** A chosen tree, one node per issue or per schedule recipe, as an outline or a box chart. Parent uses the issue parent link. Series uses the schedule recipe. Sprint, label, and assignee group the same issues.
 
 **Relates to.** [Issue](#issue), [Parent](#parent), [Epic](#epic), [Gantt](#gantt).
 
