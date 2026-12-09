@@ -8,7 +8,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 ### Issue
 
-**Definition.** The single work entity. A board card, a backlog row, a calendar bar, and a Gantt row are all the same issue.
+**Definition.** The single work entity. A board card, a backlog row, a calendar bar, a Gantt row, and a WBS node are all the same issue.
 
 **Relates to.** [Project](#project), [Issue key](#issue-key), [Issue type](#issue-type), [Status](#status), [Priority](#priority), [Sprint](#sprint), [Parent](#parent), [Label](#label), [Comment](#comment), [Dependency](#dependency), [Series](#series).
 
@@ -257,6 +257,14 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 **Relates to.** [Issue](#issue), [Parent](#parent), [Dependency](#dependency), [Calendar](#calendar).
 
 **How it works.** `/gantt` is the signed-in user's issues across projects, including *Done* and *Cancelled*. `/projects/{key}/gantt` is that project's dated issues. Month is days, quarter is weeks, and year is months. A child sits under its parent when the parent is on the page. A blocks link between two rows is an arrow. A relates-to link is a dashed line. The phone app opens the same chart from its menu.
+
+### Work breakdown
+
+**Definition.** The issue parent tree, one node per issue, as an outline or a box chart.
+
+**Relates to.** [Issue](#issue), [Parent](#parent), [Epic](#epic), [Gantt](#gantt).
+
+**How it works.** `/wbs` is the signed-in user's issues across projects, including *Done* and *Cancelled*, each project above its tree. `/projects/{key}/wbs` is that project's issues. A child sits under its parent when the parent is listed. Outline numbers follow issue number within a parent. The reader chooses the facts on a node. Effort, cost, and progress roll up the issues on the page. The phone app opens the same chart from its menu.
 
 ### Start
 

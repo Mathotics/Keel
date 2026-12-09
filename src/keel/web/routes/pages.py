@@ -26,6 +26,7 @@ from keel.services import issues as issue_service
 from keel.services import lookup as lookup_service
 from keel.services import projects as project_service
 from keel.services import sprints as sprint_service
+from keel.services import wbs as wbs_service
 from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
 from keel.web.filters import (
     FilterRequest,
@@ -380,6 +381,101 @@ def _gantt_page(
             chrome,
             project=project,
             gantt=shown,
+            **filter_context(
+                bar,
+                action=base,
+                show_project=project is None,
+                show_layout=False,
+                sprints=sprint_menu(
+                    session,
+                    project_id=scope,
+                    project_ids=criteria.project_ids,
+                    limited=criteria.projects_limited,
+                ),
+                project_keys={item.id: item.key for item in projects},
+                prefix=project is None,
+                separate=False,
+                preserve=kept,
+                error=None,
+            ),
+        ),
+    )
+
+
+@router.get("/wbs", response_class=HTMLResponse)
+def wbs_page(
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    raw: Annotated[FilterRequest, Depends(filter_request)],
+) -> HTMLResponse:
+    """Issues assigned to the acting user, arranged as a work breakdown."""
+    return _wbs_page(
+        request,
+        chrome,
+        session,
+        raw,
+        project=None,
+        assignee_id=None if chrome.current_user is None else chrome.current_user.id,
+        base="/wbs",
+    )
+
+
+def _wbs_page(
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    raw: FilterRequest,
+    *,
+    project: Project | None,
+    assignee_id: int | None,
+    base: str,
+) -> HTMLResponse:
+    layout = wbs_service.parse_layout(request.query_params.get("layout"))
+    explicit = request.query_params.get("fields") == "1" or bool(
+        request.query_params.getlist("show")
+    )
+    chosen = wbs_service.chosen_fields(
+        request.query_params.getlist("show"),
+        explicit=explicit,
+    )
+    kept = wbs_service.kept_pairs(layout, chosen, explicit=explicit)
+    bar = read_bar(
+        session,
+        raw,
+        base=base,
+        include_projects=project is None,
+        extra=kept,
+        access=chrome.access,
+    )
+    criteria = bar.criteria
+    if project is None:
+        criteria = issue_service.limit_projects(
+            criteria,
+            access_service.project_ids_holding(
+                session, chrome.access, Permission.VIEW_WBS
+            ),
+        )
+    shown = wbs_service.open_wbs(
+        session,
+        assignee_id,
+        project_id=None if project is None else project.id,
+        base=base,
+        filters=criteria,
+        layout=layout,
+        show=tuple(chosen),
+        explicit=explicit,
+    )
+    projects = list(project_service.list_projects(session))
+    scope = None if project is None else project.id
+    return get_templates().TemplateResponse(
+        request,
+        "wbs.html",
+        page_context(
+            request,
+            chrome,
+            project=project,
+            wbs=shown,
             **filter_context(
                 bar,
                 action=base,

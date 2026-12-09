@@ -1,8 +1,10 @@
 # Common filtering
 
 * **Status:** Accepted
-* **Date:** 2026-10-31
+* **Date:** 2026-12-08
 
+> **Amendment.** The same bar is on `/wbs` and `/projects/{key}/wbs`. It narrows which issues are in the tree. Outline, Chart, and the chosen fields stay. Reset all leaves those. A project WBS hides the project filter.
+>
 > **Amendment.** The same bar is on `/gantt` and `/projects/{key}/gantt`. It narrows the rows. Month, Quarter, Year, Previous, Next, Today, and the month and year dropdowns stay. Reset all leaves that window. A project gantt hides the project filter.
 >
 > **Amendment.** Start and Due are date ranges on the same bar, after Label and before Reset all. A range with neither end set does not restrict that field. Filling either end keeps issues whose start or due falls on those days, inclusive, and leaves out issues with no such date. A reversed range is read from the earlier day through the later day. Reset all clears both ranges.
@@ -100,6 +102,7 @@ flowchart TD
 * [Master board](ADR-032.md)
 * [Calendar of assigned work](month-calendar.md)
 * [Gantt chart](gantt-chart.md)
+* [Work breakdown structure](wbs-chart.md)
 * [UI design](../design/ui.md)
 
 ## Assumptions
