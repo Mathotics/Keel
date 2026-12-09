@@ -62,6 +62,33 @@ def test_cancelled_unscheduled_issues_are_not_in_the_backlog(
     assert [item.issue.id for item in backlog] == [open_issue.id]
 
 
+def test_a_status_filter_narrows_the_backlog(session: Session) -> None:
+    project = project_service.create_project(session, "KEEL", "Keel")
+    waiting = issue_service.create_issue(
+        session,
+        project.id,
+        type=IssueType.STORY,
+        title="Waiting",
+    )
+    started = issue_service.create_issue(
+        session,
+        project.id,
+        type=IssueType.STORY,
+        title="Started",
+    )
+    issue_service.update_issue(session, started.id, status=IssueStatus.IN_PROGRESS)
+    open_backlog = backlog_service.project_backlog(session, project.id)
+    assert [item.issue.id for item in open_backlog] == [waiting.id, started.id]
+
+    backlog = backlog_service.project_backlog(
+        session,
+        project.id,
+        filters=issue_service.IssueFilters(statuses=(IssueStatus.IN_PROGRESS,)),
+    )
+
+    assert [item.issue.id for item in backlog] == [started.id]
+
+
 def test_backlog_rows_carry_unresolved_blocker_counts(session: Session) -> None:
     project = project_service.create_project(session, "KEEL", "Keel")
     blocker = issue_service.create_issue(

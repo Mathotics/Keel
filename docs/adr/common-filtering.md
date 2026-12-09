@@ -1,8 +1,12 @@
 # Common filtering
 
 * **Status:** Accepted
-* **Date:** 2026-10-31
+* **Date:** 2026-12-09
 
+> **Amendment.** The same bar is on `/projects/{key}/backlog`. It narrows the unscheduled unfinished issues. The project filter stays hidden. Choosing a sprint leaves the table empty, because a backlog issue has no sprint. Reset all returns the whole backlog.
+>
+> **Amendment.** The same bar is on `/wbs` and `/projects/{key}/wbs`. It narrows which issues are in the tree. Outline, Chart, and the chosen fields stay. Reset all leaves those. A project WBS hides the project filter.
+>
 > **Amendment.** The same bar is on `/gantt` and `/projects/{key}/gantt`. It narrows the rows. Month, Quarter, Year, Previous, Next, Today, and the month and year dropdowns stay. Reset all leaves that window. A project gantt hides the project filter.
 >
 > **Amendment.** Start and Due are date ranges on the same bar, after Label and before Reset all. A range with neither end set does not restrict that field. Filling either end keeps issues whose start or due falls on those days, inclusive, and leaves out issues with no such date. A reversed range is read from the earlier day through the later day. Reset all clears both ranges.
@@ -33,7 +37,7 @@ The board and the calendar answer "which issues?" with different controls, and t
 
 ### Out-of-Scope
 
-* Backlog, home, search, the sprint list, and schedules.
+* Home, search, the sprint list, and schedules. The backlog uses the same bar; see the amendment.
 * Changing which issues the calendar or the gantt is about before filters apply, except that Done and Cancelled stay in the set. The master calendar and the master gantt stay the signed-in user's dated issues. A project calendar and a project gantt stay that project's dated issues, for any assignee. The status filter is what removes Done or Cancelled.
 * The board's Separate by sprint checkbox. It stays a layout control, not a filter.
 * Saved filters, or a filtered view that is not carried in the page address.
@@ -100,6 +104,7 @@ flowchart TD
 * [Master board](ADR-032.md)
 * [Calendar of assigned work](month-calendar.md)
 * [Gantt chart](gantt-chart.md)
+* [Work breakdown structure](wbs-chart.md)
 * [UI design](../design/ui.md)
 
 ## Assumptions

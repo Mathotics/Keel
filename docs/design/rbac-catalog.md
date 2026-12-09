@@ -19,7 +19,7 @@ Every person has a global role. A person may hold Owner and Admin together. Memb
 
 One project role per person per project, plus any direct grants.
 
-* **Viewer.** View issues, backlog, board, calendar, sprints, and schedules.
+* **Viewer.** View issues, backlog, board, calendar, gantt, WBS, sprints, and schedules.
 * **Contributor.** Viewer, plus create issues, edit issues, update issues, comment, delete own comments, and manage dependencies. Delete own comments applies only to comments that person wrote. Commenting also needs the global Create comments permission. Deleting a comment also needs the global Delete comments permission. Member holds the first and not the second, so a Member who is a Contributor can comment and cannot delete comments.
 * **Project Owner.** Every project permission.
 
@@ -66,6 +66,7 @@ View:
 * **View board.** Requires View issues.
 * **View calendar.** Requires View issues.
 * **View gantt.** Requires View issues.
+* **View WBS.** Requires View issues.
 * **View sprints.** Does not require View issues.
 * **View schedules.** Does not require View issues.
 

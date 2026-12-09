@@ -16,7 +16,7 @@ from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
 from keel.web.filters import FilterRequest, filter_request
 from keel.web.guards import require_project_key
 from keel.web.paging import DEFAULT_PAGE_SIZE, PagerRequest, one_pager, page_rows
-from keel.web.routes.pages import _calendar_page, _gantt_page
+from keel.web.routes.pages import _calendar_page, _gantt_page, _wbs_page
 
 router = APIRouter(prefix="/projects")
 
@@ -211,4 +211,29 @@ def project_gantt_page(
         month_num=month_num,
         view=view,
         base=f"/projects/{project.key}/gantt",
+    )
+
+
+@router.get(
+    "/{key}/wbs",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_project_key(Permission.VIEW_WBS))],
+)
+def project_wbs_page(
+    key: str,
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    raw: Annotated[FilterRequest, Depends(filter_request)],
+) -> HTMLResponse:
+    """One project's issues, arranged as a work breakdown."""
+    project = project_service.get_project_by_key(session, key)
+    return _wbs_page(
+        request,
+        chrome,
+        session,
+        raw,
+        project=project,
+        assignee_id=None,
+        base=f"/projects/{project.key}/wbs",
     )

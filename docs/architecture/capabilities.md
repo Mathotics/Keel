@@ -25,6 +25,7 @@ flowchart LR
     b5[Repeating series spawn issues]
     b6[Month, week, and day calendar of assigned work]
     b7[Gantt of dated work]
+    b8[Work breakdown of the issue tree]
   end
   subgraph Board["Board & workflow"]
     c1[Kanban board per project]
@@ -76,6 +77,7 @@ flowchart LR
 * Define a repeating series that spawns ordinary issues on a cadence, including a recipe priority copied onto each copy ([ADR 021](../adr/repeating-work-scheduling-manager.md), [Series recipe priority](../adr/series-recipe-priority.md)).
 * Show the acting user's unfinished issues that have a start or due date on a month, week, or day calendar at `/calendar`, and that project's unfinished dated issues at `/projects/{key}/calendar`, as a bar from the start day through the due day ([Calendar of assigned work](../adr/month-calendar.md)).
 * Show the acting user's dated issues, including Done and Cancelled, as one row each on a month, a quarter, or a year at `/gantt`, and that project's dated issues at `/projects/{key}/gantt`, with a child under its parent when the parent is on the page. A dependency between two of those rows is drawn on the chart. The phone app opens the same chart from its menu ([Gantt chart](../adr/gantt-chart.md)).
+* Show the acting user's work at `/wbs`, each project above its tree, and that project's work at `/projects/{key}/wbs`. Parent, Series, Sprint, Label, and Assignee choose the tree. Outline and Chart show the same tree. The reader chooses the facts on each node. The phone app opens the same chart from its menu ([Work breakdown structure](../adr/wbs-chart.md)).
 
 ## Board & workflow
 

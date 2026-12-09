@@ -120,28 +120,33 @@ body {
 /* Native disclosure so Help works without JavaScript. The open panel overlays
    page content instead of stretching the sticky bar. */
 .keel-help,
-.keel-admin {
+.keel-admin,
+.keel-charts {
   position: relative;
   flex-shrink: 0;
 }
 
 .keel-help > summary,
-.keel-admin > summary {
+.keel-admin > summary,
+.keel-charts > summary {
   list-style: none;
 }
 
 .keel-help > summary::marker,
-.keel-admin > summary::marker {
+.keel-admin > summary::marker,
+.keel-charts > summary::marker {
   content: "";
 }
 
 .keel-help > summary::-webkit-details-marker,
-.keel-admin > summary::-webkit-details-marker {
+.keel-admin > summary::-webkit-details-marker,
+.keel-charts > summary::-webkit-details-marker {
   display: none;
 }
 
 .keel-help__menu,
-.keel-admin__menu {
+.keel-admin__menu,
+.keel-charts__menu {
   position: absolute;
   top: calc(100% + 0.25rem);
   right: 0;
@@ -157,8 +162,19 @@ body {
   border-radius: 0.25rem;
 }
 
+.keel-charts__menu {
+  right: auto;
+  left: 0;
+}
+
+.keel-charts > summary[aria-current="page"],
+.keel-charts__menu a[aria-current="page"] {
+  background: var(--keel-sheet);
+}
+
 .keel-help__menu a,
-.keel-admin__menu a {
+.keel-admin__menu a,
+.keel-charts__menu a {
   white-space: nowrap;
 }
 
@@ -982,9 +998,17 @@ body {
   text-decoration: none;
 }
 
+button.keel-button {
+  font: inherit;
+  font-size: var(--keel-control-font-size);
+  cursor: pointer;
+  appearance: none;
+}
+
 .keel-main a.keel-button:hover,
 .keel-main a.keel-button:focus-visible,
-.keel-button:hover {
+.keel-button:hover,
+.keel-button:focus-visible {
   color: var(--keel-blue-deep);
   background: var(--keel-sheet);
 }
@@ -1514,6 +1538,10 @@ body {
   align-items: center;
   gap: 0.4rem;
   margin: 0 0 1.15rem;
+}
+
+.keel-tabs + .keel-tabs {
+  margin-top: -0.55rem;
 }
 
 .keel-tabs__tab {
@@ -2981,9 +3009,17 @@ select.keel-type-select[data-type] {
     min-width: 0;
   }
 
-  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-nav__item > a {
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-nav__item > a,
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-charts,
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-charts > summary {
     width: 100%;
     justify-content: center;
+  }
+
+  .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-charts__menu {
+    position: static;
+    width: 100%;
+    margin-top: 0.25rem;
   }
 
   .keel-menu-toggle:checked ~ .keel-topbar__nav .keel-nav__fallback {
@@ -3425,4 +3461,171 @@ select.keel-type-select[data-type] {
 .keel-reminder-card input,
 .keel-reminder-card button {
   margin: 0 0.5rem 0.5rem 0;
+}
+
+.keel-wbs-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.keel-wbs-fields fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--keel-sheet);
+}
+
+.keel-wbs-fields legend {
+  padding: 0 0.25rem;
+}
+
+.keel-wbs-fields label {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.keel-wbs-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.keel-wbs__viewport {
+  overflow-x: auto;
+  margin: 0 0 1.5rem;
+}
+
+.keel-wbs__tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.keel-wbs__node {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  align-items: baseline;
+  margin: 0.25rem 0;
+  padding: 0.45rem 0.7rem;
+  background: color-mix(in srgb, var(--keel-type, var(--keel-blue)) 12%, var(--keel-white));
+  border: 1px solid color-mix(in srgb, var(--keel-type, var(--keel-blue)) 40%, var(--keel-sheet));
+  border-left: 4px solid var(--keel-type, var(--keel-blue));
+}
+
+.keel-wbs__node[data-type="epic"] {
+  --keel-type: var(--keel-type-epic);
+}
+
+.keel-wbs__node[data-type="story"] {
+  --keel-type: var(--keel-type-story);
+}
+
+.keel-wbs__node[data-type="subtask"] {
+  --keel-type: var(--keel-type-subtask);
+}
+
+.keel-wbs__node[data-type="project"] {
+  --keel-type: var(--keel-blue);
+}
+
+summary.keel-wbs__node {
+  cursor: pointer;
+}
+
+summary.keel-wbs__node::-webkit-details-marker {
+  display: none;
+}
+
+.keel-wbs__code {
+  font-variant-numeric: tabular-nums;
+  color: var(--keel-blue-deep);
+}
+
+.keel-wbs__key {
+  font-weight: 650;
+}
+
+.keel-wbs__fact {
+  font-size: 0.85rem;
+  color: var(--keel-blue-deep);
+}
+
+.keel-wbs__fact-label {
+  font-weight: 650;
+}
+
+.keel-wbs--outline .keel-wbs__tree .keel-wbs__tree {
+  margin-left: 0.7rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--keel-sheet);
+}
+
+.keel-wbs--chart .keel-wbs__tree {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.keel-wbs--chart li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding: 1.4rem 0.6rem 0;
+}
+
+.keel-wbs--chart > .keel-wbs__tree > li {
+  padding-top: 0;
+}
+
+.keel-wbs--chart li::before,
+.keel-wbs--chart li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+}
+
+.keel-wbs--chart li::before {
+  left: 50%;
+  height: 1.4rem;
+  border-left: 2px solid var(--keel-blue-deep);
+}
+
+.keel-wbs--chart li::after {
+  left: 0;
+  right: 0;
+  border-top: 2px solid var(--keel-blue-deep);
+}
+
+.keel-wbs--chart li:first-child::after {
+  left: 50%;
+}
+
+.keel-wbs--chart li:last-child::after {
+  right: 50%;
+}
+
+.keel-wbs--chart li:only-child::after,
+.keel-wbs--chart > .keel-wbs__tree > li::before,
+.keel-wbs--chart > .keel-wbs__tree > li::after {
+  content: none;
+}
+
+.keel-wbs--chart details {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.keel-wbs--chart .keel-wbs__node {
+  max-width: 16rem;
+  margin: 0;
 }
