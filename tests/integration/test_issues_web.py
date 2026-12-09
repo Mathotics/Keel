@@ -500,8 +500,17 @@ def test_deleting_a_leaf_returns_to_the_project(
     assert response.headers["location"] == "/projects/KEEL"
 
 
-def test_an_unknown_issue_page_is_not_found(client: TestClient) -> None:
-    assert client.get("/issues/KEEL-99").status_code == 404
+def test_an_unknown_issue_page_is_not_found(
+    client: TestClient,
+    project: Json,
+) -> None:
+    response = client.get(f"/issues/{project['key']}-99")
+
+    assert response.status_code == 404
+    assert "text/html" in response.headers["content-type"]
+    assert "<h1>Not found</h1>" in response.text
+    assert f"No issue {project['key']}-99." in response.text
+    assert '"detail"' not in response.text
 
 
 def _panel_tag(html: str, key: str) -> str:
