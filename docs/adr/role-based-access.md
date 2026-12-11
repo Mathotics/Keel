@@ -3,6 +3,8 @@
 * **Status:** Accepted
 * **Date:** 2026-12-08
 
+> **Amendment.** View dependencies is a project permission beside View gantt, and the same project roles hold it. The dependency chart checks that permission with the other project routes.
+>
 > **Amendment.** View WBS is a project permission beside View gantt, and the same project roles hold it. The WBS pages check that permission with the other project routes.
 >
 > **Amendment.** An Admin may reset or rename another Admin. Those accounts share the Admin tier, and the reset permission is how a locked-out Admin is recovered. Resetting or renaming an Owner requires the actor to be an Owner. Anyone else receives `access.owner_change`. Taking an Owner's password would let an Admin sign in as that Owner and grant Owner to themselves.
