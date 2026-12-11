@@ -67,6 +67,7 @@ View:
 * **View calendar.** Requires View issues.
 * **View gantt.** Requires View issues.
 * **View WBS.** Requires View issues.
+* **View dependencies.** Requires View issues.
 * **View sprints.** Does not require View issues.
 * **View schedules.** Does not require View issues.
 
