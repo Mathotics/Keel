@@ -2672,6 +2672,22 @@ button.keel-button {
   background: var(--keel-white);
 }
 
+.keel-card[data-depth="1"] {
+  margin-inline-start: 0.85rem;
+}
+
+.keel-card[data-depth="2"] {
+  margin-inline-start: 1.7rem;
+}
+
+.keel-card[data-depth="3"] {
+  margin-inline-start: 2.55rem;
+}
+
+.keel-card[data-depth="4"] {
+  margin-inline-start: 3.4rem;
+}
+
 .keel-card:hover,
 .keel-card:focus-within {
   border-color: var(--keel-blue);

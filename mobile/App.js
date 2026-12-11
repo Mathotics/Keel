@@ -6738,13 +6738,19 @@ function Board({
                 {column.label} {column.cards.length}
               </Text>
               {column.cards.map((card) => (
-                <View key={card.id} style={styles.issue}>
+                <View
+                  key={card.id}
+                  style={[styles.issue, card.depth ? { marginLeft: card.depth * 14 } : null]}
+                >
                   <Pressable accessibilityRole="button" onPress={() => onOpenIssue(card.id)}>
                     <Text style={styles.issueKey}>{card.key || "New"}</Text>
                     <Text style={styles.issueTitle}>{card.title}</Text>
                     <Text style={styles.issueStatus}>
                       {card.typeLabel} · {card.priority} · {card.assignee}
                     </Text>
+                    {card.parentKey ? (
+                      <Text style={styles.issueStatus}>Parent {card.parentKey}</Text>
+                    ) : null}
                     {card.sprintName ? <Text style={styles.issueStatus}>{card.sprintName}</Text> : null}
                     {card.blockers ? (
                       <Text style={styles.issueStatus}>
