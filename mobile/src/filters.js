@@ -12,7 +12,7 @@ const STATUSES = [
   ["cancelled", "Cancelled"],
 ];
 const PRIORITIES = [
-  ["p1", "P1 — Blocker"],
+  ["p1", "P1 — Highest"],
   ["p2", "P2 — Critical"],
   ["p3", "P3 — Major"],
   ["p4", "P4 — Minor"],

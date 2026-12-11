@@ -3,6 +3,8 @@
 * **Status:** Accepted
 * **Date:** 2026-09-16
 
+> **Amendment.** The P1 label is *Highest* ([ADR 030](ADR-030.md)).
+
 ## Background
 
 Every issue has a required P1–P5 priority ([ADR 030](ADR-030.md)). Repeating work is a series recipe that spawns ordinary issues ([Repeating work via Scheduling Manager](repeating-work-scheduling-manager.md)). ADR 030 left priority off the recipe on purpose: spawned copies took the issue default (*P4 — Minor*) until someone edited the copy. KEEL-15 asked for that rank to be set on the schedule, the same way type, title, and assignee already are.
@@ -43,7 +45,7 @@ A weekly chore that is always *P2 — Critical* still appears as *P4 — Minor* 
 ## Technical Requirements
 
 * **Must** store series priority as a lowercase string guarded by a `CHECK` constraint, matching issues ([ADR 030](ADR-030.md)).
-* **Must** use the values `p1`–`p5` and the labels *P1 — Blocker* through *P5 — Trivial*.
+* **Must** use the values `p1`–`p5` and the labels *P1 — Highest* through *P5 — Trivial*.
 * **Must** default a new series to *P4 — Minor* when the caller omits it; **Must** backfill existing series to *P4 — Minor*; **Must Not** leave the column nullable.
 * **Must** expose `priority` on series create, read, and patch bodies; absent PATCH leaves the stored rank alone; **Must Not** treat `null` as a clear (rank is required).
 * **Must** show a Priority select on New series and on the recipe form, defaulting to *P4 — Minor* on create.

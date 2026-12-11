@@ -1,9 +1,10 @@
 from datetime import date, datetime
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from keel.db.models import Project
+from keel.db.models import IssueHistory, Project, RequestLog
 from keel.domain.enums import (
     INITIAL_PRIORITY,
     IssuePriority,
@@ -131,7 +132,57 @@ def test_priority_change_is_recorded(
     assert event.actor_name == "Ada"
     assert event.field == "priority"
     assert event.from_value == label(INITIAL_PRIORITY)
-    assert event.to_value == "P1 — Blocker"
+    assert event.to_value == "P1 — Highest"
+
+
+def test_saved_blocker_label_is_rewritten_to_highest(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    session.add(
+        IssueHistory(
+            issue_id=issue_id,
+            actor_name="Ada",
+            field="priority",
+            from_value="P4 — Minor",
+            to_value="P1 — Blocker",
+        )
+    )
+    session.add(
+        IssueHistory(
+            issue_id=issue_id,
+            actor_name="Ada",
+            field="status",
+            from_value="To Do",
+            to_value="P1 — Blocker",
+        )
+    )
+    session.add(
+        RequestLog(
+            actor_name="Ada",
+            method="POST",
+            path="/web/issues",
+            status_code=303,
+            change_note="KEEL-1 priority P4 — Minor → P1 — Blocker",
+        )
+    )
+    session.flush()
+    history_service.rewrite_saved_priority_label(
+        session.connection(),
+        "P1 — Blocker",
+        "P1 — Highest",
+    )
+    session.expire_all()
+    events = history_service.list_history(session, issue_id)
+    by_field = {event.field: event for event in events}
+    assert by_field["priority"].from_value == "P4 — Minor"
+    assert by_field["priority"].to_value == "P1 — Highest"
+    assert by_field["status"].to_value == "P1 — Blocker"
+    note = session.scalars(
+        select(RequestLog.change_note).where(RequestLog.path == "/web/issues")
+    ).one()
+    assert note == "KEEL-1 priority P4 — Minor → P1 — Highest"
 
 
 def test_a_noop_priority_save_does_not_append(
