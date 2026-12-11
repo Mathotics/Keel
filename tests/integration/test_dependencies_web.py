@@ -49,7 +49,10 @@ def test_the_issue_page_lists_grouped_dependencies(
     assert "Foreign" in page.text
     assert ">Add<" in page.text
     assert 'name="relation"' in page.text
-    dependencies = page.text.split("Dependencies", 1)[1].split("History", 1)[0]
+    dependencies = page.text.split(
+        'data-keel-issue-panel="dependencies"',
+        1,
+    )[1].split("History", 1)[0]
     assert "data-keel-autosubmit" not in dependencies
 
 
