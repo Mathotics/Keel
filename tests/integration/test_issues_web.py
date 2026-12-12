@@ -83,6 +83,15 @@ def test_the_new_issue_form_renders(client: TestClient, project: Json) -> None:
     assert 'name="remaining"' in page.text
     assert 'name="spent"' in page.text
     assert 'name="points"' in page.text
+    planning = page.text.split("<legend>Planning</legend>", 1)[1].split(
+        "</fieldset>", 1
+    )[0]
+    effort = page.text.split("<legend>Dates and effort</legend>", 1)[1].split(
+        "</fieldset>", 1
+    )[0]
+    assert 'name="points"' in planning
+    assert "Story points" not in effort
+    assert 'name="estimate"' in effort
     assert 'class="keel-type-select"' in page.text
     assert 'data-type="story"' in page.text
 
@@ -592,6 +601,10 @@ def test_the_issue_page_shows_its_metadata(client: TestClient, project: Json) ->
     assert 'name="remaining"' in page.text
     assert 'name="spent"' in page.text
     assert 'name="points"' in page.text
+    spent_at = page.text.index("<dt>Time spent</dt>")
+    points_at = page.text.index("<dt>Story points</dt>")
+    between = page.text[spent_at:points_at]
+    assert between.count("<div") < between.count("</div>")
     assert "data-keel-autosubmit" in page.text
     assert "keel-autosubmit__fallback" in page.text
 
