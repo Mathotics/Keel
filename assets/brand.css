@@ -3629,3 +3629,92 @@ summary.keel-wbs__node::-webkit-details-marker {
   max-width: 16rem;
   margin: 0;
 }
+
+.keel-links__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.keel-links__swatch {
+  display: inline-block;
+  width: 1.6rem;
+  margin-right: 0.4rem;
+  border-top: 2px solid #5c6b76;
+  vertical-align: middle;
+}
+
+.keel-links__swatch[data-kind="blocks"] {
+  border-top-color: var(--keel-blue);
+}
+
+.keel-links__swatch[data-kind="relates_to"] {
+  border-top-style: dashed;
+  border-top-color: var(--keel-blue);
+}
+
+.keel-links__viewport {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.keel-links__map {
+  display: block;
+  max-width: none;
+  color: #16303a;
+  background: var(--keel-sheet);
+}
+
+.keel-links__edge {
+  fill: none;
+  stroke: var(--keel-blue);
+  stroke-width: 1.5;
+}
+
+.keel-links__edge[data-kind="parent"] {
+  stroke: #5c6b76;
+}
+
+.keel-links__edge[data-kind="relates_to"] {
+  stroke-dasharray: 5 4;
+}
+
+.keel-links__arrow {
+  fill: var(--keel-blue);
+}
+
+.keel-links__node {
+  fill: var(--keel-white);
+  stroke: var(--keel-blue);
+  stroke-width: 1.5;
+}
+
+.keel-links__node[data-type="epic"] {
+  stroke: var(--keel-type-epic);
+}
+
+.keel-links__node[data-type="story"] {
+  stroke: var(--keel-type-story);
+}
+
+.keel-links__node[data-type="subtask"] {
+  stroke: var(--keel-type-subtask);
+}
+
+.keel-links__key {
+  fill: var(--keel-blue);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.keel-links__title {
+  fill: currentColor;
+  font-size: 12px;
+}
+
+.keel-links__list {
+  padding-left: 1.2rem;
+}

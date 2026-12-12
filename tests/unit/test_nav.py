@@ -68,7 +68,7 @@ def test_project_links_are_omitted_until_a_project_is_in_context() -> None:
     assert links_for(parse_order(None), None)[2].href == "/board"
     assert links_for(parse_order(None), None)[3].href == "/calendar"
     charts = links_for(parse_order(None), None)[4]
-    assert [child.href for child in charts.children] == ["/gantt", "/wbs"]
+    assert [child.href for child in charts.children] == ["/gantt", "/wbs", "/links"]
     inside = [item.key for item in links_for(parse_order(None), "TEST")]
     assert inside == [
         "projects",
@@ -86,6 +86,7 @@ def test_project_links_are_omitted_until_a_project_is_in_context() -> None:
     assert [child.href for child in inside_charts.children] == [
         "/projects/TEST/gantt",
         "/projects/TEST/wbs",
+        "/projects/TEST/links",
     ]
 
 
