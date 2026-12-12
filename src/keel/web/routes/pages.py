@@ -23,6 +23,7 @@ from keel.services import calendar as calendar_service
 from keel.services import gantt as gantt_service
 from keel.services import home as home_service
 from keel.services import issues as issue_service
+from keel.services import linkmap as linkmap_service
 from keel.services import lookup as lookup_service
 from keel.services import projects as project_service
 from keel.services import sprints as sprint_service
@@ -498,6 +499,88 @@ def _wbs_page(
                 prefix=project is None,
                 separate=False,
                 preserve=kept,
+                error=None,
+            ),
+        ),
+    )
+
+
+@router.get("/links", response_class=HTMLResponse)
+def links_page(
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    raw: Annotated[FilterRequest, Depends(filter_request)],
+) -> HTMLResponse:
+    """Issues assigned to the acting user, with parent and dependency lines."""
+    return _links_page(
+        request,
+        chrome,
+        session,
+        raw,
+        project=None,
+        assignee_id=None if chrome.current_user is None else chrome.current_user.id,
+        base="/links",
+    )
+
+
+def _links_page(
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    raw: FilterRequest,
+    *,
+    project: Project | None,
+    assignee_id: int | None,
+    base: str,
+) -> HTMLResponse:
+    bar = read_bar(
+        session,
+        raw,
+        base=base,
+        include_projects=project is None,
+        extra=(),
+        access=chrome.access,
+    )
+    criteria = bar.criteria
+    if project is None:
+        criteria = issue_service.limit_projects(
+            criteria,
+            access_service.project_ids_holding(
+                session, chrome.access, Permission.VIEW_LINKS
+            ),
+        )
+    shown = linkmap_service.open_linkmap(
+        session,
+        assignee_id,
+        project_id=None if project is None else project.id,
+        filters=criteria,
+    )
+    projects = list(project_service.list_projects(session))
+    scope = None if project is None else project.id
+    return get_templates().TemplateResponse(
+        request,
+        "links.html",
+        page_context(
+            request,
+            chrome,
+            project=project,
+            chart=shown,
+            **filter_context(
+                bar,
+                action=base,
+                show_project=project is None,
+                show_layout=False,
+                sprints=sprint_menu(
+                    session,
+                    project_id=scope,
+                    project_ids=criteria.project_ids,
+                    limited=criteria.projects_limited,
+                ),
+                project_keys={item.id: item.key for item in projects},
+                prefix=project is None,
+                separate=False,
+                preserve=(),
                 error=None,
             ),
         ),
