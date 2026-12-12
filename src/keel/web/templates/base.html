@@ -34,7 +34,7 @@
         <span class="keel-nav__item" data-keel-nav-item="{{ item.key }}">
           {% if item.children %}
           <details class="keel-charts">
-            <summary class="keel-topbar__control" data-keel-nav-handle{% if request.url.path == '/gantt' or request.url.path == '/wbs' or request.url.path.endswith('/gantt') or request.url.path.endswith('/wbs') %} aria-current="page"{% endif %}>{{ item.label }}</summary>
+            <summary class="keel-topbar__control" data-keel-nav-handle{% if request.url.path == '/gantt' or request.url.path == '/wbs' or request.url.path == '/links' or request.url.path.endswith('/gantt') or request.url.path.endswith('/wbs') or request.url.path.endswith('/links') %} aria-current="page"{% endif %}>{{ item.label }}</summary>
             <div class="keel-charts__menu">
               {% for child in item.children %}
               <a class="keel-topbar__control" href="{{ child.href }}"{% if request.url.path == child.href %} aria-current="page"{% endif %}>{{ child.label }}</a>

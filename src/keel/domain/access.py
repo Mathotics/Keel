@@ -56,6 +56,7 @@ class Permission(StrEnum):
     VIEW_CALENDAR = "view_calendar"
     VIEW_GANTT = "view_gantt"
     VIEW_WBS = "view_wbs"
+    VIEW_LINKS = "view_links"
     VIEW_SPRINTS = "view_sprints"
     VIEW_SCHEDULES = "view_schedules"
     CREATE_ISSUES = "create_issues"
@@ -106,6 +107,7 @@ DEPENDENCIES: dict[Permission, frozenset[Permission]] = {
     Permission.VIEW_CALENDAR: frozenset({Permission.VIEW_ISSUES}),
     Permission.VIEW_GANTT: frozenset({Permission.VIEW_ISSUES}),
     Permission.VIEW_WBS: frozenset({Permission.VIEW_ISSUES}),
+    Permission.VIEW_LINKS: frozenset({Permission.VIEW_ISSUES}),
     Permission.CREATE_ISSUES: frozenset({Permission.VIEW_ISSUES}),
     Permission.EDIT_ISSUES: frozenset({Permission.VIEW_ISSUES}),
     Permission.UPDATE_ISSUES: frozenset({Permission.VIEW_ISSUES}),
@@ -157,6 +159,7 @@ LABELS: dict[Permission, str] = {
     Permission.VIEW_CALENDAR: "View calendar",
     Permission.VIEW_GANTT: "View gantt",
     Permission.VIEW_WBS: "View WBS",
+    Permission.VIEW_LINKS: "View dependencies",
     Permission.VIEW_SPRINTS: "View sprints",
     Permission.VIEW_SCHEDULES: "View schedules",
     Permission.CREATE_ISSUES: "Create issues in a project",
@@ -218,6 +221,7 @@ _VIEWS: frozenset[Permission] = frozenset(
         Permission.VIEW_CALENDAR,
         Permission.VIEW_GANTT,
         Permission.VIEW_WBS,
+        Permission.VIEW_LINKS,
         Permission.VIEW_SPRINTS,
         Permission.VIEW_SCHEDULES,
     }
