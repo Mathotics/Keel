@@ -3,6 +3,8 @@
 * **Status:** Accepted
 * **Date:** 2026-08-31
 
+> **Amendment.** [Check layer imports with Import Linter](import-linter.md) fails the commit and CI when a new import breaks this direction.
+
 ## Background
 
 Keel's existing source tree is eight modules: an app factory, a CLI, settings, path helpers, a version reader, one HTML layout helper, and two route modules. That is proportional to a home page and a health check. The v1 [capabilities](../architecture/capabilities.md) add project management, a typed issue hierarchy, a Kanban board, sprints, dependencies, comments, and effort rollup, each with rules that must hold no matter which entry point invoked them.
