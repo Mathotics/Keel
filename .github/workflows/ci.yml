@@ -30,6 +30,8 @@ jobs:
           pip install -e ".[dev]"
           npm ci --prefix scan
           npm ci --prefix tests/js
+      - name: Import contracts
+        run: poe lint-imports
       - name: Check
         run: poe check
 

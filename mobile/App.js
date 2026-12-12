@@ -4734,13 +4734,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
       />
       <Dropdown label="Sprint" value={sprintId} options={assignableSprints(sprints)} onChange={setSprintId} />
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
-      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
-      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
-      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
-      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
-      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
-      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -4749,6 +4743,12 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         onChange={setLocation}
         placeholder="Where will this happen?"
       />
+      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
+      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
+      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
+      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
+      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
+      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <PrimaryButton label="Create issue" onPress={file} disabled={busy || submitting} />
     </ScrollView>
@@ -5238,13 +5238,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
         />
       ))}
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
-      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
-      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
-      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
-      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
-      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
-      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -5253,6 +5247,12 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
         onChange={setLocation}
         placeholder="Where will this happen?"
       />
+      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
+      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
+      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
+      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
+      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
+      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <PrimaryButton label="Save" onPress={save} disabled={false} />
     </View>
@@ -7725,6 +7725,7 @@ function IssueDetail({
           <DetailLine label="Assignee" value={page.assignee} />
           <DetailLine label="Reporter" value={page.reporter} />
           <DetailLine label="Labels" value={page.labels} />
+          <DetailLine label="Story points" value={page.points} />
           <DetailLine label="Sprint" value={page.sprintName || "None"} />
           <DetailLine label="Start" value={page.start} />
           <DetailLine label="Due" value={page.due} />
@@ -7732,7 +7733,6 @@ function IssueDetail({
           <DetailLine label="Estimate" value={page.estimate} />
           <DetailLine label="Remaining" value={page.remaining} />
           <DetailLine label="Time spent" value={page.spent} />
-          <DetailLine label="Story points" value={page.points} />
           <DetailLine label="Planned value (PV)" value={page.plannedValue} />
           <DetailLine label="Earned value (EV)" value={page.earnedValue} />
           <DetailLine label="Actual cost (AC)" value={page.actualCost} />
