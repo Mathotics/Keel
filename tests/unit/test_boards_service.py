@@ -368,6 +368,66 @@ def test_cards_carry_a_parent_key_when_the_issue_has_a_parent(
     assert cards["Subtask"].parent_key == "KEEL-2"
 
 
+def test_a_column_nests_descendants_and_leaves_other_cells_alone(
+    session: Session,
+    project: Project,
+) -> None:
+    epic = issue_service.create_issue(
+        session,
+        project.id,
+        type=IssueType.EPIC,
+        title="Epic",
+    )
+    issue_service.create_issue(session, project.id, type=IssueType.STORY, title="Other")
+    story = issue_service.create_issue(
+        session,
+        project.id,
+        type=IssueType.STORY,
+        title="Story",
+        parent_id=epic.id,
+    )
+    issue_service.create_issue(
+        session,
+        project.id,
+        type=IssueType.SUBTASK,
+        title="Subtask",
+        parent_id=story.id,
+    )
+    sprint = sprint_service.create_sprint(session, project.id, "Sprint 1")
+    issue_service.create_issue(
+        session,
+        project.id,
+        type=IssueType.STORY,
+        title="Elsewhere",
+        parent_id=epic.id,
+        sprint_id=sprint.id,
+    )
+    moved = issue_service.create_issue(
+        session,
+        project.id,
+        type=IssueType.STORY,
+        title="Busy",
+        parent_id=epic.id,
+    )
+    issue_service.update_issue(session, moved.id, status=IssueStatus.IN_PROGRESS)
+
+    todo = board_service.project_board(session, project.id).columns[0].cards
+    assert [card.issue.title for card in todo] == [
+        "Epic",
+        "Story",
+        "Subtask",
+        "Other",
+        "Elsewhere",
+    ]
+    assert [card.depth for card in todo] == [0, 1, 2, 0, 0]
+    assert todo[1].parent_key == "KEEL-1"
+    assert todo[2].parent_key == "KEEL-3"
+    progress = board_service.project_board(session, project.id).columns[1].cards
+    assert [card.issue.title for card in progress] == ["Busy"]
+    assert progress[0].depth == 0
+    assert progress[0].parent_key == "KEEL-1"
+
+
 def test_a_type_filter_still_resolves_a_hidden_parent_key(
     session: Session,
     project: Project,

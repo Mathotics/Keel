@@ -30,6 +30,7 @@ class BoardCard:
     unresolved_blockers: int
     parent_key: str | None = None
     labels: tuple[str, ...] = ()
+    depth: int = 0
 
 
 @dataclass(frozen=True)
@@ -383,6 +384,52 @@ def _parent_keys(
     }
 
 
+def _card_rank(card: BoardCard) -> tuple[str, int, int]:
+    project, _, _number = card.key.rpartition("-")
+    return (project, card.issue.number, card.issue.id)
+
+
+def _family_order(cards: Sequence[BoardCard]) -> tuple[BoardCard, ...]:
+    """Roots by issue number, each followed by descendants in the same cell.
+
+    A cell is one status (these cards already share one) and one sprint.
+    A parent in another sprint, or missing from this list, leaves the card
+    as a root. A stored loop stops instead of repeating a card.
+    """
+    by_id = {card.issue.id: card for card in cards}
+    children: dict[int | None, list[BoardCard]] = {}
+    for card in cards:
+        parent_id = card.issue.parent_id
+        parent = by_id.get(parent_id) if parent_id is not None else None
+        if parent is not None and parent.issue.sprint_id == card.issue.sprint_id:
+            anchor: int | None = parent.issue.id
+        else:
+            anchor = None
+        children.setdefault(anchor, []).append(card)
+    for siblings in children.values():
+        siblings.sort(key=_card_rank)
+
+    ordered: list[BoardCard] = []
+    seen: set[int] = set()
+
+    def walk(parent_id: int | None, depth: int) -> None:
+        for card in children.get(parent_id, ()):
+            if card.issue.id in seen:
+                continue
+            seen.add(card.issue.id)
+            ordered.append(replace(card, depth=depth))
+            walk(card.issue.id, depth + 1)
+
+    walk(None, 0)
+    for card in sorted(cards, key=_card_rank):
+        if card.issue.id in seen:
+            continue
+        seen.add(card.issue.id)
+        ordered.append(replace(card, depth=0))
+        walk(card.issue.id, 1)
+    return tuple(ordered)
+
+
 def _columns_from(cards: Sequence[BoardCard]) -> tuple[BoardColumn, ...]:
     grouped: dict[IssueStatus, list[BoardCard]] = {
         status: [] for status in statuses_in_workflow_order()
@@ -390,7 +437,7 @@ def _columns_from(cards: Sequence[BoardCard]) -> tuple[BoardColumn, ...]:
     for card in cards:
         grouped[card.issue.status].append(card)
     return tuple(
-        BoardColumn(status=status, cards=tuple(grouped[status]))
+        BoardColumn(status=status, cards=_family_order(grouped[status]))
         for status in statuses_in_workflow_order()
     )
 

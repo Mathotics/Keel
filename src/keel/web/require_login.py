@@ -1,12 +1,13 @@
 from urllib.parse import quote
 
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from keel.services.identity import (
     SESSION_COOKIE,
-    bind_acting_user,
+    bind_acting_caller,
     finish_lookup,
     remember_caller,
     reset_acting_user,
@@ -39,23 +40,14 @@ class RequireLogin:
         if scope["type"] != "http" or _is_public(scope["path"]):
             await self.app(scope, receive, send)
             return
-        request = Request(scope)
-        factory = request.app.state.session_factory
-        with factory() as session:
-            user = resolve_current_user(
-                session,
-                authorization=request.headers.get("authorization"),
-                session_cookie=request.cookies.get(SESSION_COOKIE),
-            )
-            remember_caller(scope, user)
-            # Copy the id and name before the lookup session closes. A sync
-            # route runs in a worker thread that cannot see a context var set
-            # inside that worker, so the bind has to happen on this task.
-            token = bind_acting_user(user)
-            signed_in = user is not None
-            finish_lookup(session)
+        # A lookup can wait on the SQLite lock. Waiting on the event loop would
+        # stall the request that holds the lock until this one times out.
+        user_id, name = await run_in_threadpool(_look_up_caller, scope)
+        # A sync route runs in a worker thread that cannot see a context var
+        # set inside another worker, so the bind has to happen on this task.
+        token = bind_acting_caller(user_id, name)
         try:
-            if signed_in:
+            if user_id is not None:
                 await self.app(scope, receive, send)
                 return
             response: Response
@@ -66,6 +58,24 @@ class RequireLogin:
             await response(scope, receive, send)
         finally:
             reset_acting_user(token)
+
+
+def _look_up_caller(scope: Scope) -> tuple[int | None, str | None]:
+    request = Request(scope)
+    factory = request.app.state.session_factory
+    with factory() as session:
+        user = resolve_current_user(
+            session,
+            authorization=request.headers.get("authorization"),
+            session_cookie=request.cookies.get(SESSION_COOKIE),
+        )
+        remember_caller(scope, user)
+        # Copy the id and name before finish_lookup expires the user.
+        caller: tuple[int | None, str | None] = (
+            (None, None) if user is None else (user.id, user.display_name)
+        )
+        finish_lookup(session)
+    return caller
 
 
 def _is_public(path: str) -> bool:

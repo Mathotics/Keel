@@ -7,6 +7,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from keel.db.engine import take_write_lock
 from keel.db.models import Issue, Series, SeriesItem, SeriesSkip, Sprint
 from keel.domain.enums import (
     CLOSED_STATUSES,
@@ -508,6 +509,7 @@ def on_occurrence_closed(
 
 
 def advance_all(session: Session, today: date | None = None) -> None:
+    take_write_lock(session)
     today = today or date.today()
     _retire_stopped(session)
     rows = session.scalars(
@@ -518,6 +520,7 @@ def advance_all(session: Session, today: date | None = None) -> None:
 
 
 def advance_series(session: Session, series_id: int, today: date | None = None) -> None:
+    take_write_lock(session)
     series = get_series(session, series_id)
     if series.state is not SeriesState.ACTIVE:
         return

@@ -74,7 +74,21 @@ function nameForSprint(raw, project, names, master) {
   return null;
 }
 
-function present(raw, project, pending, sprintName, people) {
+function parentKeyOf(raw, projects) {
+  if (raw.parent_id == null) {
+    return "";
+  }
+  for (const project of projects) {
+    const stored = (project.issues || {})[raw.parent_id];
+    const key = stored && stored.raw && stored.raw.key;
+    if (key) {
+      return key;
+    }
+  }
+  return "";
+}
+
+function present(raw, project, pending, sprintName, people, projects) {
   return {
     id: raw.id,
     key: raw.key || "",
@@ -89,6 +103,10 @@ function present(raw, project, pending, sprintName, people) {
     sprintName,
     blockers: raw.unresolved_blockers || 0,
     pending: Boolean(pending),
+    parentId: raw.parent_id == null ? null : raw.parent_id,
+    sprintId: raw.sprint_id == null ? null : raw.sprint_id,
+    parentKey: parentKeyOf(raw, projects),
+    depth: 0,
   };
 }
 
@@ -98,6 +116,44 @@ function byCard(left, right) {
     return project;
   }
   return left.number - right.number;
+}
+
+function familyOrder(cards) {
+  const byId = new Map(cards.map((card) => [card.id, card]));
+  const children = new Map();
+  for (const card of cards) {
+    const parent = card.parentId == null ? null : byId.get(card.parentId);
+    const sameCell = parent && parent.sprintId === card.sprintId;
+    const anchor = sameCell ? parent.id : null;
+    const bucket = children.get(anchor) || [];
+    bucket.push(card);
+    children.set(anchor, bucket);
+  }
+  for (const bucket of children.values()) {
+    bucket.sort(byCard);
+  }
+  const ordered = [];
+  const seen = new Set();
+  const walk = (parentId, depth) => {
+    for (const card of children.get(parentId) || []) {
+      if (seen.has(card.id)) {
+        continue;
+      }
+      seen.add(card.id);
+      ordered.push({ ...card, depth });
+      walk(card.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  for (const card of [...cards].sort(byCard)) {
+    if (seen.has(card.id)) {
+      continue;
+    }
+    seen.add(card.id);
+    ordered.push({ ...card, depth: 0 });
+    walk(card.id, 1);
+  }
+  return ordered;
 }
 
 function localIssues(projects) {
@@ -135,6 +191,7 @@ function savedCards(projects, people, master, filter, scoped) {
           issue.pending || issue.conflict || raw.id < 0,
           savedSprintName(raw, project, master),
           people,
+          projects,
         ),
       );
     }
@@ -170,6 +227,7 @@ function remoteCards(boards, projects, people, master, filter, scoped) {
             waiting || raw.id < 0,
             nameForSprint(raw, home, names, master),
             people,
+            projects,
           ),
         );
       }
@@ -193,6 +251,7 @@ function remoteCards(boards, projects, people, master, filter, scoped) {
         true,
         nameForSprint(raw, local.project, names, master),
         people,
+        projects,
       ),
     );
   }
@@ -219,7 +278,7 @@ function boardView({ library, boards, projectId, filter }) {
     columns: COLUMNS.map(([status, label]) => ({
       status,
       label,
-      cards: cards.filter((card) => card.status === status).sort(byCard),
+      cards: familyOrder(cards.filter((card) => card.status === status)),
     })),
   };
 }
