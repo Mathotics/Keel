@@ -4451,7 +4451,7 @@ const STATUS_OPTIONS = [
   { id: "cancelled", title: "Cancelled" },
 ];
 const PRIORITY_OPTIONS = [
-  { id: "p1", title: "P1 — Blocker" },
+  { id: "p1", title: "P1 — Highest" },
   { id: "p2", title: "P2 — Critical" },
   { id: "p3", title: "P3 — Major" },
   { id: "p4", title: "P4 — Minor" },

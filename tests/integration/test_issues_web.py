@@ -69,7 +69,7 @@ def test_the_new_issue_form_renders(client: TestClient, project: Json) -> None:
     assert 'name="status"' in page.text
     assert ">Cancelled<" in page.text
     assert 'name="priority"' in page.text
-    assert "P1 — Blocker" in page.text
+    assert "P1 — Highest" in page.text
     assert "P4 — Minor" in page.text
     assert 'value="p4" selected' in page.text
     assert 'name="assignee_query"' in page.text
@@ -214,7 +214,7 @@ def test_create_can_set_the_other_fields_at_birth(
     assert "Reviewed and deployed" in html
     assert 'value="The shed"' in html
     assert "In Progress" in html
-    assert "P1 — Blocker" in html
+    assert "P1 — Highest" in html
     assert 'value="2026-11-02T08:15"' in html
     assert f'value="{tester}" selected' in html or f'value="{tester}"selected' in html
     assert 'value="KEEL-1 — Parent"' in html
@@ -465,7 +465,7 @@ def test_an_issue_is_edited_on_its_page(client: TestClient, project: Json) -> No
         follow_redirects=False,
     )
     assert ranked.headers["location"] == "/issues/KEEL-1"
-    assert "P1 — Blocker" in client.get("/issues/KEEL-1").text
+    assert "P1 — Highest" in client.get("/issues/KEEL-1").text
 
 
 def test_the_old_edit_url_redirects_to_the_issue(
