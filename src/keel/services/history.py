@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from keel.db.models import Issue, IssueHistory, Project, Sprint, User
@@ -161,6 +162,37 @@ def type_label(value: IssueType) -> str:
 
 def priority_label(value: IssuePriority) -> str:
     return label(value)
+
+
+def rewrite_saved_priority_label(
+    connection: Connection,
+    source: str,
+    target: str,
+) -> None:
+    """Replace one snapshotted priority label in history and request notes."""
+    params = {"source": source, "target": target, "field": FIELD_PRIORITY}
+    connection.execute(
+        text(
+            "UPDATE issue_history SET from_value = :target "
+            "WHERE field = :field AND from_value = :source"
+        ),
+        params,
+    )
+    connection.execute(
+        text(
+            "UPDATE issue_history SET to_value = :target "
+            "WHERE field = :field AND to_value = :source"
+        ),
+        params,
+    )
+    connection.execute(
+        text(
+            "UPDATE request_logs "
+            "SET change_note = replace(change_note, :source, :target) "
+            "WHERE change_note IS NOT NULL"
+        ),
+        {"source": source, "target": target},
+    )
 
 
 def assignee_label(session: Session, user_id: int | None) -> str:

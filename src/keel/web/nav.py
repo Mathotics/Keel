@@ -125,7 +125,10 @@ def links_for(order: Sequence[str], project_key: str | None) -> list[NavLink]:
 
 
 def _charts(project_key: str | None) -> NavLink:
-    """Gantt and WBS share one menu. Each link still follows the open project."""
+    """Gantt, WBS, and Dependencies share one menu.
+
+    Each link still follows the open project.
+    """
     return NavLink(
         key="charts",
         label=LABELS["charts"],
@@ -133,6 +136,11 @@ def _charts(project_key: str | None) -> NavLink:
         children=(
             NavLink(key="gantt", label="Gantt", href=_href("gantt", project_key)),
             NavLink(key="wbs", label="WBS", href=_href("wbs", project_key)),
+            NavLink(
+                key="links",
+                label="Dependencies",
+                href=_href("links", project_key),
+            ),
         ),
     )
 
@@ -150,6 +158,8 @@ def _href(key: str, project_key: str | None) -> str:
         return f"/projects/{project_key}/gantt" if project_key else "/gantt"
     if key == "wbs":
         return f"/projects/{project_key}/wbs" if project_key else "/wbs"
+    if key == "links":
+        return f"/projects/{project_key}/links" if project_key else "/links"
     if key == "backlog":
         return f"/projects/{project_key}/backlog"
     if key == "sprints":

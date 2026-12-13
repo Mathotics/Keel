@@ -112,11 +112,11 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 ### Priority
 
-**Definition.** A required rank on every issue, from *P1 — Blocker* down to *P5 — Trivial*. Stored as `p1` through `p5`. The default is `p4`.
+**Definition.** A required rank on every issue, from *P1 — Highest* down to *P5 — Trivial*. Stored as `p1` through `p5`. The default is `p4`.
 
 **Relates to.** [Issue](#issue), [Series](#series), [Blocked](#blocked).
 
-**How it works.** Declaration order is rank: P1 is highest, P5 is lowest. The word Blocker in the P1 label is the rank name. It does not set the *Blocked* status and it does not create a blocks link. A series stores a priority on the root and on each series item and copies it onto spawned issues. A change on an issue is a history line.
+**How it works.** Declaration order is rank: P1 is highest, P5 is lowest. The P1 label is *Highest*. That word is the rank, not a blocks link and not the *Blocked* status. A series stores a priority on the root and on each series item and copies it onto spawned issues. A change on an issue is a history line.
 
 ### Client key
 

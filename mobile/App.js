@@ -30,6 +30,7 @@ import { backlogView } from "./src/backlog";
 import { boardView } from "./src/board";
 import { calendarView, focusForView, moveFocus } from "./src/calendar";
 import { ganttView, focusForView as ganttFocusForView, moveFocus as ganttMoveFocus } from "./src/gantt";
+import { linkMap } from "./src/linkmap";
 import { wbsView } from "./src/wbs";
 import { arrangeInbox, blankLayout, hideSection, homeKey, moveSection, parseLayout, showSection } from "./src/home";
 import { inboxView } from "./src/inbox";
@@ -124,9 +125,9 @@ const OFFLINE_KEY = "keel.forceOffline";
 const CONNECTED = "Connected";
 const FAILED = "Could not connect.";
 const TOP_INSET = Platform.OS === "android" ? NativeStatusBar.currentHeight || 24 : 44;
-const MENU_PHASES = ["home", "projects", "board", "find", "backlog", "sprints", "calendar", "gantt", "wbs", "schedules"];
-const TAB_PHASES = ["home", "projects", "board", "find", "backlog", "sprints", "calendar", "gantt", "wbs", "schedules"];
-const CREATE_PHASES = ["home", "projects", "board", "backlog", "find", "calendar", "gantt", "wbs", "sprints", "sprint", "schedules"];
+const MENU_PHASES = ["home", "projects", "board", "find", "backlog", "sprints", "calendar", "gantt", "wbs", "links", "schedules"];
+const TAB_PHASES = ["home", "projects", "board", "find", "backlog", "sprints", "calendar", "gantt", "wbs", "links", "schedules"];
+const CREATE_PHASES = ["home", "projects", "board", "backlog", "find", "calendar", "gantt", "wbs", "links", "sprints", "sprint", "schedules"];
 const MARKS = ["#0068B0", "#7C3AED", "#0F7A73", "#DB2777", "#D97706"];
 
 const LOCK_OPTIONS = [
@@ -235,6 +236,10 @@ export default function App() {
   const [wbsSeries, setWbsSeries] = useState([]);
   const [wbsFields, setWbsFields] = useState(["type", "status"]);
   const [wbsExplicit, setWbsExplicit] = useState(false);
+  const [remoteLinks, setRemoteLinks] = useState(null);
+  const [linkEdges, setLinkEdges] = useState([]);
+  const [linkMode, setLinkMode] = useState("offline");
+  const [linkProjectId, setLinkProjectId] = useState(null);
   const [remoteSeries, setRemoteSeries] = useState(null);
   const [scheduleLink, setScheduleLink] = useState("offline");
   const [scheduleProjectId, setScheduleProjectId] = useState(null);
@@ -1181,6 +1186,8 @@ export default function App() {
           await refreshGantt(currentAccount, next, ganttProjectId);
         } else if (showing === "wbs") {
           await refreshWbs(currentAccount, next, wbsProjectId);
+        } else if (showing === "links") {
+          await refreshLinks(currentAccount, next, linkProjectId);
         } else if (showing === "sprints" || showing === "sprint") {
           await refreshPlanning(currentAccount, next, planningProjectId);
           if (showing === "sprint" && openSprint) {
@@ -1905,6 +1912,76 @@ export default function App() {
         return;
       }
       setWbsLink("offline");
+      setWorkError(err.message || FAILED);
+    } finally {
+      if (pull) {
+        setRefreshing(false);
+      }
+    }
+  }
+
+  async function refreshLinks(currentAccount, currentLibrary, projectId) {
+    if (forcedOffline()) {
+      return;
+    }
+    const projects = enabledProjects(currentLibrary);
+    try {
+      const issues = await loadCalendarIssues(
+        currentAccount.origin,
+        currentAccount.token,
+        projects,
+        Number(currentAccount.userId),
+        projectId,
+      );
+      let links = [];
+      try {
+        links = await loadGanttLinks(currentAccount.origin, currentAccount.token, issues);
+      } catch (err) {
+        if (err.status === 401) {
+          throw err;
+        }
+        links = [];
+      }
+      setRemoteLinks(issues);
+      setLinkEdges(links);
+      setLinkMode("online");
+      setWorkError("");
+    } catch (err) {
+      if (err.status === 401) {
+        throw err;
+      }
+      setRemoteLinks(null);
+      setLinkEdges([]);
+      setLinkMode("offline");
+    }
+  }
+
+  async function openLinks(arg) {
+    const pull = wantsPull(arg);
+    listPhase.current = "links";
+    setPhase("links");
+    if (linkMode !== "online") {
+      setLinkMode("offline");
+    }
+    if (pull) {
+      setRefreshing(true);
+    }
+    try {
+      const loaded = await openLibrary({ force: pull });
+      if (loaded.offline) {
+        setLinkMode("offline");
+        return;
+      }
+      await refreshLinks(account, loaded.store, linkProjectId);
+      await refreshFilterSprints(account, loaded.store);
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return;
+      }
+      setLinkMode("offline");
       setWorkError(err.message || FAILED);
     } finally {
       if (pull) {
@@ -2930,6 +3007,7 @@ export default function App() {
       calendar: "Calendar",
       gantt: "Gantt",
       wbs: "WBS",
+      links: "Dependencies",
       schedules: "Schedules",
       schedule: "Schedule",
       create: "Create issue",
@@ -3090,6 +3168,10 @@ export default function App() {
     }
     if (next === "wbs") {
       openWbs();
+      return;
+    }
+    if (next === "links") {
+      openLinks();
       return;
     }
     if (next === "find") {
@@ -3938,6 +4020,67 @@ export default function App() {
           showProject={wbsProjectId == null}
         />
       ) : null}
+      {phase === "links" && account ? (
+        <LinksScreen
+          busy={busy}
+          chart={linkMap({
+            library,
+            remote: linkMode === "online" ? remoteLinks || [] : null,
+            links: linkMode === "online" ? linkEdges : [],
+            projectId: linkProjectId,
+            userId: Number(account.userId),
+            filter: listFilter,
+          })}
+          error={workError}
+          filter={listFilter}
+          filterChoices={filterChoices(linkProjectId)}
+          onFilter={setListFilter}
+          onOpenIssue={(id) => {
+            listPhase.current = "links";
+            setIssueId(id);
+            setPhase("issue");
+          }}
+          onProject={async (projectId) => {
+            setLinkProjectId(projectId);
+            setRefreshing(true);
+            try {
+              await refreshLinks(account, library, projectId);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setLinkMode("offline");
+              setWorkError(err.message || FAILED);
+            } finally {
+              setRefreshing(false);
+            }
+          }}
+          onRefresh={async () => {
+            setRefreshing(true);
+            try {
+              const store = await refreshLibrary(account, library);
+              await refreshLinks(account, store || library, linkProjectId);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setLinkMode("offline");
+              setWorkError(err.message || FAILED);
+            } finally {
+              setRefreshing(false);
+            }
+          }}
+          projectId={linkProjectId}
+          refreshing={refreshing}
+          showProject={linkProjectId == null}
+        />
+      ) : null}
       {phase === "find" && account ? (
         <FindScreen
           account={account}
@@ -4308,7 +4451,7 @@ const STATUS_OPTIONS = [
   { id: "cancelled", title: "Cancelled" },
 ];
 const PRIORITY_OPTIONS = [
-  { id: "p1", title: "P1 — Blocker" },
+  { id: "p1", title: "P1 — Highest" },
   { id: "p2", title: "P2 — Critical" },
   { id: "p3", title: "P3 — Major" },
   { id: "p4", title: "P4 — Minor" },
@@ -4591,13 +4734,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
       />
       <Dropdown label="Sprint" value={sprintId} options={assignableSprints(sprints)} onChange={setSprintId} />
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
-      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
-      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
-      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
-      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
-      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
-      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -4606,6 +4743,12 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         onChange={setLocation}
         placeholder="Where will this happen?"
       />
+      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
+      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
+      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
+      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
+      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
+      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <PrimaryButton label="Create issue" onPress={file} disabled={busy || submitting} />
     </ScrollView>
@@ -5095,13 +5238,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
         />
       ))}
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
-      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
-      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
-      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
-      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
-      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
-      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -5110,6 +5247,12 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
         onChange={setLocation}
         placeholder="Where will this happen?"
       />
+      <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
+      <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
+      <Field label="Time spent" value={spent} onChange={setSpent} placeholder="30m" />
+      <MoneyField label="Planned value (PV)" value={plannedValue} onChange={setPlannedValue} currency={currency} />
+      <MoneyField label="Earned value (EV)" value={earnedValue} onChange={setEarnedValue} currency={currency} />
+      <MoneyField label="Actual cost (AC)" value={actualCost} onChange={setActualCost} currency={currency} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <PrimaryButton label="Save" onPress={save} disabled={false} />
     </View>
@@ -5865,6 +6008,125 @@ function WbsBranch({ nodes, onOpen }) {
         </View>
       ))}
     </View>
+  );
+}
+
+function LinkLine({ edge }) {
+  const dx = edge.x2 - edge.x1;
+  const dy = edge.y2 - edge.y1;
+  const length = Math.max(Math.hypot(dx, dy), 1);
+  const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+  const color = edge.kind === "parent" ? "#5C6B76" : "#0068B0";
+  return (
+    <View pointerEvents="none">
+      <View
+        style={{
+          position: "absolute",
+          left: (edge.x1 + edge.x2) / 2 - length / 2,
+          top: (edge.y1 + edge.y2) / 2 - 1,
+          width: length,
+          height: edge.kind === "relates_to" ? 0 : 2,
+          backgroundColor: edge.kind === "relates_to" ? "transparent" : color,
+          borderTopWidth: edge.kind === "relates_to" ? 2 : 0,
+          borderStyle: edge.kind === "relates_to" ? "dashed" : "solid",
+          borderTopColor: color,
+          transform: [{ rotate: `${angle}deg` }],
+        }}
+      />
+      {edge.kind === "blocks" ? (
+        <View
+          style={{
+            position: "absolute",
+            left: edge.x2 - 4,
+            top: edge.y2 - 4,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: color,
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function LinksScreen({
+  chart,
+  busy,
+  error,
+  filter,
+  filterChoices,
+  showProject,
+  onFilter,
+  refreshing,
+  onRefresh,
+  projectId,
+  onProject,
+  onOpenIssue,
+}) {
+  const typeColor = { epic: "#0068B0", story: "#0F7A73", subtask: "#B86A00" };
+  return (
+    <ScrollView
+      contentContainerStyle={styles.workContent}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0068B0" />}
+      style={styles.work}
+    >
+      {chart ? (
+        <View style={styles.toolbarActions}>
+          <TextButton label={projectId == null ? "● Mine" : "Mine"} onPress={() => onProject(null)} disabled={busy} />
+          {chart.projects.map((project) => (
+            <TextButton
+              key={project.id}
+              label={projectId === project.id ? `● ${project.key}` : project.key}
+              onPress={() => onProject(project.id)}
+              disabled={busy}
+            />
+          ))}
+        </View>
+      ) : null}
+      <FilterBar filter={filter} choices={filterChoices} showProject={showProject} onChange={onFilter} />
+      {chart ? <Text style={styles.message}>{chart.intro}</Text> : null}
+      {chart === null && !error ? <ActivityIndicator color="#0068B0" /> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {chart && chart.banner ? <Text style={styles.message}>{chart.banner}</Text> : null}
+      {chart && chart.empty ? <Text style={styles.message}>{chart.empty}</Text> : null}
+      {chart && chart.lonely ? <Text style={styles.message}>{chart.lonely}</Text> : null}
+      {chart && chart.nodes.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator>
+          <View style={{ width: chart.width, height: chart.height }}>
+            {chart.edges.map((edge) => (
+              <LinkLine key={`${edge.kind}-${edge.text}`} edge={edge} />
+            ))}
+            {chart.nodes.map((node) => (
+              <Pressable
+                accessibilityRole="button"
+                key={node.id}
+                onPress={() => onOpenIssue(node.id)}
+                style={{
+                  position: "absolute",
+                  left: node.x,
+                  top: node.y,
+                  width: chart.nodeWidth,
+                  height: chart.nodeHeight,
+                  backgroundColor: "#FFFFFF",
+                  borderColor: typeColor[node.type] || "#0068B0",
+                  borderWidth: 1.5,
+                  borderRadius: 6,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                }}
+              >
+                <Text style={styles.issueKey}>{node.key}</Text>
+                <Text style={styles.issueTitle}>{node.shortTitle}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+      ) : null}
+      {chart && chart.edges.length ? chart.edges.map((edge) => (
+        <Text key={`line-${edge.kind}-${edge.text}`} style={styles.message}>{edge.text}</Text>
+      )) : null}
+    </ScrollView>
   );
 }
 
@@ -7469,6 +7731,7 @@ function IssueDetail({
           <DetailLine label="Assignee" value={page.assignee} />
           <DetailLine label="Reporter" value={page.reporter} />
           <DetailLine label="Labels" value={page.labels} />
+          <DetailLine label="Story points" value={page.points} />
           <DetailLine label="Sprint" value={page.sprintName || "None"} />
           <DetailLine label="Start" value={page.start} />
           <DetailLine label="Due" value={page.due} />
@@ -7476,7 +7739,6 @@ function IssueDetail({
           <DetailLine label="Estimate" value={page.estimate} />
           <DetailLine label="Remaining" value={page.remaining} />
           <DetailLine label="Time spent" value={page.spent} />
-          <DetailLine label="Story points" value={page.points} />
           <DetailLine label="Planned value (PV)" value={page.plannedValue} />
           <DetailLine label="Earned value (EV)" value={page.earnedValue} />
           <DetailLine label="Actual cost (AC)" value={page.actualCost} />
@@ -7925,6 +8187,7 @@ function TabBar({ phase, onHome, onProjects, onBoard, onFind }) {
 function Drawer({ name, label, phase, waiting, onClose, onSelect, onSignOut }) {
   const { height, width } = useWindowDimensions();
   const [helpOpen, setHelpOpen] = useState(true);
+  const [chartsOpen, setChartsOpen] = useState(true);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const swipeLeft = useRef(
@@ -7946,8 +8209,6 @@ function Drawer({ name, label, phase, waiting, onClose, onSelect, onSignOut }) {
     { id: "sprints", label: "Sprints" },
     { id: "schedules", label: "Schedules" },
     { id: "calendar", label: "Calendar" },
-    { id: "gantt", label: "Gantt" },
-    { id: "wbs", label: "WBS" },
     { id: "find", label: "Find" },
     { id: "create", label: "Create issue" },
     { id: "account", label: "Profile" },
@@ -7971,16 +8232,53 @@ function Drawer({ name, label, phase, waiting, onClose, onSelect, onSignOut }) {
           {label ? <Text style={styles.drawerLabel}>{label}</Text> : null}
         </View>
         <ScrollView style={styles.drawerList}>
-          {items.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              onPress={() => onSelect(item.id)}
-              style={[styles.drawerRow, phase === item.id ? styles.drawerRowActive : null]}
-            >
-              <Text style={[styles.drawerItem, phase === item.id ? styles.drawerItemActive : null]}>{item.label}</Text>
-            </Pressable>
-          ))}
+          {items.flatMap((item) => {
+            const row = (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                onPress={() => onSelect(item.id)}
+                style={[styles.drawerRow, phase === item.id ? styles.drawerRowActive : null]}
+              >
+                <Text style={[styles.drawerItem, phase === item.id ? styles.drawerItemActive : null]}>{item.label}</Text>
+              </Pressable>
+            );
+            if (item.id !== "calendar") {
+              return [row];
+            }
+            const charts = [
+              { id: "gantt", label: "Gantt" },
+              { id: "wbs", label: "WBS" },
+              { id: "links", label: "Dependencies" },
+            ];
+            const chartOpen = charts.some((chart) => chart.id === phase);
+            return [
+              row,
+              <Pressable
+                key="charts"
+                accessibilityLabel="Charts"
+                accessibilityRole="button"
+                onPress={() => setChartsOpen((open) => !open)}
+                style={[styles.drawerRow, chartOpen ? styles.drawerRowActive : null]}
+              >
+                <Text style={[styles.drawerItem, chartOpen ? styles.drawerItemActive : null]}>Charts</Text>
+              </Pressable>,
+              ...(chartsOpen ? charts.map((chart) => (
+                <Pressable
+                  key={chart.id}
+                  accessibilityRole="button"
+                  onPress={() => onSelect(chart.id)}
+                  style={[
+                    styles.drawerRow,
+                    styles.drawerLicense,
+                    phase === chart.id ? styles.drawerRowActive : null,
+                  ]}
+                >
+                  <Text style={[styles.drawerItem, phase === chart.id ? styles.drawerItemActive : null]}>{chart.label}</Text>
+                </Pressable>
+              )) : []),
+            ];
+          })}
         </ScrollView>
         <Pressable
           accessibilityRole="button"

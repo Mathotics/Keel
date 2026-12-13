@@ -63,6 +63,7 @@ def test_the_catalog_names_role_bundles_and_dependencies() -> None:
     assert by_permission["View projects"] == "None"
     assert by_permission["View gantt"] == "View issues"
     assert by_permission["View WBS"] == "View issues"
+    assert by_permission["View dependencies"] == "View issues"
     assert by_permission["Delete any comment"] == "Delete own comments"
 
 
