@@ -21,6 +21,7 @@
       {% if new_series %}
       <div class="keel-panel">
         <form class="keel-form keel-form--stacked" method="post" action="/web/projects/{{ project.id }}/schedules">
+          {% include "_csrf.html" %}
           {% with prefix="series", recipe=none, include_identity=true, include_type=true, include_people=true, look_ahead_label="Look-ahead N when no sprint overlaps" %}
           {% include "_series_recipe.html" %}
           {% endwith %}

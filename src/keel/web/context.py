@@ -24,6 +24,7 @@ from keel.services.identity import (
     user_for_request,
 )
 from keel.version import package_version
+from keel.web.csrf import CSRF_COOKIE
 from keel.web.markdown import render_markdown
 from keel.web.nav import NAV_COOKIE, links_for, parse_order
 
@@ -174,6 +175,7 @@ def page_context(request: Request, chrome: Chrome, **extra: Any) -> dict[str, An
         "unread_notices": chrome.unread,
         "nav_items": nav_items,
         "nav_keys": ",".join(item.key for item in nav_items),
+        "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
         **extra,
     }
     context.setdefault("find_query", "")

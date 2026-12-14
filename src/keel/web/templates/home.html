@@ -55,6 +55,7 @@
             {% if extra == "completed" %}<td>{% if item.completed_at %}{{ item.completed_at | when }}{% endif %}</td>{% endif %}
             <td>
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ item.issue.id }}/status" data-keel-autosubmit>
+                {% include "_csrf.html" %}
                 <input type="hidden" name="next" value="/"/>
                 <label class="keel-visually-hidden" for="home-{{ section }}-status-{{ item.issue.id }}">Status for {{ item.key }}</label>
                 <select id="home-{{ section }}-status-{{ item.issue.id }}" name="status">
@@ -80,6 +81,7 @@
           <span class="keel-inbox__count">{{ section_pager.window.total }}</span>
           <span class="keel-inbox__tools">
             <form class="keel-inbox__move" method="post" action="/web/home/move">
+              {% include "_csrf.html" %}
               <input type="hidden" name="item" value="{{ key }}"/>
               <input type="hidden" name="visible" value="{{ home_visible }}"/>
               <input type="hidden" name="next" value="/"/>
@@ -87,11 +89,13 @@
               <button name="direction" value="down">Down</button>
             </form>
             <form method="post" action="/web/home/hide">
+              {% include "_csrf.html" %}
               <input type="hidden" name="panel" value="{{ key }}"/>
               <input type="hidden" name="next" value="/"/>
               <button type="submit">Remove</button>
             </form>
             <form class="keel-inbox__fallback" method="post" action="/web/inbox">
+              {% include "_csrf.html" %}
               <input type="hidden" name="next" value="/"/>
               <input type="hidden" name="collapsed" value="{{ inbox_toggle(key) }}"/>
               <button type="submit">{% if key in collapsed_inbox %}Expand{% else %}Minimize{% endif %}</button>
@@ -113,6 +117,7 @@
       {% endif %}
       {% if home_hidden %}
       <form class="keel-form keel-home-add" method="post" action="/web/home/show">
+        {% include "_csrf.html" %}
         <input type="hidden" name="next" value="/"/>
         <p>
           <label for="home-add">Add a panel</label>

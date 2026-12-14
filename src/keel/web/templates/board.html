@@ -42,6 +42,7 @@
                   </p>
                   {% endif %}
                   <form class="keel-form keel-card__fallback" method="post" action="/web/issues/{{ card.issue.id }}/status">
+                    {% include "_csrf.html" %}
                     <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}"/>
                     <label>
                       <span class="keel-visually-hidden">Status for {{ card.key }}</span>
@@ -76,6 +77,7 @@
           <summary>
             <h2 class="keel-board-filters__title">Filters</h2>
             <form class="keel-board-filters__fallback" method="post" action="/web/board-filters">
+              {% include "_csrf.html" %}
               <input type="hidden" name="next" value="{{ board_return }}"/>
               <input type="hidden" name="collapsed" value="{{ board_filters_toggle }}"/>
               <button type="submit">{% if "filters" in collapsed_board_filters %}Expand{% else %}Minimize{% endif %}</button>
@@ -93,11 +95,13 @@
                 <span class="keel-board-lane__count">{{ row.count }}</span>
                 <span class="keel-board-lane__tools">
                   <form method="post" action="/web/board-lanes/hide">
+                    {% include "_csrf.html" %}
                     <input type="hidden" name="lane" value="{{ row.key }}"/>
                     <input type="hidden" name="next" value="{{ board_return }}"/>
                     <button type="submit">Remove</button>
                   </form>
                   <form class="keel-board-lane__fallback" method="post" action="/web/board-lanes">
+                    {% include "_csrf.html" %}
                     <input type="hidden" name="next" value="{{ board_return }}"/>
                     <input type="hidden" name="collapsed" value="{{ board_lane_toggle(row.key) }}"/>
                     <button type="submit">{% if row.key in collapsed_board_lanes %}Expand{% else %}Minimize{% endif %}</button>
@@ -117,6 +121,7 @@
           {% endif %}
           {% if hidden_board_lanes %}
           <form class="keel-form keel-board-add" method="post" action="/web/board-lanes/show">
+            {% include "_csrf.html" %}
             <input type="hidden" name="next" value="{{ board_return }}"/>
             <p>
               <label for="board-add-sprint">Add a sprint</label>

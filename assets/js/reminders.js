@@ -107,10 +107,10 @@
   const send = (issueId, method, path, body) => {
     fetch(`/api/v1/issues/${issueId}/reminder${path}`, {
       method,
-      headers: {
+      headers: keelCsrfHeaders({
         Accept: "application/json",
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify(body),
     }).catch(() => {});
   };

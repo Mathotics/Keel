@@ -68,6 +68,7 @@
       <div class="keel-panel">
         <h2>Project settings</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/projects/{{ project.id }}/update">
+          {% include "_csrf.html" %}
           <fieldset>
             <legend>Project</legend>
             <div class="keel-fields">
@@ -122,6 +123,7 @@
       {% if can_delete_project %}
       <form class="keel-form keel-form--danger" method="post" action="/web/projects/{{ project.id }}/delete"
             onsubmit="return confirm('Delete {{ project.key }} and every issue, sprint, comment, and dependency link in it? This cannot be undone.');">
+        {% include "_csrf.html" %}
         <button type="submit">Delete project</button>
       </form>
       {% endif %}

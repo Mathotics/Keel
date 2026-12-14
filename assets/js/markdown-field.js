@@ -201,7 +201,12 @@
     preview.textContent = "Preview…";
     const body = new FormData();
     body.set("body", textarea.value);
-    fetch("/web/markdown/preview", { method: "POST", body, credentials: "same-origin" })
+    fetch("/web/markdown/preview", {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: keelCsrfHeaders(),
+    })
       .then((response) => {
         if (!response.ok || response.headers.get("X-Keel-Markdown") !== "preview") {
           preview.textContent = "Preview is unavailable.";

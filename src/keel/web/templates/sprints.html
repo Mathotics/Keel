@@ -56,6 +56,7 @@
       <div class="keel-panel">
         <h2>Plan a sprint</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/projects/{{ project.id }}/sprints">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p>
               <label for="sprint-name">Name</label>

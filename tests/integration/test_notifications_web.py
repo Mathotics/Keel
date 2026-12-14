@@ -10,6 +10,7 @@ from keel.services import issues as issue_service
 from keel.services import notifications as notification_service
 from keel.services import projects as project_service
 from keel.services import users as user_service
+from tests.integration.conftest import KeelClient
 
 
 def _right(html: str) -> str:
@@ -345,7 +346,7 @@ def test_another_persons_field_edit_notifies_the_reporter(
         issue_id = issue.id
         session.commit()
 
-    with TestClient(app) as ada_client:
+    with KeelClient(app) as ada_client:
         signed = ada_client.post(
             "/login",
             data={"username": "Ada", "password": "tester-password"},

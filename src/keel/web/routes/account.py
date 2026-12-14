@@ -21,6 +21,7 @@ from keel.services.identity import SESSION_COOKIE, TOKEN_FLASH_COOKIE
 from keel.services.notifications import PreferenceChoice
 from keel.version import package_version
 from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
+from keel.web.csrf import attach_csrf_cookie, clear_csrf_cookie
 from keel.web.paging import DEFAULT_PAGE_SIZE, PagerRequest, one_pager, page_rows
 from keel.web.routes.reminders import profile_editor
 
@@ -75,6 +76,7 @@ def _attach_session(response: RedirectResponse, token: str, request: Request) ->
         secure=_secure(request),
         path="/",
     )
+    attach_csrf_cookie(response, request)
 
 
 def _clear_session(response: RedirectResponse, request: Request) -> None:
@@ -85,6 +87,7 @@ def _clear_session(response: RedirectResponse, request: Request) -> None:
         httponly=True,
         secure=_secure(request),
     )
+    clear_csrf_cookie(response, request)
 
 
 @router.get("/login", response_class=HTMLResponse)
