@@ -94,6 +94,15 @@ class GlobalGrant:
     direct: frozenset[Permission]
 
 
+@dataclass(frozen=True)
+class ProjectGrant:
+    user_id: int
+    username: str
+    display_name: str
+    role: RoleCode | None
+    direct: frozenset[Permission]
+
+
 def seed_catalog(session: Session) -> None:
     """Insert the catalog and refresh role bundles. Direct grants stay."""
     by_code = _permission_rows(session)
@@ -219,18 +228,27 @@ def require(access: Access, permission: Permission) -> None:
 
 
 def global_grants(session: Session) -> list[GlobalGrant]:
-    rows: list[GlobalGrant] = []
-    for person in user_service.list_users(session):
-        rows.append(
-            GlobalGrant(
-                user_id=person.id,
-                username=person.username,
-                display_name=person.display_name,
-                roles=global_roles(session, person.id),
-                direct=global_direct(session, person.id),
-            )
+    """Every person's global role and direct grants.
+
+    The reads are grouped, so another person does not add another query.
+    """
+    people = user_service.list_users(session)
+    roles_by_user = _roles_by_user(session, project_id=None)
+    direct_by_user = _direct_by_user(
+        session,
+        project_id=None,
+        allowed=GLOBAL_PERMISSIONS,
+    )
+    return [
+        GlobalGrant(
+            user_id=person.id,
+            username=person.username,
+            display_name=person.display_name,
+            roles=roles_by_user.get(person.id, frozenset()),
+            direct=direct_by_user.get(person.id, frozenset()),
         )
-    return rows
+        for person in people
+    ]
 
 
 def save_global_grant(
@@ -331,6 +349,33 @@ def project_direct(
             )
         ).all()
     )
+
+
+def project_grants(session: Session, project_id: int) -> list[ProjectGrant]:
+    """Every person's role and direct grants on one project.
+
+    The reads are grouped, so another person does not add another query.
+    """
+    people = user_service.list_users(session)
+    roles_by_user = _roles_by_user(session, project_id=project_id)
+    direct_by_user = _direct_by_user(
+        session,
+        project_id=project_id,
+        allowed=PROJECT_PERMISSIONS,
+    )
+    rows: list[ProjectGrant] = []
+    for person in people:
+        held = roles_by_user.get(person.id, frozenset())
+        rows.append(
+            ProjectGrant(
+                user_id=person.id,
+                username=person.username,
+                display_name=person.display_name,
+                role=next(iter(held)) if held else None,
+                direct=direct_by_user.get(person.id, frozenset()),
+            )
+        )
+    return rows
 
 
 def everyone_role(session: Session, project_id: int) -> RoleCode | None:
@@ -1034,6 +1079,49 @@ def _replace_everyone_direct(
         )
     session.flush()
     _forget_held(session)
+
+
+def _roles_by_user(
+    session: Session,
+    *,
+    project_id: int | None,
+) -> dict[int, frozenset[RoleCode]]:
+    scope = Scope.GLOBAL if project_id is None else Scope.PROJECT
+    statement = select(UserRole.user_id, Role.code).join(
+        Role, UserRole.role_id == Role.id
+    )
+    if project_id is None:
+        statement = statement.where(UserRole.project_id.is_(None))
+    else:
+        statement = statement.where(UserRole.project_id == project_id)
+    found: dict[int, set[RoleCode]] = {}
+    for user_id, code in session.execute(statement).all():
+        parsed = parse_role(code)
+        if parsed is not None and ROLE_SCOPE[parsed] is scope:
+            found.setdefault(user_id, set()).add(parsed)
+    return {user_id: frozenset(roles) for user_id, roles in found.items()}
+
+
+def _direct_by_user(
+    session: Session,
+    *,
+    project_id: int | None,
+    allowed: tuple[Permission, ...],
+) -> dict[int, frozenset[Permission]]:
+    statement = select(UserPermission.user_id, PermissionRow.code).join(
+        PermissionRow,
+        UserPermission.permission_id == PermissionRow.id,
+    )
+    if project_id is None:
+        statement = statement.where(UserPermission.project_id.is_(None))
+    else:
+        statement = statement.where(UserPermission.project_id == project_id)
+    found: dict[int, set[Permission]] = {}
+    for user_id, code in session.execute(statement).all():
+        parsed = parse_permission(code)
+        if parsed is not None and parsed in allowed:
+            found.setdefault(user_id, set()).add(parsed)
+    return {user_id: frozenset(grants) for user_id, grants in found.items()}
 
 
 def _project_permission_codes(codes: Sequence[str]) -> frozenset[Permission]:
