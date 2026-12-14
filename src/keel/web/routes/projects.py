@@ -94,7 +94,7 @@ def project_page(
         limit=pager.window.page_size,
         offset=pager.window.offset,
     )
-    names = {user.id: user.display_name for user in user_service.list_users(session)}
+    names = user_service.display_names(session, (issue.assignee_id for issue in issues))
     return get_templates().TemplateResponse(
         request,
         "project.html",

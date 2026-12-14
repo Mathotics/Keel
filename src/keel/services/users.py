@@ -1,5 +1,5 @@
 import getpass
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date
 
 from sqlalchemy import Select, delete, func, select
@@ -47,6 +47,20 @@ def list_users(
     return session.scalars(
         window(_users_stmt(), limit=limit, offset=offset),
     ).all()
+
+
+def display_names(
+    session: Session,
+    user_ids: Iterable[int | None],
+) -> dict[int, str]:
+    """Names for the people a page shows. Other accounts stay unread."""
+    ids = {user_id for user_id in user_ids if isinstance(user_id, int)}
+    if not ids:
+        return {}
+    rows = session.execute(
+        select(User.id, User.display_name).where(User.id.in_(ids))
+    ).all()
+    return {user_id: name for user_id, name in rows}
 
 
 def count_users(session: Session) -> int:

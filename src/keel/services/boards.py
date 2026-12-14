@@ -327,7 +327,7 @@ def _board_from_issues(
     prefix_project: bool = False,
 ) -> Board:
     by_id = projects or ({project.id: project} if project is not None else {})
-    names = {user.id: user.display_name for user in user_service.list_users(session)}
+    names = user_service.display_names(session, (issue.assignee_id for issue in found))
     counts = dependency_service.unresolved_blocker_counts(
         session,
         [issue.id for issue in found],
