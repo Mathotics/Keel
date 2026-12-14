@@ -27,6 +27,7 @@
         </form>
         {% if project %}
         <form class="keel-form keel-form--stacked" method="post" action="/web/issues" data-keel-submit-once>
+          {% include "_csrf.html" %}
           <input type="hidden" name="project_id" value="{{ project.id }}"/>
           <input type="hidden" name="client_key" value="{{ client_key }}"/>
           <fieldset>
@@ -112,6 +113,10 @@
                 <label for="issue-labels">Labels</label>
                 <input id="issue-labels" name="labels" type="text" maxlength="300" placeholder="urgent, plumbing" value="{{ draft.labels }}"/>
               </p>
+              <p>
+                <label for="issue-points">Story points</label>
+                <input id="issue-points" name="points" type="number" min="0" step="1" value="{{ draft.points }}"/>
+              </p>
             </div>
           </fieldset>
           <fieldset>
@@ -140,10 +145,6 @@
               <p>
                 <label for="issue-spent">Time spent</label>
                 <input id="issue-spent" name="spent" type="text" placeholder="2h, 90m, 1h 30m, or 1d" value="{{ draft.spent }}"/>
-              </p>
-              <p>
-                <label for="issue-points">Story points</label>
-                <input id="issue-points" name="points" type="number" min="0" step="1" value="{{ draft.points }}"/>
               </p>
             </div>
           </fieldset>

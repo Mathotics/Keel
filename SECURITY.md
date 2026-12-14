@@ -33,6 +33,19 @@ Do not publish the flaw, a proof of concept, or the report until that release is
 
 A report made to punish someone, or a report the reporter knows is false, is handled under the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Authentication audit
+
+The 2026-11-14 authentication findings are fixed. None of them is an accepted residual risk.
+
+- An Admin cannot reset or rename an Owner.
+- Password-reset links use `KEEL_PUBLIC_URL`, not the request Host header.
+- A fresh container does not start with the `keel` / `keel` password.
+- Cookie form posts are covered by KEEL-199, which is in review on its own branch.
+- A sign-in failure counts for that client address and username, and an address that tries many names is throttled. The counts are stored with the database, so a restart does not clear them.
+- Password-reset and username-lookup mail have a cooldown.
+- A phone push token is not moved to another person.
+- Only an Owner or Admin can grant or revoke Admin, and nobody can change their own global access.
+
 ## In scope
 
 - A flaw in the shipping Python server, browser scripts, or Android app that lets someone bypass sign-in, exceed their role, read or change another person's data, or run code they should not

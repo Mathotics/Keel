@@ -17,6 +17,15 @@ from keel.services import users as user_service
 from keel.services.passwords import validate_password, verify_password
 
 
+def test_display_names_loads_only_the_requested_people(session: Session) -> None:
+    ada = user_service.create_user(session, "Ada")
+    user_service.create_user(session, "Grace")
+    assert user_service.display_names(session, [ada.id, None, 999_999]) == {
+        ada.id: "Ada",
+    }
+    assert user_service.display_names(session, []) == {}
+
+
 def test_create_and_list_users(session: Session) -> None:
     user_service.create_user(session, "Ada")
     user_service.create_user(session, "Grace")

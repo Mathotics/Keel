@@ -14,6 +14,7 @@
           <span class="keel-fold__count">{{ count }}</span>
           {% endif %}
           <form class="keel-fold__fallback" method="post" action="/web/issue-panels">
+            {% include "_csrf.html" %}
             <input type="hidden" name="next" value="/issues/{{ issue_key }}"/>
             <input type="hidden" name="collapsed" value="{{ issue_panel_toggle(key) }}"/>
             <button type="submit">{% if key in collapsed_issue_panels %}Expand{% else %}Minimize{% endif %}</button>
@@ -29,6 +30,7 @@
       {% endif %}
 
       <form class="keel-form keel-form--inline keel-title-field" method="post" action="/web/issues/{{ issue.id }}/title" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+        {% include "_csrf.html" %}
         <label class="keel-visually-hidden" for="issue-title">Title</label>
         <input id="issue-title" name="title" type="text" maxlength="300" value="{{ issue.title }}" required/>
         <button class="keel-autosubmit__fallback" type="submit">Save</button>
@@ -58,6 +60,7 @@
           <dt>Type</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/type" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <label class="keel-visually-hidden" for="issue-type">Type</label>
               <select class="keel-type-select" id="issue-type" name="type" data-type="{{ issue.type.value }}">
                 {% for value in issue_types %}
@@ -72,6 +75,7 @@
           <dt>Status</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/status" data-keel-autosubmit{% if not can_update_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <input type="hidden" name="next" value="/issues/{{ issue_key }}"/>
               <label class="keel-visually-hidden" for="issue-status">Status</label>
               <select id="issue-status" name="status">
@@ -87,6 +91,7 @@
           <dt>Priority</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/priority" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <label class="keel-visually-hidden" for="issue-priority">Priority</label>
               <select id="issue-priority" name="priority">
                 {% for value in priorities %}
@@ -101,6 +106,7 @@
           <dt>Assignee</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/assignee" data-keel-autosubmit{% if not can_update_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <label class="keel-visually-hidden" for="issue-assignee">Assignee</label>
               {% with field_id="issue-assignee", query_name="assignee_query", value=assignee_label, kind="users", project_key="", exclude_id="", id_name="assignee_id", submit=true, placeholder="Unassigned" %}
               {% include "_lookup.html" %}
@@ -116,6 +122,7 @@
           <dt>Parent</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/parent" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <label class="keel-visually-hidden" for="issue-parent">Parent</label>
               {% with field_id="issue-parent", query_name="parent_query", value=parent_label, kind="issues", project_key=project.key, exclude_id=issue.id, id_name="parent_id", submit=true, placeholder="No parent" %}
               {% include "_lookup.html" %}
@@ -128,6 +135,7 @@
           <dt>Sprint</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/sprint" data-keel-autosubmit{% if not can_update_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <input type="hidden" name="next" value="/issues/{{ issue_key }}"/>
               <label class="keel-visually-hidden" for="issue-sprint">Sprint</label>
               <select id="issue-sprint" name="sprint_id">
@@ -147,6 +155,7 @@
           <dt>Dates</dt>
           <dd>
             <form class="keel-form keel-form--inline keel-dates" method="post" action="/web/issues/{{ issue.id }}/dates"{% if not series %} data-keel-autosubmit{% endif %}{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <label for="issue-start">Start date</label>
               <input id="issue-start" name="start_at" type="datetime-local" value="{{ issue.start_at | datetime_local }}" data-keel-range="start"/>
               <label for="issue-due">Due date</label>
@@ -169,6 +178,7 @@
 
       {% call issue_panel('description', 'Description') %}
       <form class="keel-form keel-form--stacked" method="post" action="/web/issues/{{ issue.id }}/description"{% if not can_edit_issue %} inert{% endif %}>
+        {% include "_csrf.html" %}
         <div class="keel-field">
           <label class="keel-visually-hidden" for="issue-description">Description</label>
           {% with field_id="issue-description", name="description", rows=6, value=issue.description, placeholder="Write a description…", controls=true %}
@@ -180,6 +190,7 @@
 
       {% call issue_panel('definition_of_done', 'Definition of Done') %}
       <form class="keel-form keel-form--stacked" method="post" action="/web/issues/{{ issue.id }}/definition-of-done"{% if not can_edit_issue %} inert{% endif %}>
+        {% include "_csrf.html" %}
         <div class="keel-field">
           <label class="keel-visually-hidden" for="issue-definition-of-done">Definition of Done</label>
           {% with field_id="issue-definition-of-done", name="definition_of_done", rows=6, value=issue.definition_of_done, placeholder="Write the definition of done…", controls=true %}
@@ -194,6 +205,7 @@
           <dt>Location</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/location" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <label class="keel-visually-hidden" for="issue-location">Location</label>
               <input id="issue-location" name="location" type="text" maxlength="300" value="{{ issue.location }}" placeholder="Where will this happen?"/>
               <button class="keel-autosubmit__fallback" type="submit">Save</button>
@@ -208,6 +220,7 @@
             <dt>Estimate</dt>
             <dd>
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/estimate" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="issue-estimate">Estimate</label>
                 <input id="issue-estimate" name="estimate" type="text" value="{{ issue.estimate_minutes | duration }}" placeholder="2h, 90m, 1h 30m, or 1d"/>
                 <button class="keel-autosubmit__fallback" type="submit">Save</button>
@@ -218,6 +231,7 @@
             <dt>Remaining</dt>
             <dd>
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/remaining" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="issue-remaining">Remaining</label>
                 <input id="issue-remaining" name="remaining" type="text" value="{{ issue.remaining_minutes | duration }}" placeholder="2h, 90m, 1h 30m, or 1d"/>
                 <button class="keel-autosubmit__fallback" type="submit">Save</button>
@@ -228,18 +242,9 @@
             <dt>Time spent</dt>
             <dd>
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/spent" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="issue-spent">Time spent</label>
                 <input id="issue-spent" name="spent" type="text" value="{{ issue.spent_minutes | duration }}" placeholder="2h, 90m, 1h 30m, or 1d"/>
-                <button class="keel-autosubmit__fallback" type="submit">Save</button>
-              </form>
-            </dd>
-          </div>
-          <div class="keel-fact">
-            <dt>Story points</dt>
-            <dd>
-              <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/points" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
-                <label class="keel-visually-hidden" for="issue-points">Story points</label>
-                <input id="issue-points" name="points" type="number" min="0" step="1" value="{{ issue.story_points if issue.story_points is not none else '' }}"/>
                 <button class="keel-autosubmit__fallback" type="submit">Save</button>
               </form>
             </dd>
@@ -249,12 +254,26 @@
         <p class="keel-rollup keel-fact-group__note">Including descendants: {{ rollup.estimate_minutes | duration or "none" }} estimate, {{ rollup.remaining_minutes | duration or "none" }} remaining, {{ rollup.spent_minutes | duration or "none" }} time spent. {{ rollup.progress_sentence() }}.</p>
         {% endif %}
       </div>
+      <dl class="keel-facts">
+        <div class="keel-fact">
+          <dt>Story points</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/points" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-points">Story points</label>
+              <input id="issue-points" name="points" type="number" min="0" step="1" value="{{ issue.story_points if issue.story_points is not none else '' }}"/>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+      </dl>
       <div class="keel-fact-group keel-fact-group--cost">
         <dl class="keel-facts">
           <div class="keel-fact">
             <dt>Planned value (PV)</dt>
             <dd>
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/planned-value" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="issue-planned-value">Planned value</label>
                 <input id="issue-planned-value" name="planned_value" type="text" inputmode="decimal" value="{{ issue.planned_value_cents | money(project.currency) }}" data-keel-money data-currency-code="{{ project.currency }}" data-currency-symbol="{{ project.currency | currency_symbol }}"/>
                 <button class="keel-autosubmit__fallback" type="submit">Save</button>
@@ -265,6 +284,7 @@
             <dt>Earned value (EV)</dt>
             <dd>
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/earned-value" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="issue-earned-value">Earned value</label>
                 <input id="issue-earned-value" name="earned_value" type="text" inputmode="decimal" value="{{ issue.earned_value_cents | money(project.currency) }}" data-keel-money data-currency-code="{{ project.currency }}" data-currency-symbol="{{ project.currency | currency_symbol }}"/>
                 <button class="keel-autosubmit__fallback" type="submit">Save</button>
@@ -275,6 +295,7 @@
             <dt>Actual cost (AC)</dt>
             <dd>
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/actual-cost" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+                {% include "_csrf.html" %}
                 <label class="keel-visually-hidden" for="issue-actual-cost">Actual cost</label>
                 <input id="issue-actual-cost" name="actual_cost" type="text" inputmode="decimal" value="{{ issue.actual_cost_cents | money(project.currency) }}" data-keel-money data-currency-code="{{ project.currency }}" data-currency-symbol="{{ project.currency | currency_symbol }}"/>
                 <button class="keel-autosubmit__fallback" type="submit">Save</button>
@@ -320,6 +341,7 @@
               <li>
                 <span class="keel-chip keel-label">{{ item.name }}</span>
                 <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/labels/{{ item.id }}/delete"{% if not can_edit_issue %} inert{% endif %}>
+                  {% include "_csrf.html" %}
                   <button type="submit">Remove</button>
                 </form>
               </li>
@@ -328,6 +350,7 @@
               {% endfor %}
             </ul>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/labels"{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
               <label class="keel-visually-hidden" for="issue-label">Add label</label>
               <input id="issue-label" name="name" type="text" maxlength="40" list="issue-label-suggestions" placeholder="urgent" required/>
               <datalist id="issue-label-suggestions">
@@ -387,6 +410,7 @@
           {% endif %}
           {% if series %}
           <form class="keel-form keel-form--stacked" method="post" action="/web/issues/{{ issue.id }}/series">
+            {% include "_csrf.html" %}
             {% with prefix="series", recipe=recipe, include_apply=true, include_identity=true, include_type=false, include_people=false, look_ahead_label="Look-ahead N" %}
             {% include "_series_recipe.html" %}
             {% endwith %}
@@ -398,6 +422,7 @@
           </form>
           {% if child_type %}
           <form class="keel-form keel-form--stacked" method="post" action="/web/issues/{{ issue.id }}/series-item">
+            {% include "_csrf.html" %}
             <fieldset>
               <legend>Add an item under this issue</legend>
               <p class="keel-note">This occurrence adds it only here. This and all future, and the entire series, add a repeating item. Closed copies stay as they are.</p>
@@ -468,6 +493,7 @@
           {% endif %}
           {% if series_item %}
           <form class="keel-form keel-form--stacked" method="post" action="/web/issues/{{ issue.id }}/series-item/remove">
+            {% include "_csrf.html" %}
             <fieldset>
               <legend>Remove this item</legend>
               <p class="keel-note">This occurrence removes it only here. This and all future, and the entire series, take it off the recipe and off open copies. Closed copies stay as they are.</p>
@@ -485,6 +511,7 @@
           {% endif %}
           {% else %}
           <form class="keel-form keel-form--stacked" method="post" action="/web/issues/{{ issue.id }}/repeat">
+            {% include "_csrf.html" %}
             {% with prefix="repeat", recipe=none, look_ahead_label="Look-ahead N" %}
             {% include "_series_recipe.html" %}
             {% endwith %}
@@ -520,6 +547,7 @@
       </div>
       {% if child_type %}
       <form class="keel-form" method="post" action="/web/issues/{{ issue.id }}/children" data-keel-submit-once{% if not can_edit_issue %} inert{% endif %}>
+        {% include "_csrf.html" %}
         <input type="hidden" name="client_key" value="{{ client_key }}"/>
         <label class="keel-visually-hidden" for="issue-child-title">{{ child_type | label }} title</label>
         <input id="issue-child-title" name="title" type="text" maxlength="300" required placeholder="What needs doing?"/>
@@ -546,6 +574,7 @@
             <td>
               {% if can_manage_dependencies %}
               <form class="keel-form keel-form--inline" method="post" action="/web/dependencies/{{ link.id }}/delete">
+                {% include "_csrf.html" %}
                 <input type="hidden" name="next" value="/issues/{{ issue_key }}"/>
                 <button type="submit">Remove</button>
               </form>
@@ -575,6 +604,7 @@
             <td>
               {% if can_manage_dependencies %}
               <form class="keel-form keel-form--inline" method="post" action="/web/dependencies/{{ link.id }}/delete">
+                {% include "_csrf.html" %}
                 <input type="hidden" name="next" value="/issues/{{ issue_key }}"/>
                 <button type="submit">Remove</button>
               </form>
@@ -604,6 +634,7 @@
             <td>
               {% if can_manage_dependencies %}
               <form class="keel-form keel-form--inline" method="post" action="/web/dependencies/{{ link.id }}/delete">
+                {% include "_csrf.html" %}
                 <input type="hidden" name="next" value="/issues/{{ issue_key }}"/>
                 <button type="submit">Remove</button>
               </form>
@@ -619,6 +650,7 @@
 
       {% if can_manage_dependencies %}
       <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/dependencies">
+        {% include "_csrf.html" %}
         <p>This issue</p>
         <label>
           <span class="keel-visually-hidden">Relation</span>
@@ -655,6 +687,7 @@
         <div class="keel-comment__body keel-markdown">{{ comment.body | markdown }}</div>
         {% if comment.can_delete %}
         <form class="keel-form keel-form--inline" method="post" action="/web/comments/{{ comment.id }}/delete">
+          {% include "_csrf.html" %}
           <input type="hidden" name="next" value="/issues/{{ issue_key }}"/>
           <button type="submit">Remove</button>
         </form>
@@ -666,6 +699,7 @@
       {% with pager=comments_pager %}{% include "_pager.html" %}{% endwith %}
       {% if can_comment %}
       <form class="keel-form keel-form--stacked" method="post" action="/web/issues/{{ issue.id }}/comments">
+        {% include "_csrf.html" %}
         <div class="keel-field">
           <label for="issue-comment">Comment</label>
           {% with field_id="issue-comment", name="body", rows=4, value="", required=true, placeholder="Add your comment here…", controls=true, submit_label="Add comment" %}
@@ -690,6 +724,7 @@
       {% if can_delete_issue %}
       <form class="keel-form keel-form--danger" method="post" action="/web/issues/{{ issue.id }}/delete"
             onsubmit="return confirm('Delete {{ issue_key }}?{% if series and series_item %} This item is removed from this occurrence only.{% elif series %} This occurrence and its scheduled items will not come back.{% endif %}');">
+        {% include "_csrf.html" %}
         <button type="submit">Delete issue</button>
       </form>
       {% endif %}

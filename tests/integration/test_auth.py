@@ -1,5 +1,6 @@
 from urllib.parse import unquote
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.integration.conftest import TEST_PASSWORD
@@ -196,6 +197,7 @@ def test_api_login_issues_a_token_until_sign_out(anonymous_client: TestClient) -
 
 def test_api_login_locks_after_repeated_failures(
     anonymous_client: TestClient,
+    app: FastAPI,
 ) -> None:
     from keel.services.auth import reset_attempts
 
@@ -217,7 +219,8 @@ def test_api_login_locks_after_repeated_failures(
         assert locked.status_code == 429
         assert locked.json()["detail"] == "Too many attempts. Try again later."
     finally:
-        reset_attempts()
+        with app.state.session_factory() as wipe:
+            reset_attempts(wipe)
 
 
 def test_login_refuses_an_off_site_next(anonymous_client: TestClient) -> None:

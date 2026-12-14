@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
@@ -24,6 +25,7 @@ from keel.services.users import ensure_default_user
 from keel.settings import KeelSettings, get_settings
 from keel.version import package_version
 from keel.web import routes as web_routes
+from keel.web.csrf import CsrfMiddleware
 from keel.web.request_log import RequestLogMiddleware
 from keel.web.require_login import RequireLogin
 
@@ -74,17 +76,22 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
             request_log_service.enforce_retention(session, settings)
             session.commit()
 
+        def poll_once() -> None:
+            with session_factory() as session:
+                auto_sprint.advance_all(session)
+                notification_service.dispatch_due_email(session)
+                notification_service.dispatch_due_phone(session)
+                notification_service.purge_expired(session, settings)
+                request_log_service.enforce_retention(session, settings)
+                session.commit()
+
         async def poll() -> None:
             while True:
                 await asyncio.sleep(auto_sprint.POLL_SECONDS)
                 try:
-                    with session_factory() as session:
-                        auto_sprint.advance_all(session)
-                        notification_service.dispatch_due_email(session)
-                        notification_service.dispatch_due_phone(session)
-                        notification_service.purge_expired(session, settings)
-                        request_log_service.enforce_retention(session, settings)
-                        session.commit()
+                    # The poll writes, so it can wait on the SQLite lock. That
+                    # wait must not stall the event loop.
+                    await run_in_threadpool(poll_once)
                 except asyncio.CancelledError:
                     raise
                 except Exception:
@@ -120,6 +127,7 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
     )
     application.add_middleware(RequestLogMiddleware)
     application.add_middleware(RequireLogin)
+    application.add_middleware(CsrfMiddleware)
     trusted = settings.trusted_host_names()
     if trusted:
         application.add_middleware(

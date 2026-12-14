@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from keel.api.v1.deps import SessionDep
 from keel.db.models.user import utc_now
@@ -10,10 +10,17 @@ router = APIRouter(tags=["auth"])
 
 
 @router.post("/login", response_model=LoginRead)
-def login(payload: LoginCreate, session: SessionDep) -> LoginRead:
+def login(payload: LoginCreate, request: Request, session: SessionDep) -> LoginRead:
     """Check the password and issue a personal token for this device."""
+    client = request.client
+    host = "" if client is None else client.host
     try:
-        user = auth_service.authenticate(session, payload.username, payload.password)
+        user = auth_service.authenticate(
+            session,
+            payload.username,
+            payload.password,
+            client_host=host,
+        )
     except LoginRefused as exc:
         code = 429 if exc.message == LOCKED_LOGIN else 401
         raise HTTPException(status_code=code, detail=exc.message) from exc

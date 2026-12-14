@@ -14,11 +14,13 @@
 
       {% if sprint.state.value == "planned" %}
       <form class="keel-form" method="post" action="/web/sprints/{{ sprint.id }}/start">
+        {% include "_csrf.html" %}
         <button class="keel-primary" type="submit">Start sprint</button>
       </form>
       {% elif sprint.state.value == "active" %}
       <form class="keel-form" method="post" action="/web/sprints/{{ sprint.id }}/complete"
             onsubmit="return confirm('Complete this sprint? Unfinished issues move to the next planned sprint, or back to the backlog.');">
+        {% include "_csrf.html" %}
         <button class="keel-primary" type="submit">Complete sprint</button>
       </form>
       {% endif %}
@@ -56,6 +58,7 @@
       <div class="keel-panel">
         <h2>Sprint settings</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/sprints/{{ sprint.id }}/update">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p>
               <label for="sprint-name">Name</label>
@@ -83,6 +86,7 @@
       </div>
       <form class="keel-form keel-form--danger" method="post" action="/web/sprints/{{ sprint.id }}/delete"
             onsubmit="return confirm('Delete {{ sprint.name }}? Its issues return to the backlog. This cannot be undone.');">
+        {% include "_csrf.html" %}
         <button type="submit">Delete sprint</button>
       </form>
 {% endblock %}

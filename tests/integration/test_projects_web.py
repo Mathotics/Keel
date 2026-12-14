@@ -166,7 +166,11 @@ def test_the_project_page_turns_to_later_pages(
 
 
 def test_an_unknown_project_page_is_not_found(client: TestClient) -> None:
-    assert client.get("/projects/NOPE").status_code == 404
+    response = client.get("/projects/NOPE")
+
+    assert response.status_code == 404
+    assert "<h1>Not found</h1>" in response.text
+    assert "No project with key NOPE." in response.text
 
 
 def test_a_project_is_renamed_from_the_form(

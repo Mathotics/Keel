@@ -161,6 +161,33 @@ def test_a_subtask_card_links_to_its_story_parent(
     assert 'href="/issues/KEEL-1"' in card.split("keel-card__parent-link", 1)[1]
 
 
+def test_a_child_is_indented_under_its_parent(
+    client: TestClient,
+    project: Json,
+) -> None:
+    epic = client.post(
+        f"/api/v1/projects/{project['id']}/issues",
+        json={"type": "epic", "title": "Epic work"},
+    ).json()
+    client.post(
+        f"/api/v1/projects/{project['id']}/issues",
+        json={"type": "story", "title": "Later root"},
+    )
+    client.post(
+        f"/api/v1/projects/{project['id']}/issues",
+        json={"type": "story", "title": "Child story", "parent_id": epic["id"]},
+    )
+
+    page = client.get("/projects/KEEL/board", params={"by": "status"})
+    column = page.text.split('data-status="todo"', 1)[1].split("data-status=", 1)[0]
+    assert column.index("KEEL-1") < column.index("KEEL-3") < column.index("KEEL-2")
+    child = _card_html(page.text, "Child story")
+    assert 'data-depth="1"' in child
+    assert "Parent " in child
+    assert 'href="/issues/KEEL-1"' in child
+    assert "data-depth=" not in _card_html(page.text, "Later root")
+
+
 def test_the_type_filter_still_shows_a_hidden_parent(
     client: TestClient,
     project: Json,

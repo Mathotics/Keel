@@ -12,6 +12,7 @@
         <p class="keel-note">{{ grant.username }}</p>
         {% if can_manage %}
         <form class="keel-form keel-form--stacked" method="post" action="/web/access/{{ grant.user_id }}">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p>
               <label>

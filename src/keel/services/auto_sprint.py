@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from keel.db.engine import take_write_lock
 from keel.db.models import Project, Sprint
 from keel.domain.cadence import (
     MAX_SPRINT_AHEAD,
@@ -63,6 +64,7 @@ def ensure_open(
 
     A second rollover that loses the race keeps the sprint the first one opened.
     """
+    take_write_lock(session)
     try:
         with session.begin_nested():
             return _keep_open(session, project_id, today)
@@ -154,6 +156,7 @@ def delete_sprint(
 def advance_all(session: Session, today: date | None = None) -> None:
     from keel.services.request_log import suppress_change_notes
 
+    take_write_lock(session)
     today = today or date.today()
     with suppress_change_notes():
         projects = session.scalars(

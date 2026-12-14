@@ -14,17 +14,20 @@
       <p class="keel-actions">
         {% if series.state.value == "active" %}
         <form class="keel-form keel-form--inline" method="post" action="/web/schedules/{{ series.id }}/pause">
+          {% include "_csrf.html" %}
           <button type="submit">Pause</button>
         </form>
         {% endif %}
         {% if series.state.value == "paused" %}
         <form class="keel-form keel-form--inline" method="post" action="/web/schedules/{{ series.id }}/resume">
+          {% include "_csrf.html" %}
           <button class="keel-primary" type="submit">Resume</button>
         </form>
         {% endif %}
         <form class="keel-form keel-form--inline keel-form--danger" method="post"
               action="/web/schedules/{{ series.id }}/delete"
               onsubmit="return confirm('Delete this schedule? Existing issues remain. This cannot be undone.');">
+          {% include "_csrf.html" %}
           <button type="submit">Delete</button>
         </form>
       </p>
@@ -32,6 +35,7 @@
       <div class="keel-panel">
         <h2>Recipe</h2>
         <form class="keel-form keel-form--stacked" method="post" action="/web/schedules/{{ series.id }}/update">
+          {% include "_csrf.html" %}
           {% with prefix="series", recipe=series, include_identity=true, include_type=true, include_people=true, look_ahead_label="Look-ahead N when no sprint overlaps" %}
           {% include "_series_recipe.html" %}
           {% endwith %}

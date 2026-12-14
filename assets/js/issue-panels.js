@@ -16,7 +16,9 @@
     const next = window.location.pathname + window.location.search;
     fetch("/web/issue-panels", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: keelCsrfHeaders({
+        "Content-Type": "application/x-www-form-urlencoded",
+      }),
       body: new URLSearchParams({ collapsed, next }),
       redirect: "manual",
     });

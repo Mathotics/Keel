@@ -3,8 +3,8 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from keel.domain.access import RoleCode
-from keel.domain.errors import OwnerChangeDeniedError
+from keel.domain.access import Permission, RoleCode
+from keel.domain.errors import GlobalGrantDeniedError, OwnerChangeDeniedError
 from keel.services import access as access_service
 from keel.services import users as user_service
 from keel.services.access import Access
@@ -107,3 +107,78 @@ def test_an_owner_can_rename_another_owner(session: Session) -> None:
     renamed = user_service.rename_user(session, other.user_id, "Other Owner")
 
     assert renamed.display_name == "Other Owner"
+
+
+def _save(session: Session, actor: Access, user_id: int, *, admin: bool) -> None:
+    access_service.save_global_grant(
+        session,
+        actor,
+        user_id,
+        requested_owner=False,
+        requested_admin=admin,
+        requested_editor=False,
+        requested_custom=False,
+        requested_no_access=False,
+        submitted_direct=frozenset(),
+    )
+
+
+def test_only_an_owner_or_admin_can_grant_admin(session: Session) -> None:
+    owner = _person(session, "Owner", RoleCode.OWNER)
+    manager_user = user_service.create_user(
+        session,
+        "Manager",
+        "Manager",
+        "person-password-1",
+    )
+    access_service.replace_global_roles(
+        session,
+        manager_user.id,
+        frozenset({RoleCode.CUSTOM}),
+    )
+    access_service.replace_global_direct(
+        session,
+        manager_user.id,
+        frozenset(
+            {
+                Permission.DISPLAY_ADMIN_MENU,
+                Permission.VIEW_GLOBAL_RBAC,
+                Permission.MANAGE_GLOBAL_RBAC,
+            }
+        ),
+    )
+    manager = access_service.load_access(session, manager_user.id)
+    target = _person(session, "Bea", RoleCode.MEMBER)
+    assert target.user_id is not None
+    with pytest.raises(GlobalGrantDeniedError):
+        _save(session, manager, target.user_id, admin=True)
+    with pytest.raises(GlobalGrantDeniedError):
+        _save(session, manager, manager_user.id, admin=False)
+    granted = access_service.save_global_grant(
+        session,
+        owner,
+        target.user_id,
+        requested_owner=False,
+        requested_admin=True,
+        requested_editor=False,
+        requested_custom=False,
+        requested_no_access=False,
+        submitted_direct=frozenset(),
+    )
+    assert RoleCode.ADMIN in granted.roles
+    admin = access_service.load_access(session, target.user_id)
+    other = _person(session, "Cara", RoleCode.MEMBER)
+    assert other.user_id is not None
+    access_service.save_global_grant(
+        session,
+        admin,
+        other.user_id,
+        requested_owner=False,
+        requested_admin=True,
+        requested_editor=False,
+        requested_custom=False,
+        requested_no_access=False,
+        submitted_direct=frozenset(),
+    )
+    with pytest.raises(GlobalGrantDeniedError):
+        _save(session, admin, target.user_id, admin=True)

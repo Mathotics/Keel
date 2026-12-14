@@ -18,6 +18,7 @@
       {% endif %}
       <div class="keel-panel">
         <form class="keel-form keel-form--stacked" method="post" action="/forgot-username">
+          {% include "_csrf.html" %}
           <div class="keel-fields">
             <p class="keel-fields__full">
               <label for="email">Email address</label>

@@ -17,6 +17,7 @@
               data-viewer="{{ role_bundles.viewer }}"
               data-contributor="{{ role_bundles.contributor }}"
               data-project-owner="{{ role_bundles.project_owner }}">
+          {% include "_csrf.html" %}
           {% include "_project_access_fields.html" %}
           <p class="keel-form-actions"><button class="keel-primary" type="submit">Save</button></p>
         </form>
@@ -34,6 +35,7 @@
               data-viewer="{{ role_bundles.viewer }}"
               data-contributor="{{ role_bundles.contributor }}"
               data-project-owner="{{ role_bundles.project_owner }}">
+          {% include "_csrf.html" %}
           {% with grant_role=person.role, grant_direct=person.direct_codes %}
           {% include "_project_access_fields.html" %}
           {% endwith %}
