@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from keel.db.models import User
 from keel.services import auth as auth_service
 from keel.services import users as user_service
+from tests.integration.conftest import TEST_PASSWORD
 
 
 def test_the_home_page_resolves_the_caller_once(
@@ -85,3 +86,44 @@ def test_the_home_page_resolves_the_caller_once(
     assert lookups["count"] == 1
     assert listed["count"] == 0
     assert len(statements) == 14, "\n".join(statements)
+
+
+def test_a_project_page_names_the_assignee_without_listing_every_user(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    listed = {"count": 0}
+    list_people = user_service.list_users
+
+    def count_list(
+        session: Session,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> Sequence[User]:
+        listed["count"] += 1
+        return list_people(session, limit=limit, offset=offset)
+
+    monkeypatch.setattr(user_service, "list_users", count_list)
+    ada = client.post(
+        "/api/v1/users",
+        json={
+            "display_name": "Ada Lovelace",
+            "password": TEST_PASSWORD,
+            "email": "ada@example.com",
+        },
+    ).json()
+    project = client.post(
+        "/api/v1/projects",
+        json={"key": "KEEL", "name": "Keel"},
+    ).json()
+    created = client.post(
+        f"/api/v1/projects/{project['id']}/issues",
+        json={"type": "story", "title": "Named", "assignee_id": ada["id"]},
+    )
+    assert created.status_code == 201
+    listed["count"] = 0
+    page = client.get("/projects/KEEL")
+    assert page.status_code == 200
+    assert "Ada Lovelace" in page.text
+    assert listed["count"] == 0

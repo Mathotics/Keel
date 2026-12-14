@@ -19,7 +19,7 @@ Every person has a global role. A person may hold Owner and Admin together. Memb
 
 One project role per person per project, plus any direct grants.
 
-* **Viewer.** View issues, backlog, board, calendar, sprints, and schedules.
+* **Viewer.** View issues, backlog, board, calendar, gantt, WBS, sprints, and schedules.
 * **Contributor.** Viewer, plus create issues, edit issues, update issues, comment, delete own comments, and manage dependencies. Delete own comments applies only to comments that person wrote. Commenting also needs the global Create comments permission. Deleting a comment also needs the global Delete comments permission. Member holds the first and not the second, so a Member who is a Contributor can comment and cannot delete comments.
 * **Project Owner.** Every project permission.
 
@@ -37,7 +37,7 @@ The project access page is `/projects/{key}/access`. The project page links to i
 * **Display Admin menu.** Shows the Admin control in the top bar.
 * **View Log Tracker.** Requires Display Admin menu.
 * **View global RBAC page.** Requires Display Admin menu.
-* **Manage global RBAC.** Requires View global RBAC page. An Admin cannot change Owner membership.
+* **Manage global RBAC.** Requires View global RBAC page. An Admin cannot change Owner membership. Only an Owner or Admin can grant or revoke Admin. Nobody can change their own global access.
 * **View users.** The Users link under the Admin menu. It does not require Display Admin menu. When it is the only Admin item that person can open, the Admin menu still appears. `GET /api/v1/users` and `GET /api/v1/users/{user_id}` stay available to every signed-in person, including No Access, so assignee lists and the phone app can read display names. Creating, renaming, deleting, and resetting passwords still require this permission.
 * **Create users.** Requires View users. A new person is Member.
 * **Delete users.** Requires View users. A person still cannot delete their own user. Deleting an Owner follows the Owner rules above.
@@ -66,6 +66,8 @@ View:
 * **View board.** Requires View issues.
 * **View calendar.** Requires View issues.
 * **View gantt.** Requires View issues.
+* **View WBS.** Requires View issues.
+* **View dependencies.** Requires View issues.
 * **View sprints.** Does not require View issues.
 * **View schedules.** Does not require View issues.
 

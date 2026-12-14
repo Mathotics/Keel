@@ -127,9 +127,9 @@ def test_a_series_can_set_priority_for_spawned_copies(client: TestClient) -> Non
     )
     assert created.status_code == 303
     listing = client.get("/projects/HOME/schedules")
-    assert "P1 — Blocker" in listing.text
+    assert "P1 — Highest" in listing.text
     page = client.get(created.headers["location"])
-    assert '<option value="p1" selected>P1 — Blocker</option>' in page.text
+    assert '<option value="p1" selected>P1 — Highest</option>' in page.text
     series_id = int(created.headers["location"].rsplit("/", 1)[1])
     copies = client.get(f"/api/v1/projects/{project['id']}/issues").json()
     spawned = [item for item in copies if item["series_id"] == series_id]

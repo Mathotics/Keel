@@ -8,7 +8,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 ### Issue
 
-**Definition.** The single work entity. A board card, a backlog row, a calendar bar, and a Gantt row are all the same issue.
+**Definition.** The single work entity. A board card, a backlog row, a calendar bar, a Gantt row, and a WBS node are all the same issue.
 
 **Relates to.** [Project](#project), [Issue key](#issue-key), [Issue type](#issue-type), [Status](#status), [Priority](#priority), [Sprint](#sprint), [Parent](#parent), [Label](#label), [Comment](#comment), [Dependency](#dependency), [Series](#series).
 
@@ -112,11 +112,11 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 ### Priority
 
-**Definition.** A required rank on every issue, from *P1 — Blocker* down to *P5 — Trivial*. Stored as `p1` through `p5`. The default is `p4`.
+**Definition.** A required rank on every issue, from *P1 — Highest* down to *P5 — Trivial*. Stored as `p1` through `p5`. The default is `p4`.
 
 **Relates to.** [Issue](#issue), [Series](#series), [Blocked](#blocked).
 
-**How it works.** Declaration order is rank: P1 is highest, P5 is lowest. The word Blocker in the P1 label is the rank name. It does not set the *Blocked* status and it does not create a blocks link. A series stores a priority on the root and on each series item and copies it onto spawned issues. A change on an issue is a history line.
+**How it works.** Declaration order is rank: P1 is highest, P5 is lowest. The P1 label is *Highest*. That word is the rank, not a blocks link and not the *Blocked* status. A series stores a priority on the root and on each series item and copies it onto spawned issues. A change on an issue is a history line.
 
 ### Client key
 
@@ -257,6 +257,14 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 **Relates to.** [Issue](#issue), [Parent](#parent), [Dependency](#dependency), [Calendar](#calendar).
 
 **How it works.** `/gantt` is the signed-in user's issues across projects, including *Done* and *Cancelled*. `/projects/{key}/gantt` is that project's dated issues. Month is days, quarter is weeks, and year is months. A child sits under its parent when the parent is on the page. A blocks link between two rows is an arrow. A relates-to link is a dashed line. The phone app opens the same chart from its menu.
+
+### Work breakdown
+
+**Definition.** A chosen tree, one node per issue or per schedule recipe, as an outline or a box chart. Parent uses the issue parent link. Series uses the schedule recipe. Sprint, label, and assignee group the same issues.
+
+**Relates to.** [Issue](#issue), [Parent](#parent), [Epic](#epic), [Gantt](#gantt).
+
+**How it works.** `/wbs` is the signed-in user's issues across projects, including *Done* and *Cancelled*, each project above its tree. `/projects/{key}/wbs` is that project's issues. A child sits under its parent when the parent is listed. Outline numbers follow issue number within a parent. The reader chooses the facts on a node. Effort, cost, and progress roll up the issues on the page. The phone app opens the same chart from its menu.
 
 ### Start
 

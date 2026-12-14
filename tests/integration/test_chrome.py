@@ -105,8 +105,14 @@ def test_section_links_sit_beside_the_logo(client: TestClient) -> None:
         < nav.index('href="/create"')
         < nav.index('href="/board"')
         < nav.index('href="/calendar"')
+        < nav.index(">Charts<")
         < nav.index('href="/gantt"')
+        < nav.index('href="/wbs"')
     )
+    charts = nav.split('class="keel-charts"', 1)[1].split("</details>", 1)[0]
+    assert ">Gantt<" in charts
+    assert ">WBS<" in charts
+    assert "Backlog" not in charts
     assert 'href="/projects"' in nav
     assert 'href="/create"' in nav
     assert 'href="/board"' in nav

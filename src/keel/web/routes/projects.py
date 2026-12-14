@@ -16,7 +16,7 @@ from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
 from keel.web.filters import FilterRequest, filter_request
 from keel.web.guards import require_project_key
 from keel.web.paging import DEFAULT_PAGE_SIZE, PagerRequest, one_pager, page_rows
-from keel.web.routes.pages import _calendar_page, _gantt_page
+from keel.web.routes.pages import _calendar_page, _gantt_page, _links_page, _wbs_page
 
 router = APIRouter(prefix="/projects")
 
@@ -94,7 +94,7 @@ def project_page(
         limit=pager.window.page_size,
         offset=pager.window.offset,
     )
-    names = {user.id: user.display_name for user in user_service.list_users(session)}
+    names = user_service.display_names(session, (issue.assignee_id for issue in issues))
     return get_templates().TemplateResponse(
         request,
         "project.html",
@@ -211,4 +211,54 @@ def project_gantt_page(
         month_num=month_num,
         view=view,
         base=f"/projects/{project.key}/gantt",
+    )
+
+
+@router.get(
+    "/{key}/wbs",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_project_key(Permission.VIEW_WBS))],
+)
+def project_wbs_page(
+    key: str,
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    raw: Annotated[FilterRequest, Depends(filter_request)],
+) -> HTMLResponse:
+    """One project's issues, arranged as a work breakdown."""
+    project = project_service.get_project_by_key(session, key)
+    return _wbs_page(
+        request,
+        chrome,
+        session,
+        raw,
+        project=project,
+        assignee_id=None,
+        base=f"/projects/{project.key}/wbs",
+    )
+
+
+@router.get(
+    "/{key}/links",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_project_key(Permission.VIEW_LINKS))],
+)
+def project_links_page(
+    key: str,
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    raw: Annotated[FilterRequest, Depends(filter_request)],
+) -> HTMLResponse:
+    """One project's issues, with parent and dependency lines."""
+    project = project_service.get_project_by_key(session, key)
+    return _links_page(
+        request,
+        chrome,
+        session,
+        raw,
+        project=project,
+        assignee_id=None,
+        base=f"/projects/{project.key}/links",
     )

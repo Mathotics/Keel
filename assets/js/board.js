@@ -74,6 +74,65 @@
     }
   }
 
+  const nest = (list) => {
+    if (!list) {
+      return;
+    }
+    const cards = [...list.querySelectorAll(":scope > [data-issue-id]")];
+    const byId = new Map(cards.map((item) => [item.dataset.issueId, item]));
+    const children = new Map();
+    for (const item of cards) {
+      const parent = item.dataset.parentId ? byId.get(item.dataset.parentId) : null;
+      const sameSprint =
+        parent && (parent.dataset.cardSprint || "") === (item.dataset.cardSprint || "");
+      const anchor = sameSprint ? item.dataset.parentId : "";
+      const bucket = children.get(anchor) || [];
+      bucket.push(item);
+      children.set(anchor, bucket);
+    }
+    const rank = (item) => [
+      item.dataset.project || "",
+      Number(item.dataset.number || 0),
+      Number(item.dataset.issueId || 0),
+    ];
+    for (const bucket of children.values()) {
+      bucket.sort((left, right) => {
+        const a = rank(left);
+        const b = rank(right);
+        if (a[0] !== b[0]) {
+          return a[0] < b[0] ? -1 : 1;
+        }
+        return a[1] - b[1] || a[2] - b[2];
+      });
+    }
+    const seen = new Set();
+    const place = (anchor, depth) => {
+      for (const item of children.get(anchor) || []) {
+        if (seen.has(item)) {
+          continue;
+        }
+        seen.add(item);
+        if (depth) {
+          item.dataset.depth = String(depth);
+        } else {
+          delete item.dataset.depth;
+        }
+        list.appendChild(item);
+        place(item.dataset.issueId, depth + 1);
+      }
+    };
+    place("", 0);
+    for (const item of cards) {
+      if (seen.has(item)) {
+        continue;
+      }
+      seen.add(item);
+      delete item.dataset.depth;
+      list.appendChild(item);
+      place(item.dataset.issueId, 1);
+    }
+  };
+
   for (const column of board.querySelectorAll("[data-status]")) {
     column.addEventListener("dragover", (event) => {
       event.preventDefault();
@@ -96,7 +155,13 @@
         return;
       }
       const destination = column.querySelector("[data-keel-cards]");
+      if (column.dataset.sprintId !== undefined) {
+        card.dataset.cardSprint = column.dataset.sprintId;
+      }
       destination.appendChild(card);
+      const homeCards = home.querySelector("[data-keel-cards]");
+      nest(destination);
+      nest(homeCards);
       try {
         const payload = { status: column.dataset.status };
         if (column.dataset.sprintId !== undefined) {
@@ -115,7 +180,13 @@
         recount();
         clearError();
       } catch (error) {
-        home.querySelector("[data-keel-cards]").appendChild(card);
+        const homeCards = home.querySelector("[data-keel-cards]");
+        homeCards.appendChild(card);
+        if (home.dataset.sprintId !== undefined) {
+          card.dataset.cardSprint = home.dataset.sprintId;
+        }
+        nest(homeCards);
+        nest(destination);
         showError(error.message);
       }
     });

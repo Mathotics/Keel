@@ -39,6 +39,7 @@ dev = [
     "types-bleach==6.4.0.20260728",
     "types-Markdown==3.10.2.20260712",
     "isort==9.0.1",
+    "import-linter==2.17",
     "pytest-cov==6.2.1",
     "pip-audit==2.10.1",
     "bandit==1.9.4",
@@ -144,6 +145,10 @@ cmd = "isort --check-only --diff src tests"
 [tool.poe.tasks.isort-check.env]
 PYTHONUTF8 = "1"
 
+[tool.poe.tasks.lint-imports]
+help = "Check that Keel layers import only downward"
+cmd = "lint-imports"
+
 [tool.poe.tasks.mypy]
 help = "Type-check with mypy"
 cmd = "mypy"
@@ -191,3 +196,27 @@ cmd = "python scripts/code_scan.py phone"
 [tool.poe.tasks.check]
 help = "Run pre-commit hooks, then the full test suite at 90% coverage"
 sequence = ["pre-commit", "test"]
+
+[tool.importlinter]
+root_packages = ["keel"]
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Keel layers"
+type = "layers"
+containers = ["keel"]
+exhaustive = true
+layers = [
+    "app | __main__",
+    "cli | api",
+    "web",
+    "services | schemas",
+    "db",
+    "settings",
+    "paths | version | domain",
+]
+ignore_imports = [
+    "keel.services.reminders -> keel.schemas.reminder",
+    "keel.schemas.series -> keel.services.series",
+]
+broken_contract_guidance = "Keep dependencies pointing downward. The domain stays free of other Keel modules. See docs/design/module-layout.md."
