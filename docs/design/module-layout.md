@@ -16,6 +16,7 @@ src/keel/
   __main__.py
   app.py                application factory, routers, static mount, startup checks
   cli.py                serve, db upgrade, db revision
+  serve_lock.py         exclusive lock so one process serves a database file
   settings.py           KeelSettings
   paths.py              assets, license, templates, data directory
   version.py            package_version

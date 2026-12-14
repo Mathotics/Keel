@@ -213,7 +213,7 @@ layers = [
     "services | schemas",
     "db",
     "settings",
-    "paths | version | domain",
+    "paths | version | domain | serve_lock",
 ]
 ignore_imports = [
     "keel.services.reminders -> keel.schemas.reminder",
