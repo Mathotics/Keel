@@ -18,7 +18,6 @@ from keel.domain.access import (
 from keel.domain.errors import DomainError, PermissionDeniedError
 from keel.services import access as access_service
 from keel.services import projects as project_service
-from keel.services import users as user_service
 from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
 from keel.web.forbid import forbidden_page
 
@@ -86,23 +85,13 @@ def project_access_page(
     shared_role = access_service.everyone_role(session, project.id)
     people = [
         _PersonGrant(
-            user_id=person.id,
-            username=person.username,
-            display_name=person.display_name,
-            role=(
-                held.value
-                if (held := access_service.project_role(session, person.id, project.id))
-                is not None
-                else ""
-            ),
-            direct_codes=frozenset(
-                permission.value
-                for permission in access_service.project_direct(
-                    session, person.id, project.id
-                )
-            ),
+            user_id=grant.user_id,
+            username=grant.username,
+            display_name=grant.display_name,
+            role="" if grant.role is None else grant.role.value,
+            direct_codes=frozenset(permission.value for permission in grant.direct),
         )
-        for person in user_service.list_users(session)
+        for grant in access_service.project_grants(session, project.id)
     ]
     return get_templates().TemplateResponse(
         request,

@@ -13,10 +13,8 @@ def _configure_sqlite(dbapi_connection: Any, _record: Any) -> None:
     """SQLite ignores foreign keys unless each connection opts in."""
     if not isinstance(dbapi_connection, sqlite3.Connection):
         return
-    # pysqlite's own BEGIN is deferred. Two deferred transactions each take a
-    # shared lock and then neither can commit, so the busy timeout fires and
-    # the loser raises "database is locked". Leaving the driver in autocommit
-    # lets the begin listener open the write lock before any read.
+    # Leaving the driver in autocommit hands BEGIN to the begin listener, which
+    # chooses between a deferred begin and BEGIN IMMEDIATE.
     dbapi_connection.isolation_level = None
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
@@ -66,9 +64,31 @@ def ensure_database_directory(url: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
 
 
-def _begin_immediate(connection: Any) -> None:
-    """Take the write lock at the start of the transaction."""
-    connection.exec_driver_sql("BEGIN IMMEDIATE")
+WRITE_LOCK = "keel_write_lock"
+
+
+def _begin(connection: Any) -> None:
+    """Defer locking unless the transaction asked for the write lock.
+
+    A deferred transaction that reads and then writes fails at once with
+    "database is locked" when another writer committed after its read. A
+    transaction that will write therefore takes the lock up front. A read
+    must not, or every request waits on the one write lock.
+    """
+    if connection.get_execution_options().get(WRITE_LOCK):
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    else:
+        connection.exec_driver_sql("BEGIN")
+
+
+def take_write_lock(session: Session) -> None:
+    """Open the session's transaction with the write lock.
+
+    Call before the first query. A transaction that is already open keeps the
+    lock it has.
+    """
+    if not session.in_transaction():
+        session.connection(execution_options={WRITE_LOCK: True})
 
 
 def create_db_engine(url: str) -> Engine:
@@ -79,7 +99,7 @@ def create_db_engine(url: str) -> Engine:
         kwargs["connect_args"] = {"check_same_thread": False}
     engine = create_engine(url, **kwargs)
     event.listen(engine, "connect", _configure_sqlite)
-    event.listen(engine, "begin", _begin_immediate)
+    event.listen(engine, "begin", _begin)
     return engine
 
 

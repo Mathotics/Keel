@@ -178,3 +178,27 @@ test("a shared status and project filter keeps every column", () => {
   assert.deepEqual(keys, ["KEEL-9"]);
   assert.equal(view.columns.length, 6);
 });
+
+test("nests descendants in one sprint and leaves another sprint as a root", () => {
+  const epic = issue({ id: 1, key: "KEEL-1", number: 1, title: "Epic", type: "epic" });
+  const other = issue({ id: 2, key: "KEEL-2", number: 2, title: "Other" });
+  const child = issue({ id: 3, key: "KEEL-3", number: 3, title: "Child", parent_id: 1 });
+  const away = issue({
+    id: 4,
+    key: "KEEL-4",
+    number: 4,
+    title: "Away",
+    parent_id: 1,
+    sprint_id: 2,
+  });
+  const view = boardView({
+    library: library([epic, other, child, away]),
+    boards: [boardFor(3, [epic, other, child, away])],
+    projectId: 3,
+  });
+  const cards = view.columns[0].cards;
+  assert.deepEqual(cards.map((card) => card.key), ["KEEL-1", "KEEL-3", "KEEL-2", "KEEL-4"]);
+  assert.deepEqual(cards.map((card) => card.depth), [0, 1, 0, 0]);
+  assert.equal(cards[1].parentKey, "KEEL-1");
+  assert.equal(cards[3].parentKey, "KEEL-1");
+});

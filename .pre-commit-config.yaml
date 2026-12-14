@@ -45,6 +45,12 @@ repos:
         pass_filenames: false
   - repo: local
     hooks:
+      - id: import-linter
+        name: import linter
+        language: system
+        entry: lint-imports
+        pass_filenames: false
+        files: '^(src/keel/.+\.py|pyproject\.toml)$'
       - id: scan-python
         name: Python server security scan
         language: system

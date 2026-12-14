@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}WBS{% endblock %}
+{% block scripts %}
+{{ super() }}
+    <script src="/assets/js/wbs.js" defer></script>
+{% endblock %}
+{% block main %}
+      <h1>WBS</h1>
+      {% if error %}
+      <p class="keel-error" role="alert">{{ error }}</p>
+      {% endif %}
+      {% include "_filters.html" %}
+      {% macro carry(href, query) -%}
+        {%- if query -%}{{ href ~ ('&' if '?' in href else '?') ~ query }}{%- else -%}{{ href }}{%- endif -%}
+      {%- endmacro %}
+      <nav class="keel-tabs" aria-label="Breakdown">
+        {% for mode in wbs.breakdowns %}
+        <a class="keel-tabs__tab" href="{{ carry(mode.href, bar.query) }}"{% if mode.on %} aria-current="page"{% endif %}>{{ mode.label }}</a>
+        {% endfor %}
+      </nav>
+      <nav class="keel-tabs" aria-label="Layout">
+        <a class="keel-tabs__tab" href="{{ carry(wbs.outline_href, bar.query) }}"{% if wbs.layout == "outline" %} aria-current="page"{% endif %}>Outline</a>
+        <a class="keel-tabs__tab" href="{{ carry(wbs.chart_href, bar.query) }}"{% if wbs.layout == "chart" %} aria-current="page"{% endif %}>Chart</a>
+      </nav>
+      <p class="keel-lede">{{ wbs.intro }}</p>
+      <form class="keel-wbs-fields" method="get" action="{{ wbs.base }}">
+        {% if wbs.breakdown != "parent" %}
+        <input type="hidden" name="by" value="{{ wbs.breakdown }}"/>
+        {% endif %}
+        {% if wbs.layout == "chart" %}
+        <input type="hidden" name="layout" value="chart"/>
+        {% endif %}
+        <input type="hidden" name="fields" value="1"/>
+        <fieldset>
+          <legend>Show</legend>
+          {% for choice in wbs.choices %}
+          <label>
+            <input type="checkbox" name="show" value="{{ choice.key }}"{% if choice.on %} checked{% endif %}/>
+            {{ choice.label }}
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% for name, value in bar.fields %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}"/>
+        {% endfor %}
+        <button class="keel-button" type="submit">Apply</button>
+      </form>
+      <div class="keel-wbs-tools" data-keel-wbs-tools hidden>
+        <button class="keel-button" type="button" data-keel-wbs-expand>Expand all</button>
+        <button class="keel-button" type="button" data-keel-wbs-collapse>Collapse all</button>
+        {% if wbs.layout == "chart" %}
+        <button class="keel-button" type="button" data-keel-wbs-zoom="in">Zoom in</button>
+        <button class="keel-button" type="button" data-keel-wbs-zoom="out">Zoom out</button>
+        <button class="keel-button" type="button" data-keel-wbs-zoom="reset">Reset zoom</button>
+        {% endif %}
+      </div>
+      {% if wbs.empty %}
+      <p class="keel-lede">{{ wbs.empty_note }}</p>
+      {% endif %}
+      {% macro node_body(node) -%}
+        <span class="keel-wbs__code">{{ node.code }}</span>
+        {% if node.key %}
+        {% if node.href %}
+        <a class="keel-wbs__key" href="{{ node.href }}">{{ node.key }}</a>
+        {% else %}
+        <span class="keel-wbs__key">{{ node.key }}</span>
+        {% endif %}
+        {% endif %}
+        {% if node.title %}
+        <span class="keel-wbs__title">{{ node.title }}</span>
+        {% endif %}
+        {% for fact in node.facts %}
+        <span class="keel-wbs__fact"><span class="keel-wbs__fact-label">{{ fact.label }}</span> {{ fact.value }}</span>
+        {% endfor %}
+      {%- endmacro %}
+      {% macro nodes(items) -%}
+        <ul class="keel-wbs__tree">
+          {% for node in items %}
+          <li>
+            {% if node.children %}
+            <details class="keel-wbs__branch" open>
+              <summary class="keel-wbs__node" data-type="{{ node.kind }}">{{ node_body(node) }}</summary>
+              {{ nodes(node.children) }}
+            </details>
+            {% else %}
+            <div class="keel-wbs__node" data-type="{{ node.kind }}">{{ node_body(node) }}</div>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      {%- endmacro %}
+      {% if wbs.nodes %}
+      <div class="keel-wbs__viewport">
+        <div class="keel-wbs keel-wbs--{{ wbs.layout }}"{% if wbs.layout == "chart" %} data-keel-wbs-chart{% endif %}>
+          {{ nodes(wbs.nodes) }}
+        </div>
+      </div>
+      {% endif %}
+{% endblock %}

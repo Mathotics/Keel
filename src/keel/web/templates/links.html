@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Dependencies{% endblock %}
+{% block main %}
+      <h1>Dependencies</h1>
+      {% if error %}
+      <p class="keel-error" role="alert">{{ error }}</p>
+      {% endif %}
+      {% include "_filters.html" %}
+      <p class="keel-lede">{{ chart.intro }}</p>
+      <ul class="keel-links__legend">
+        <li><span class="keel-links__swatch" data-kind="parent"></span> Parent</li>
+        <li><span class="keel-links__swatch" data-kind="blocks"></span> Blocks</li>
+        <li><span class="keel-links__swatch" data-kind="relates_to"></span> Relates to</li>
+      </ul>
+      {% if chart.empty %}
+      <p class="keel-lede">{{ chart.empty_note }}</p>
+      {% else %}
+      <div class="keel-links__viewport">
+        <svg class="keel-links__map" viewBox="0 0 {{ chart.width }} {{ chart.height }}" width="{{ chart.width }}" height="{{ chart.height }}" role="img" aria-label="Issue relationships">
+          <defs>
+            <marker id="keel-links-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" class="keel-links__arrow"/>
+            </marker>
+          </defs>
+          {% for edge in chart.edges %}
+          <path class="keel-links__edge" data-kind="{{ edge.kind }}" d="{{ edge.path }}"{% if edge.kind == "blocks" %} marker-end="url(#keel-links-arrow)"{% endif %}><title>{{ edge.text }}</title></path>
+          {% endfor %}
+          {% for node in chart.nodes %}
+          <a href="{{ node.href }}">
+            <rect class="keel-links__node" data-type="{{ node.type }}" x="{{ node.x }}" y="{{ node.y }}" width="{{ chart.node_width }}" height="{{ chart.node_height }}" rx="6"/>
+            <text class="keel-links__key" x="{{ node.x + 10 }}" y="{{ node.y + 26 }}">{{ node.key }}</text>
+            <text class="keel-links__title" x="{{ node.x + 10 }}" y="{{ node.y + 48 }}">{{ node.short_title }}</text>
+          </a>
+          {% endfor %}
+        </svg>
+      </div>
+      {% if chart.lonely_note %}
+      <p class="keel-lede">{{ chart.lonely_note }}</p>
+      {% endif %}
+      {% if chart.edges %}
+      <ul class="keel-links__list">
+        {% for edge in chart.edges %}
+        <li data-kind="{{ edge.kind }}">{{ edge.text }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% endif %}
+{% endblock %}

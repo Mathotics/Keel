@@ -15,7 +15,7 @@ def test_priority_rank_runs_from_blocker_to_trivial() -> None:
         "p5",
     ]
     assert INITIAL_PRIORITY is IssuePriority.P4
-    assert label(IssuePriority.P1) == "P1 — Blocker"
+    assert label(IssuePriority.P1) == "P1 — Highest"
     assert label(IssuePriority.P3) == "P3 — Major"
     assert label(IssuePriority.P4) == "P4 — Minor"
     assert label(IssuePriority.P5) == "P5 — Trivial"

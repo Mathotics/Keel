@@ -19,6 +19,25 @@ def forbidden_page(request: Request, chrome: Chrome) -> HTMLResponse:
     )
 
 
+def missing_response(request: Request, message: str) -> HTMLResponse:
+    """A signed-in page for an address that does not match a record."""
+    factory = request.app.state.session_factory
+    with factory() as session:
+        chrome = _chrome(request, session)
+        rendered = (
+            get_templates()
+            .env.get_template("missing.html")
+            .render(
+                page_context(
+                    request,
+                    chrome,
+                    missing_message=message or "That could not be found.",
+                )
+            )
+        )
+    return HTMLResponse(rendered, status_code=404)
+
+
 def forbidden_response(request: Request) -> HTMLResponse:
     """The forbidden page when a route raises instead of returning it."""
     factory = request.app.state.session_factory
