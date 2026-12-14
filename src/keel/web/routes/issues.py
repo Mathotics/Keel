@@ -266,9 +266,10 @@ def _comment_views(
     project_id: int,
     issue_id: int,
 ) -> list[dict[str, object]]:
-    names = {
-        person.id: person.display_name for person in user_service.list_users(session)
-    }
+    comments = comment_service.list_comments(session, issue_id)
+    names = user_service.display_names(
+        session, (comment.author_id for comment in comments)
+    )
     can_delete_any = access_service.holds_project(
         session, chrome.access, project_id, Permission.DELETE_ANY_COMMENTS
     )
@@ -287,7 +288,7 @@ def _comment_views(
             "can_delete": can_delete_any
             or (can_delete_own and comment.author_id == actor_id),
         }
-        for comment in comment_service.list_comments(session, issue_id)
+        for comment in comments
     ]
 
 

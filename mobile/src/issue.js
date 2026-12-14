@@ -7,7 +7,7 @@ const TYPE_LABELS = {
 };
 
 const PRIORITY_LABELS = {
-  p1: "P1 — Blocker",
+  p1: "P1 — Highest",
   p2: "P2 — Critical",
   p3: "P3 — Major",
   p4: "P4 — Minor",

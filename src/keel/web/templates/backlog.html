@@ -6,6 +6,7 @@
       {% if error %}
       <p class="keel-error" role="alert">{{ error }}</p>
       {% endif %}
+      {% include "_filters.html" %}
 
       <div class="keel-table-scroll">
       <table class="keel-table">
@@ -39,13 +40,13 @@
             <td>{% if item.issue.start_at %}{{ item.issue.start_at | when }}{% endif %}</td>
             <td>{% if item.issue.due_at %}{{ item.issue.due_at | when }}{% endif %}</td>
             <td>
-              {% if sprints %}
+              {% if schedule_sprints %}
               <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ item.issue.id }}/sprint" data-keel-autosubmit>
-                <input type="hidden" name="next" value="/projects/{{ project.key }}/backlog"/>
+                <input type="hidden" name="next" value="/projects/{{ project.key }}/backlog{% if bar.query %}?{{ bar.query }}{% endif %}"/>
                 <label class="keel-visually-hidden" for="backlog-sprint-{{ item.issue.id }}">Sprint for {{ project.key }}-{{ item.issue.number }}</label>
                 <select id="backlog-sprint-{{ item.issue.id }}" name="sprint_id">
                   <option value="" selected>Unscheduled</option>
-                  {% for sprint in sprints %}
+                  {% for sprint in schedule_sprints %}
                   <option value="{{ sprint.id }}">{{ sprint.name }} ({{ sprint.state | label }})</option>
                   {% endfor %}
                 </select>

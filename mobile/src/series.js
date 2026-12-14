@@ -9,7 +9,7 @@ const DELETED = "Schedule deleted. Existing issues remain.";
 const STATE_LABELS = { active: "Active", paused: "Paused" };
 const TYPE_LABELS = { epic: "Epic", story: "Story", subtask: "Subtask" };
 const PRIORITIES = [
-  ["p1", "P1 — Blocker"],
+  ["p1", "P1 — Highest"],
   ["p2", "P2 — Critical"],
   ["p3", "P3 — Major"],
   ["p4", "P4 — Minor"],

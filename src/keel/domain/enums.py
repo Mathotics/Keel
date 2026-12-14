@@ -102,7 +102,7 @@ _LABELS = {
     IssueType.EPIC: "Epic",
     IssueType.STORY: "Story",
     IssueType.SUBTASK: "Subtask",
-    IssuePriority.P1: "P1 — Blocker",
+    IssuePriority.P1: "P1 — Highest",
     IssuePriority.P2: "P2 — Critical",
     IssuePriority.P3: "P3 — Major",
     IssuePriority.P4: "P4 — Minor",
