@@ -42,7 +42,7 @@ The same URLs and pages serve a phone. A wide window keeps the desktop layout wi
 | `/projects/{key}/wbs` | `wbs.html` | That project's issues, whoever they are assigned to, including ones with no assignee, or that project's schedules when Series is chosen; the same breakdown choice, outline, chart, and Show form, and the same filter bar without the project filter |
 | `/create` | `create.html` | Project, type, title, priority, and the other create-time fields; comments and links wait until the issue exists. A hidden create key keeps a second post of the same form to one issue ([One create per submit](../adr/one-create-per-submit.md)) |
 | `/projects` | `projects.html` | Project list with a create form |
-| `/projects/{key}` | `project.html` | Project summary, rename, sprint cadence, sprints in advance, and delete, issue counts by status |
+| `/projects/{key}` | `project.html` | Project homepage: status counts, action buttons, README Markdown, rename, sprint cadence, sprints in advance, and delete. The issue table is not on this page ([Project README homepage](../adr/project-readme.md)) |
 | `/board` | `board.html` | Master Kanban of every project's current work; shared filter bar including project; sprint names prefixed by project key |
 | `/projects/{key}/board` | `board.html` | Kanban columns, the shared filter bar without project, optional rows per sprint, drag-and-drop |
 | `/projects/{key}/backlog` | `backlog.html` | Unscheduled unfinished issues, oldest first. The shared filter bar, without the project filter, narrows that list ([Common filtering](../adr/common-filtering.md)) |
@@ -74,6 +74,7 @@ The ordinary forms post to `/web` routes that call the same services as the JSON
 | `POST` | `/web/board-lanes/hide` | Remove a sprint row from the Kanban |
 | `POST` | `/web/board-lanes/show` | Put a removed sprint row back on the Kanban |
 | `POST` | `/web/projects` | The project list's create form |
+| `POST` | `/web/projects/{project_id}/readme` | The project homepage README |
 | `POST` | `/web/projects/{project_id}/update` | The project page's settings form |
 | `POST` | `/web/projects/{project_id}/delete` | The project page, behind a confirmation naming what goes |
 | `POST` | `/web/issues` | The Create page |
@@ -136,7 +137,7 @@ A flat table of the project's issues that have no sprint and are not closed, old
 
 The sprints page lists a project's sprints grouped by state, with a form to plan a new one. When auto-sprint is on it also shows the cadence, the next close date — the last inclusive day of the active sprint ([ADR 019](../adr/auto-sprint-cadence.md)) — and, when configured, how many upcoming sprints are kept planned ([Auto-sprint lookahead](../adr/auto-sprint-lookahead.md)). The detail page lists the sprint's issues and offers Start (when planned) or Complete (when active). Completing reports how many unfinished issues moved and where they went. An automatic rollover uses the same notice. Sprint settings — name, goal, dates — save with an ordinary button; Start and Complete are actions, not field updates. The start and end date inputs are paired so the picker cannot offer an end before the start; the service still refuses that combination if it is posted without the script.
 
-Project settings on the project page include sprint cadence: off, weekly, every 2 weeks, monthly, or every N days; sprints in advance (0–12, default 0); and a currency list of the ISO codes Keel accepts, `USD` until a project owner chooses another. Saving a cadence other than off opens a sprint immediately if the project has none active. A count greater than 0 also creates that many dated planned windows after the current one. Cost fields show that currency inside the value until someone edits the field, when only the number is shown. An edit field keeps two decimal places. A read-only total uses the currency's usual number of decimal places, dropping a fraction for a whole-unit currency. Changing the currency does not change the stored digits ([Project currency](../adr/project-currency.md)).
+The project homepage shows the README as Markdown. A person who can change project settings edits it with the shared Write / Preview editor. Board, Backlog, and the other project pages still list issues. Project settings on the project page include sprint cadence: off, weekly, every 2 weeks, monthly, or every N days; sprints in advance (0–12, default 0); and a currency list of the ISO codes Keel accepts, `USD` until a project owner chooses another. Saving a cadence other than off opens a sprint immediately if the project has none active. A count greater than 0 also creates that many dated planned windows after the current one. Cost fields show that currency inside the value until someone edits the field, when only the number is shown. An edit field keeps two decimal places. A read-only total uses the currency's usual number of decimal places, dropping a fraction for a whole-unit currency. Changing the currency does not change the stored digits ([Project currency](../adr/project-currency.md)).
 
 ## Schedules
 

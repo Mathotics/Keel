@@ -258,7 +258,10 @@ def load_project_hits(
     for project in rows:
         snippet = None
         if not _contains(project.key, needle) and not _contains(project.name, needle):
-            snippet = _snippet(project.description, needle)
+            snippet = _snippet(project.description, needle) or _snippet(
+                project.readme,
+                needle,
+            )
         hits.append(
             ProjectHit(
                 id=project.id, key=project.key, name=project.name, snippet=snippet
@@ -452,7 +455,7 @@ def _project_stmt(
         "projects.id",
         "project_search",
         needle,
-        ("key", "name", "description"),
+        ("key", "name", "description", "readme"),
     )
     if matched is None:
         pattern = _like_pattern(needle)
@@ -460,6 +463,7 @@ def _project_stmt(
             Project.key.ilike(pattern, escape="\\"),
             Project.name.ilike(pattern, escape="\\"),
             Project.description.ilike(pattern, escape="\\"),
+            Project.readme.ilike(pattern, escape="\\"),
         )
     stmt = select(Project).where(matched)
     return _limit(stmt, Project.id, allowed)

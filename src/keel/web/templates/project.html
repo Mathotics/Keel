@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_type.html" import type_chip %}
 {% block title %}{{ project.key }}{% endblock %}
 {% block main %}
       <h1>{{ project.key }} — {{ project.name }}</h1>
@@ -27,42 +26,24 @@
         {% endif %}
       </p>
 
-      <div class="keel-table-scroll">
-      <table class="keel-table">
-        <thead>
-          <tr>
-            <th>Key</th>
-            <th>Type</th>
-            <th>Priority</th>
-            <th>Title</th>
-            <th>Status</th>
-            <th>Assignee</th>
-            <th>Start</th>
-            <th>Due date</th>
-            <th>Created on</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for issue in issues %}
-          <tr>
-            <td><a href="/issues/{{ project.key }}-{{ issue.number }}">{{ project.key }}-{{ issue.number }}</a></td>
-            <td>{{ type_chip(issue.type) }}</td>
-            <td>{{ issue.priority | label }}</td>
-            <td>{{ issue.title }}</td>
-            <td>{{ issue.status | label }}</td>
-            <td>{% if issue.assignee_id %}{{ names.get(issue.assignee_id, "Unknown") }}{% else %}Unassigned{% endif %}</td>
-            <td>{% if issue.start_at %}{{ issue.start_at | when }}{% endif %}</td>
-            <td>{{ issue.due_at | when }}</td>
-            <td>{{ issue.created_at | when }}</td>
-          </tr>
-          {% else %}
-          <tr><td class="keel-empty" colspan="9">No issues yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="keel-panel">
+        <h2>README</h2>
+        {% if can_change_settings %}
+        <form class="keel-form keel-form--stacked" method="post" action="/web/projects/{{ project.id }}/readme">
+          {% include "_csrf.html" %}
+          <div class="keel-field">
+            <label class="keel-visually-hidden" for="project-readme">README</label>
+            {% with field_id="project-readme", name="readme", rows=12, value=project.readme, placeholder="Write a README…", controls=true %}
+            {% include "_markdown_field.html" %}
+            {% endwith %}
+          </div>
+        </form>
+        {% elif project.readme and project.readme.strip() %}
+        <div class="keel-markdown">{{ project.readme | markdown }}</div>
+        {% else %}
+        <p class="keel-muted">No README yet.</p>
+        {% endif %}
       </div>
-
-      {% include "_pager.html" %}
 
       {% if can_change_settings %}
       <div class="keel-panel">

@@ -48,6 +48,7 @@ flowchart LR
 ## Project management
 
 * Create, rename, and describe projects.
+* Keep a project README, separate from the short description, and show it on the project homepage in place of the issue table ([Project README homepage](../adr/project-readme.md)).
 * Keep every issue, board, sprint, and backlog scoped to exactly one project.
 * Move between multiple coexisting projects.
 

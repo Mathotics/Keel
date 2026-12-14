@@ -47,6 +47,7 @@ class Project(Base):
     key: Mapped[str] = mapped_column(String(KEY_MAX_LENGTH), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    readme: Mapped[str] = mapped_column(Text, default="", server_default="")
     # Never decremented, so a deleted issue's number is never handed out again.
     issue_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     sprint_cadence: Mapped[SprintCadence] = mapped_column(

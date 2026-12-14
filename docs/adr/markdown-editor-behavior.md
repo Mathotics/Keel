@@ -23,7 +23,7 @@ KEEL-222 asks for a quieter idle state on the fields that save with Check and Ca
 
 ### In-Scope
 
-* The shared editor on every web text field that supports Markdown. Today that is description, definition of done, and the comment composer on the issue page, and description and definition of done on Create.
+* The shared editor on every web text field that supports Markdown. Today that is description, definition of done, and the comment composer on the issue page, description and definition of done on Create, and the project README on the project homepage.
 * Write mode, Preview mode, the toolbar, save and cancel, and the no-JavaScript fallback.
 
 ### Out-of-Scope

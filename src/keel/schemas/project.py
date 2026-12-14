@@ -12,6 +12,7 @@ class ProjectCreate(BaseModel):
     key: str = Field(pattern=KEY_PATTERN)
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
+    readme: str = ""
 
 
 class ProjectUpdate(BaseModel):
@@ -19,6 +20,7 @@ class ProjectUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
+    readme: str | None = None
     sprint_cadence: SprintCadence | None = None
     sprint_cadence_days: int | None = Field(default=None, ge=1)
     sprint_ahead: int | None = Field(
@@ -36,6 +38,7 @@ class ProjectRead(BaseModel):
     key: str
     name: str
     description: str
+    readme: str
     sprint_cadence: SprintCadence
     sprint_cadence_days: int | None
     sprint_ahead: int

@@ -70,6 +70,7 @@ import {
   CADENCES,
   CURRENCIES,
   NEEDS_CONNECTION as PROJECT_OFFLINE,
+  prepareProjectReadme,
   prepareProjectUpdate,
 } from "./src/project";
 import { NO_ACTIVE_SPRINT, NO_ISSUES, NO_PROJECTS, foldedStories } from "./src/work";
@@ -111,7 +112,7 @@ import { inputWhen, prepareCreate, prepareUpdate, assignableSprints, createOpeni
 import { LOOKUP_ISSUE, LOOKUP_PERSON, LOOKUP_PROJECT, issueLabel, lookupDirty, projectLabel, suggestIssues, suggestPeople, suggestProjects } from "./src/lookup";
 import { LICENSE_TEXT } from "./src/license";
 import { formatWhen, monthCells, monthTitle, readWhen, shiftMonth, WEEKDAYS as CALENDAR_DAYS, wrapUnit } from "./src/when";
-import { formatMinutes, formatMoney, amountForEditing, amountForIdle, issueKeyParts, leaveIssuePrompt, linkEnds, projectCurrency, savedIssueId } from "./src/issue";
+import { formatMinutes, formatMoney, amountForEditing, amountForIdle, issueKeyParts, leaveIssuePrompt, linkEnds, parseMarkdown, projectCurrency, savedIssueId } from "./src/issue";
 import { claimsMenuDismiss, claimsPageBack, notePhase, releasesMenuDismiss, releasesPageBack } from "./src/swipe";
 
 const ADDRESS_KEY = "keel.serverAddress";
@@ -1626,7 +1627,7 @@ export default function App() {
       return true;
     }
     if (jump.target === "project" && jump.projectId) {
-      openSprints(jump.projectId);
+      openProjectHome(jump.projectId);
       return true;
     }
     if (jump.target === "sprint" && jump.sprintId) {
@@ -2074,13 +2075,66 @@ export default function App() {
     }
   }
 
-  async function openProjectSettings(projectId) {
+  async function openProjectHome(projectId) {
     listPhase.current = "projects";
     setSettingsProjectId(projectId);
     setSettingsProject(null);
     setSettingsLink("loading");
     setWorkError("");
     setPhase("project");
+    setRefreshing(true);
+    try {
+      const project = await read(account.origin, account.token, `/api/v1/projects/${projectId}`);
+      setSettingsProject(project);
+      setSettingsLink("online");
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return;
+      }
+      setSettingsProject(null);
+      setSettingsLink(err.status ? "error" : "offline");
+      setWorkError(err.status ? err.message || FAILED : "");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function saveProjectReadme(readme) {
+    const prepared = prepareProjectReadme(readme);
+    setBusy(true);
+    try {
+      const saved = await send(
+        account.origin,
+        account.token,
+        "PATCH",
+        `/api/v1/projects/${settingsProjectId}`,
+        prepared.body,
+      );
+      setSettingsProject(saved);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openProjectSettings(projectId) {
+    listPhase.current = "projects";
+    setSettingsProjectId(projectId);
+    setSettingsProject(null);
+    setSettingsLink("loading");
+    setWorkError("");
+    setPhase("projectSettings");
     setRefreshing(true);
     try {
       const project = await read(account.origin, account.token, `/api/v1/projects/${projectId}`);
@@ -2986,15 +3040,17 @@ export default function App() {
     if (phase === "sprint" && openSprint && openSprint.name) {
       return openSprint.name;
     }
-    if (phase === "project") {
+    if (phase === "project" || phase === "projectSettings") {
       if (settingsProject && settingsProject.key) {
-        return settingsProject.key;
+        return phase === "projectSettings"
+          ? `${settingsProject.key} settings`
+          : settingsProject.key;
       }
       const local = settingsProjectId != null && library.projects && library.projects[settingsProjectId];
       if (local) {
-        return local.key;
+        return phase === "projectSettings" ? `${local.key} settings` : local.key;
       }
-      return "Project";
+      return phase === "projectSettings" ? "Project settings" : "Project";
     }
     const titles = {
       home: "Home",
@@ -3042,6 +3098,10 @@ export default function App() {
     if (phase === "sprint") {
       listPhase.current = "sprints";
       setPhase("sprints");
+      return;
+    }
+    if (phase === "projectSettings") {
+      setPhase("project");
       return;
     }
     if (phase === "project") {
@@ -3364,8 +3424,7 @@ export default function App() {
             setPhase("issue");
           }}
           onOpenProject={(projectId) => {
-            setBoardProjectId(projectId);
-            openBoard();
+            openProjectHome(projectId);
           }}
           onProjectSettings={openProjectSettings}
           onCreate={() => {
@@ -3396,6 +3455,28 @@ export default function App() {
         />
       ) : null}
       {phase === "project" && account ? (
+        <ProjectHome
+          busy={busy}
+          error={workError}
+          link={settingsLink}
+          project={settingsProject}
+          refreshing={refreshing}
+          onBacklog={() => {
+            setBacklogProjectId(settingsProjectId);
+            openBacklog({ projectId: settingsProjectId });
+          }}
+          onBoard={() => {
+            setBoardProjectId(settingsProjectId);
+            openBoard();
+          }}
+          onRefresh={() => openProjectHome(settingsProjectId)}
+          onSave={saveProjectReadme}
+          onSchedules={() => openSchedules({ projectId: settingsProjectId })}
+          onSettings={() => openProjectSettings(settingsProjectId)}
+          onSprints={() => openSprints({ projectId: settingsProjectId })}
+        />
+      ) : null}
+      {phase === "projectSettings" && account ? (
         <ProjectSettings
           busy={busy}
           error={workError}
@@ -7051,6 +7132,106 @@ function Board({
   );
 }
 
+function ProjectHome({
+  project,
+  link,
+  busy,
+  error,
+  refreshing,
+  onSave,
+  onBoard,
+  onBacklog,
+  onSprints,
+  onSchedules,
+  onSettings,
+  onRefresh,
+}) {
+  const incomingId = project ? project.id : null;
+  const incomingReadme = project ? project.readme || "" : "";
+  const [seenId, setSeenId] = useState(incomingId);
+  const [seenReadme, setSeenReadme] = useState(incomingReadme);
+  const [readme, setReadme] = useState(incomingReadme);
+  const [editing, setEditing] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
+  if (project && (incomingId !== seenId || incomingReadme !== seenReadme)) {
+    setSeenId(incomingId);
+    setSeenReadme(incomingReadme);
+    setReadme(incomingReadme);
+    setEditing(false);
+    setFormError("");
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.workContent}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0068B0" />
+      }
+      style={styles.work}
+    >
+      {link === "loading" || (refreshing && !project) ? <ActivityIndicator color="#0068B0" /> : null}
+      {link === "offline" ? <Text style={styles.message}>{PROJECT_OFFLINE}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {project ? (
+        <View>
+          <Text style={styles.projectCardName}>{project.name}</Text>
+          <Text style={styles.projectCardMeta}>{project.key}</Text>
+          <View style={styles.homeActions}>
+            <TextButton label="Board" onPress={onBoard} disabled={busy} />
+            <TextButton label="Backlog" onPress={onBacklog} disabled={busy} />
+            <TextButton label="Sprints" onPress={onSprints} disabled={busy} />
+            <TextButton label="Schedules" onPress={onSchedules} disabled={busy} />
+            <TextButton label="Project settings" onPress={onSettings} disabled={busy} />
+          </View>
+          <Text style={styles.sectionHeading}>README</Text>
+          {editing ? (
+            <View>
+              <Field
+                label="README"
+                value={readme}
+                onChange={setReadme}
+                multiline
+                placeholder="Write a README…"
+              />
+              <Text style={styles.message}>Markdown is supported.</Text>
+              {formError ? <Text style={styles.error}>{formError}</Text> : null}
+              <PrimaryButton
+                label="Save"
+                disabled={busy}
+                onPress={async () => {
+                  setNotice("");
+                  const failure = await onSave(readme);
+                  setFormError(failure || "");
+                  if (!failure) {
+                    setEditing(false);
+                    setNotice("Saved.");
+                  }
+                }}
+              />
+              <TextButton
+                label="Cancel"
+                disabled={busy}
+                onPress={() => {
+                  setReadme(project.readme || "");
+                  setEditing(false);
+                  setFormError("");
+                }}
+              />
+            </View>
+          ) : (
+            <View>
+              <Markdown blocks={parseMarkdown(project.readme)} empty="No README yet." />
+              {notice ? <Text style={[styles.message, styles.ok]}>{notice}</Text> : null}
+              <TextButton label="Edit README" onPress={() => setEditing(true)} disabled={busy} />
+            </View>
+          )}
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
 function ProjectSettings({ project, link, busy, error, refreshing, onSave, onDelete }) {
   const [name, setName] = useState(project ? project.name : "");
   const [description, setDescription] = useState(project ? project.description || "" : "");
@@ -9555,6 +9736,12 @@ const styles = StyleSheet.create({
     color: "#9A3412",
     fontSize: 16,
     fontWeight: "700",
+  },
+  homeActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 12,
   },
   projectCard: {
     alignItems: "center",

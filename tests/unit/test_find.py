@@ -187,6 +187,15 @@ def test_the_list_caps_each_kind(session: Session) -> None:
     assert outcome.issues_more is True
 
 
+def test_project_readme_matches_when_description_does_not(session: Session) -> None:
+    owner = project(session, "KEEL", "Keel")
+    project_service.update_project(session, owner.id, readme="holds a lantern")
+    outcome = find_service.find(session, "lantern")
+    assert isinstance(outcome, FindResults)
+    assert [hit.key for hit in outcome.projects] == ["KEEL"]
+    assert outcome.projects[0].snippet is not None
+
+
 def test_project_description_and_sprint_goal_match(session: Session) -> None:
     owner = project(session, "KEEL", "Keel")
     project_service.update_project(session, owner.id, description="holds a gadget")

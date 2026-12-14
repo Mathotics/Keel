@@ -33,6 +33,7 @@ def create_project(
         payload.key,
         payload.name,
         payload.description,
+        payload.readme,
     )
     if acting is not None:
         access_service.set_project_role(
@@ -69,6 +70,7 @@ def update_project(
         project_id,
         payload.name,
         payload.description,
+        readme=payload.readme if "readme" in supplied else None,
         sprint_cadence=(
             payload.sprint_cadence
             if "sprint_cadence" in supplied

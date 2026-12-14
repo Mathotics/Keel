@@ -543,6 +543,28 @@ def create_project(
 
 
 @router.post(
+    "/projects/{project_id}/readme",
+    dependencies=[Depends(guard_project_page(Permission.CHANGE_PROJECT_SETTINGS))],
+)
+def update_project_readme(
+    session: SessionDep,
+    project_id: int,
+    readme: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    try:
+        project = project_service.update_project(
+            session,
+            project_id,
+            readme=readme,
+        )
+    except DomainError as exc:
+        session.rollback()
+        key = project_service.get_project(session, project_id).key
+        return _back(f"/projects/{key}", exc.message)
+    return _back(f"/projects/{project.key}")
+
+
+@router.post(
     "/projects/{project_id}/update",
     dependencies=[Depends(guard_project_page(Permission.CHANGE_PROJECT_SETTINGS))],
 )

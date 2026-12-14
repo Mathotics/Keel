@@ -1,7 +1,12 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-const { prepareProjectUpdate } = require("./project");
+const { prepareProjectReadme, prepareProjectUpdate } = require("./project");
+
+test("a project README is trimmed before it is sent", () => {
+  assert.deepEqual(prepareProjectReadme("  # Hello  ").body, { readme: "# Hello" });
+  assert.deepEqual(prepareProjectReadme("").body, { readme: "" });
+});
 
 test("a project update keeps the key off the body and sends cadence", () => {
   const prepared = prepareProjectUpdate({

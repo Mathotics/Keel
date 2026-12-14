@@ -46,6 +46,7 @@ def create_project(
     key: str,
     name: str,
     description: str = "",
+    readme: str = "",
 ) -> Project:
     """Creates the project and its one board together, per ADR 013."""
     clean_key = _clean_key(key)
@@ -54,6 +55,7 @@ def create_project(
         key=clean_key,
         name=_clean_name(name),
         description=description.strip(),
+        readme=readme.strip(),
     )
     session.add(project)
     session.flush()
@@ -67,6 +69,7 @@ def update_project(
     project_id: int,
     name: str | None = None,
     description: str | None = None,
+    readme: str | None = None,
     sprint_cadence: SprintCadence | object = UNSET,
     sprint_cadence_days: int | None | object = UNSET,
     sprint_ahead: int | object = UNSET,
@@ -84,6 +87,8 @@ def update_project(
         project.name = _clean_name(name)
     if description is not None:
         project.description = description.strip()
+    if readme is not None:
+        project.readme = readme.strip()
     if chosen is not None:
         project.currency = chosen
     from keel.services import auto_sprint

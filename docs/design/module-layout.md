@@ -104,7 +104,7 @@ src/keel/
     __init__.py
     context.py          shared template context and chrome dependency
     request_log.py      records each signed-in request after the response
-    markdown.py         Markdown to sanitized HTML for issue notes
+    markdown.py         Markdown to sanitized HTML for issue notes and a project README
     nav.py              top-bar section order (cookie, not a user row)
     inbox.py            collapsed home sections (cookie, not a user row)
     routes/

@@ -44,7 +44,7 @@ The owner or a collaborator. There are no roles. Each person signs in with a use
 
 ### Project
 A first-class container that scopes a body of work. Multiple projects coexist.
-* Name; short description.
+* Name; short description; README homepage body, stored as Markdown source and separate from the description ([Project README homepage](../adr/project-readme.md)).
 * Key — a short identifier that prefixes the project's issue numbers (see [ADR 012](../adr/issue-realization.md)).
 * Sprint cadence — off, or a rhythm that automatically opens and closes sprints, optionally keeping upcoming windows planned (see [ADR 019](../adr/auto-sprint-cadence.md), [Auto-sprint lookahead](../adr/auto-sprint-lookahead.md)).
 * Relationships: contains many issues; has many boards; has many sprints; has many repeating series. Its **backlog** is not a separate entity — it is a derived view over the project's issues (see Backlog below).

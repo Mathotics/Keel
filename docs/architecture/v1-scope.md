@@ -17,7 +17,7 @@ What Keel v1 includes, what it defers, and why. Scope is kept proportional to a 
 
 **Architect-proposed additions, confirmed for v1** (minimal glue that makes the core coherent):
 
-* **Projects** — a first-class container; issues, boards, sprints, and backlog are scoped to a project. Multiple projects are supported from the start.
+* **Projects** — a first-class container; issues, boards, sprints, and backlog are scoped to a project. Multiple projects are supported from the start. The project homepage shows a README, separate from the short description ([Project README homepage](../adr/project-readme.md)).
 * **Shared fixed workflow** — a single small status set shared across projects ([ADR 004](../adr/shared-fixed-workflow.md)).
 * **Users** — people for assignee and reporter, each with a username and password ([Password login](../adr/password-login.md)).
 * **Comments** — notes on issues; descriptions, definitions of done, and comments render as Markdown on the issue page ([ADR 017](../adr/markdown-descriptions-and-comments.md)).

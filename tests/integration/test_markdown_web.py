@@ -40,6 +40,13 @@ def test_markdown_fields_share_one_editor(client: TestClient) -> None:
     title = page.text.split('name="title"', 1)[1][:80]
     assert "data-keel-markdown" not in title
 
+    home = client.get("/projects/KEEL")
+    assert home.status_code == 200
+    assert home.text.count("data-keel-markdown") == 1
+    assert home.text.count("data-keel-md-rest") == 1
+    assert 'name="readme"' in home.text
+    assert "Write a README…" in home.text
+
 
 def test_preview_uses_the_saved_renderer(client: TestClient) -> None:
     response = client.post(
