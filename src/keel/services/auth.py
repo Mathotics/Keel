@@ -1,13 +1,12 @@
 import hashlib
 import secrets
-import threading
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from keel.db.models import ApiToken, AuthSession, User
+from keel.db.models import ApiToken, AuthSession, LoginFailure, User
 from keel.db.models.user import utc_now
 from keel.domain.errors import (
     CurrentPasswordError,
@@ -27,6 +26,7 @@ from keel.services.passwords import (
 SESSION_TTL = timedelta(days=14)
 SESSION_MAX_AGE = int(SESSION_TTL.total_seconds())
 MAX_FAILURES = 8
+IP_FAILURE_LIMIT = 32
 FAILURE_WINDOW = timedelta(minutes=15)
 # Rewriting last_used_at on every call turns each read into a SQLite commit.
 SEEN_WINDOW = timedelta(seconds=60)
@@ -34,8 +34,59 @@ GENERIC_LOGIN_FAILURE = "Those credentials are not recognized."
 LOCKED_LOGIN = "Too many attempts. Try again later."
 TOKEN_PREFIX_LENGTH = 12
 
-_attempts: dict[str, list[datetime]] = {}
-_attempts_lock = threading.Lock()
+
+def reset_attempts(session: Session) -> None:
+    session.execute(delete(LoginFailure))
+    session.commit()
+
+
+def authenticate(
+    session: Session,
+    username: str,
+    password: str,
+    *,
+    client_host: str,
+) -> User:
+    login = username.strip()
+    key = _name_key(login)
+    host = _host(client_host)
+    if _is_locked(session, host, key):
+        raise LoginRefused(LOCKED_LOGIN)
+    user = user_service.find_by_username(session, login) if login else None
+    if user is None or not _password_matches(user, password):
+        if user is None:
+            burn_password_check(password)
+        _record_failure(session, host, key)
+        raise LoginRefused(GENERIC_LOGIN_FAILURE)
+    _clear_failures(session, host, key)
+    return user
+
+
+def change_password(
+    session: Session,
+    user: User,
+    current: str,
+    new: str,
+    confirm: str,
+    *,
+    client_host: str,
+) -> str:
+    """Set a new password and return a fresh session secret."""
+    key = _name_key(user.username)
+    host = _host(client_host)
+    if _is_locked(session, host, key):
+        raise LoginRefused(LOCKED_LOGIN)
+    if not _password_matches(user, current):
+        _record_failure(session, host, key)
+        raise CurrentPasswordError("The current password is wrong.")
+    _clear_failures(session, host, key)
+    if new != confirm:
+        raise PasswordMismatchError("The new passwords do not match.")
+    if user.password_hash and verify_password(user.password_hash, new):
+        raise InvalidPasswordError("Choose a different password.")
+    user_service.set_password(session, user, new)
+    revoke_sessions(session, user.id)
+    return start_session(session, user)
 
 
 class LoginRefused(Exception):
@@ -50,50 +101,6 @@ class IssuedToken:
     def __init__(self, row: ApiToken, secret: str) -> None:
         self.row = row
         self.secret = secret
-
-
-def reset_attempts() -> None:
-    with _attempts_lock:
-        _attempts.clear()
-
-
-def authenticate(session: Session, username: str, password: str) -> User:
-    login = username.strip()
-    key = login.casefold()
-    if _is_locked(key):
-        raise LoginRefused(LOCKED_LOGIN)
-    user = user_service.find_by_username(session, login) if login else None
-    if user is None or not _password_matches(user, password):
-        if user is None:
-            burn_password_check(password)
-        _record_failure(key)
-        raise LoginRefused(GENERIC_LOGIN_FAILURE)
-    _clear_failures(key)
-    return user
-
-
-def change_password(
-    session: Session,
-    user: User,
-    current: str,
-    new: str,
-    confirm: str,
-) -> str:
-    """Set a new password and return a fresh session secret."""
-    key = user.username.casefold()
-    if _is_locked(key):
-        raise LoginRefused(LOCKED_LOGIN)
-    if not _password_matches(user, current):
-        _record_failure(key)
-        raise CurrentPasswordError("The current password is wrong.")
-    _clear_failures(key)
-    if new != confirm:
-        raise PasswordMismatchError("The new passwords do not match.")
-    if user.password_hash and verify_password(user.password_hash, new):
-        raise InvalidPasswordError("Choose a different password.")
-    user_service.set_password(session, user, new)
-    revoke_sessions(session, user.id)
-    return start_session(session, user)
 
 
 def start_session(session: Session, user: User) -> str:
@@ -257,26 +264,65 @@ def _aware(value: datetime) -> datetime:
     return value
 
 
-def _record_failure(key: str) -> None:
+def _record_failure(session: Session, host: str, key: str) -> None:
     now = utc_now()
-    with _attempts_lock:
-        recent = [stamp for stamp in _attempts.get(key, []) if _within(stamp, now)]
-        recent.append(now)
-        _attempts[key] = recent
+    _drop_expired(session, now)
+    session.add(
+        LoginFailure(client_host=host, username_key=key, attempted_at=now),
+    )
+    # The login route rolls this session back. Commit so the refusal stays.
+    session.commit()
 
 
-def _clear_failures(key: str) -> None:
-    with _attempts_lock:
-        _attempts.pop(key, None)
+def _clear_failures(session: Session, host: str, key: str) -> None:
+    session.execute(
+        delete(LoginFailure).where(
+            LoginFailure.client_host == host,
+            LoginFailure.username_key == key,
+        ),
+    )
+    session.flush()
 
 
-def _is_locked(key: str) -> bool:
+def _is_locked(session: Session, host: str, key: str) -> bool:
     now = utc_now()
-    with _attempts_lock:
-        recent = [stamp for stamp in _attempts.get(key, []) if _within(stamp, now)]
-        _attempts[key] = recent
-        return len(recent) >= MAX_FAILURES
+    cutoff = now - FAILURE_WINDOW
+    pair = _count(session, host, key, cutoff)
+    address = _count(session, host, None, cutoff)
+    return pair >= MAX_FAILURES or address >= IP_FAILURE_LIMIT
 
 
-def _within(stamp: datetime, now: datetime) -> bool:
-    return now - _aware(stamp) < FAILURE_WINDOW
+def _count(
+    session: Session,
+    host: str,
+    key: str | None,
+    cutoff: datetime,
+) -> int:
+    query = (
+        select(func.count())
+        .select_from(LoginFailure)
+        .where(
+            LoginFailure.client_host == host,
+            LoginFailure.attempted_at >= cutoff,
+        )
+    )
+    if key is not None:
+        query = query.where(LoginFailure.username_key == key)
+    counted = session.scalar(query)
+    return int(counted or 0)
+
+
+def _drop_expired(session: Session, now: datetime) -> None:
+    session.execute(
+        delete(LoginFailure).where(
+            LoginFailure.attempted_at < now - FAILURE_WINDOW,
+        ),
+    )
+
+
+def _host(value: str) -> str:
+    return value.strip()[:255]
+
+
+def _name_key(username: str) -> str:
+    return username.strip().casefold()[:100]

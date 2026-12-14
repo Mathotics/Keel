@@ -37,7 +37,7 @@ The project access page is `/projects/{key}/access`. The project page links to i
 * **Display Admin menu.** Shows the Admin control in the top bar.
 * **View Log Tracker.** Requires Display Admin menu.
 * **View global RBAC page.** Requires Display Admin menu.
-* **Manage global RBAC.** Requires View global RBAC page. An Admin cannot change Owner membership.
+* **Manage global RBAC.** Requires View global RBAC page. An Admin cannot change Owner membership. Only an Owner or Admin can grant or revoke Admin. Nobody can change their own global access.
 * **View users.** The Users link under the Admin menu. It does not require Display Admin menu. When it is the only Admin item that person can open, the Admin menu still appears. `GET /api/v1/users` and `GET /api/v1/users/{user_id}` stay available to every signed-in person, including No Access, so assignee lists and the phone app can read display names. Creating, renaming, deleting, and resetting passwords still require this permission.
 * **Create users.** Requires View users. A new person is Member.
 * **Delete users.** Requires View users. A person still cannot delete their own user. Deleting an Owner follows the Owner rules above.
