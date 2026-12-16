@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ project.key }} notes{% endblock %}
+{% block main %}
+      <h1>{{ project.key }} notes</h1>
+      {% if error %}
+      <p class="keel-error" role="alert">{{ error }}</p>
+      {% endif %}
+      {% if notice %}
+      <p class="keel-notice" role="status">{{ notice }}</p>
+      {% endif %}
+      <p class="keel-lede"><a href="/projects/{{ project.key }}">{{ project.key }}</a></p>
+
+      <div class="keel-notes">
+        <nav class="keel-notes__nav" aria-label="Note sections">
+          {% for section, pages in tree %}
+          <section class="keel-notes__section">
+            <h2>{{ section.title }}</h2>
+            <ul>
+              {% for item in pages %}
+              <li>
+                <a href="/projects/{{ project.key }}/notes?page={{ item.id }}"
+                   {% if selected and selected.id == item.id %}aria-current="page"{% endif %}>
+                  {{ item.title }}
+                </a>
+              </li>
+              {% else %}
+              <li class="keel-muted">No pages yet.</li>
+              {% endfor %}
+            </ul>
+            {% if can_edit_notes %}
+            <form class="keel-form keel-form--stacked" method="post"
+                  action="/web/notes/sections/{{ section.id }}/pages">
+              {% include "_csrf.html" %}
+              <p>
+                <label for="note-page-{{ section.id }}">New page</label>
+                <input id="note-page-{{ section.id }}" name="title" type="text"
+                       maxlength="200" required/>
+              </p>
+              <p class="keel-form-actions">
+                <button class="keel-primary" type="submit">Add page</button>
+              </p>
+            </form>
+            <form class="keel-form keel-form--stacked" method="post"
+                  action="/web/notes/sections/{{ section.id }}/rename">
+              {% include "_csrf.html" %}
+              <p>
+                <label for="note-section-{{ section.id }}">Section title</label>
+                <input id="note-section-{{ section.id }}" name="title" type="text"
+                       maxlength="200" value="{{ section.title }}" required/>
+              </p>
+              <p class="keel-form-actions">
+                <button type="submit">Rename section</button>
+              </p>
+            </form>
+            <form class="keel-form keel-form--danger" method="post"
+                  action="/web/notes/sections/{{ section.id }}/delete"
+                  onsubmit="return confirm('Delete this section and its pages?');">
+              {% include "_csrf.html" %}
+              <button type="submit">Delete section</button>
+            </form>
+            {% endif %}
+          </section>
+          {% else %}
+          <p class="keel-muted">No notes yet.</p>
+          {% endfor %}
+          {% if can_edit_notes %}
+          <form class="keel-form keel-form--stacked" method="post"
+                action="/web/projects/{{ project.id }}/notes/sections">
+            {% include "_csrf.html" %}
+            <p>
+              <label for="note-section-new">New section</label>
+              <input id="note-section-new" name="title" type="text" maxlength="200" required/>
+            </p>
+            <p class="keel-form-actions">
+              <button class="keel-primary" type="submit">Add section</button>
+            </p>
+          </form>
+          {% endif %}
+        </nav>
+
+        <div class="keel-notes__page keel-panel">
+          {% if selected %}
+          {% if can_edit_notes %}
+          <form class="keel-form keel-form--stacked" method="post"
+                action="/web/notes/pages/{{ selected.id }}">
+            {% include "_csrf.html" %}
+            <p>
+              <label for="note-page-title">Title</label>
+              <input id="note-page-title" name="title" type="text" maxlength="200"
+                     value="{{ selected.title }}" required/>
+            </p>
+            <div class="keel-field">
+              <label class="keel-visually-hidden" for="note-page-body">Page</label>
+              {% with field_id="note-page-body", name="body", rows=16, value=selected.body, placeholder="Write a page…", controls=true %}
+              {% include "_markdown_field.html" %}
+              {% endwith %}
+            </div>
+          </form>
+          <form class="keel-form keel-form--danger" method="post"
+                action="/web/notes/pages/{{ selected.id }}/delete"
+                onsubmit="return confirm('Delete this page?');">
+            {% include "_csrf.html" %}
+            <button type="submit">Delete page</button>
+          </form>
+          {% else %}
+          <h2>{{ selected.title }}</h2>
+          {% if selected.body and selected.body.strip() %}
+          <div class="keel-markdown">{{ selected.body | markdown }}</div>
+          {% else %}
+          <p class="keel-muted">This page is empty.</p>
+          {% endif %}
+          {% endif %}
+          {% else %}
+          <p class="keel-muted">Choose a page, or add a section and a page.</p>
+          {% endif %}
+        </div>
+      </div>
+{% endblock %}

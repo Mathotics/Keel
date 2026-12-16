@@ -26,6 +26,7 @@ Goal-level journeys for the v1 features. All journeys are performed by the **own
 * **Create a project.** A user creates a named project to hold a body of work. Issues, boards, sprints, and the backlog all live inside a project. Multiple projects can exist side by side.
 * **Switch project.** A user moves between projects; each has its own issues, board, sprints, and backlog.
 * **Read a project homepage.** A user opens a project and reads its README. A person who can change project settings edits that README with the shared Markdown editor. Issues stay on Board, Backlog, and the other project pages ([Project README homepage](../adr/project-readme.md)).
+* **Keep project notes.** A user opens Notes from the project page, reads sections and pages, and a person who can edit notes writes a page with the shared Markdown editor ([Project notes](../adr/project-notes.md)).
 
 ## Epics, Stories, Subtasks
 

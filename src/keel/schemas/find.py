@@ -27,6 +27,15 @@ class FindSprintHitRead(BaseModel):
     snippet: str | None
 
 
+class FindNoteHitRead(BaseModel):
+    id: int
+    title: str
+    section_title: str
+    project_id: int
+    project_key: str
+    snippet: str | None
+
+
 class FindUserHitRead(BaseModel):
     display_name: str
 
@@ -52,6 +61,8 @@ class FindResultsRead(BaseModel):
     projects_more: bool
     sprints: list[FindSprintHitRead]
     sprints_more: bool
+    notes: list[FindNoteHitRead]
+    notes_more: bool
     users: list[FindUserHitRead]
     users_more: bool
     empty: bool

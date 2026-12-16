@@ -49,6 +49,7 @@ src/keel/
       label.py
       dependency.py
       comment.py
+      note.py
 
   services/
     __init__.py
@@ -66,6 +67,7 @@ src/keel/
     home.py
     dependencies.py
     comments.py
+    notes.py
     history.py
     request_log.py      signed-in request log, change notes, retention
     labels.py
@@ -79,6 +81,7 @@ src/keel/
     series.py
     dependency.py
     comment.py
+    note.py
     label.py
     board.py
 
@@ -99,12 +102,13 @@ src/keel/
       series.py
       dependencies.py
       comments.py
+      notes.py
 
   web/
     __init__.py
     context.py          shared template context and chrome dependency
     request_log.py      records each signed-in request after the response
-    markdown.py         Markdown to sanitized HTML for issue notes and a project README
+    markdown.py         Markdown to sanitized HTML for issue notes, a project README, and a note page
     nav.py              top-bar section order (cookie, not a user row)
     inbox.py            collapsed home sections (cookie, not a user row)
     routes/
@@ -118,6 +122,7 @@ src/keel/
       backlog.py
       sprints.py
       schedules.py
+      notes.py
       users.py
       forms.py          /web POST handlers that redirect
     templates/

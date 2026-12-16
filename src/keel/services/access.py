@@ -14,6 +14,8 @@ from keel.db.models import (
     Comment,
     Dependency,
     Issue,
+    NotePage,
+    NoteSection,
     PermissionDependency,
     PermissionRow,
     Project,
@@ -467,6 +469,26 @@ def project_of_sprint(session: Session, sprint_id: int) -> int:
     project_id = session.scalar(select(Sprint.project_id).where(Sprint.id == sprint_id))
     if project_id is None:
         raise NotFoundError(f"No sprint with id {sprint_id}.")
+    return project_id
+
+
+def project_of_note_section(session: Session, section_id: int) -> int:
+    project_id = session.scalar(
+        select(NoteSection.project_id).where(NoteSection.id == section_id),
+    )
+    if project_id is None:
+        raise NotFoundError(f"No note section with id {section_id}.")
+    return project_id
+
+
+def project_of_note_page(session: Session, page_id: int) -> int:
+    project_id = session.scalar(
+        select(NoteSection.project_id)
+        .join(NotePage, NotePage.section_id == NoteSection.id)
+        .where(NotePage.id == page_id),
+    )
+    if project_id is None:
+        raise NotFoundError(f"No note page with id {page_id}.")
     return project_id
 
 

@@ -3734,3 +3734,27 @@ summary.keel-wbs__node::-webkit-details-marker {
 .keel-links__list {
   padding-left: 1.2rem;
 }
+
+.keel-notes {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.keel-notes__nav h2 {
+  margin-bottom: 0.35rem;
+}
+
+.keel-notes__section {
+  margin-bottom: 1rem;
+}
+
+.keel-notes__section a[aria-current="page"] {
+  font-weight: 700;
+}
+
+@media (min-width: 52rem) {
+  .keel-notes {
+    grid-template-columns: minmax(14rem, 18rem) 1fr;
+    align-items: start;
+  }
+}

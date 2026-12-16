@@ -90,6 +90,9 @@ def project_page(
             can_view_project_access=access_service.holds_project(
                 session, chrome.access, project.id, Permission.VIEW_PROJECT_RBAC
             ),
+            can_view_notes=access_service.holds_project(
+                session, chrome.access, project.id, Permission.VIEW_NOTES
+            ),
             can_change_settings=access_service.holds_project(
                 session,
                 chrome.access,

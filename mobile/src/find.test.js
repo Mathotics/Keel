@@ -73,6 +73,17 @@ test("server results list every kind and a user jump stays on the list", () => {
       projects_more: false,
       sprints: [{ id: 7, name: "This month", project_id: 3, project_key: "KEEL", snippet: null }],
       sprints_more: false,
+      notes: [
+        {
+          id: 4,
+          title: "Colors",
+          section_title: "Design",
+          project_id: 3,
+          project_key: "KEEL",
+          snippet: null,
+        },
+      ],
+      notes_more: false,
       users: [{ display_name: "Cursor" }],
       users_more: false,
     },
@@ -81,7 +92,9 @@ test("server results list every kind and a user jump stays on the list", () => {
   assert.equal(listed.sections[0].rows[0].title, "KEEL-9");
   assert.match(listed.sections[0].more, /More issues/);
   assert.equal(listed.sections[2].rows[0].projectId, 3);
-  assert.equal(listed.sections[3].rows[0].title, "Cursor");
+  assert.equal(listed.sections[3].rows[0].title, "Colors");
+  assert.equal(listed.sections[3].rows[0].target, "note");
+  assert.equal(listed.sections[4].rows[0].title, "Cursor");
   const user = findView({
     library: library(),
     query: "Cursor",

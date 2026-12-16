@@ -85,6 +85,30 @@ def require_series(permission: Permission) -> Callable[..., None]:
     return checker
 
 
+def require_note_section(permission: Permission) -> Callable[..., None]:
+    def checker(section_id: int, session: SessionDep, chrome: ChromeDep) -> None:
+        _require(
+            session,
+            chrome,
+            access_service.project_of_note_section(session, section_id),
+            permission,
+        )
+
+    return checker
+
+
+def require_note_page(permission: Permission) -> Callable[..., None]:
+    def checker(page_id: int, session: SessionDep, chrome: ChromeDep) -> None:
+        _require(
+            session,
+            chrome,
+            access_service.project_of_note_page(session, page_id),
+            permission,
+        )
+
+    return checker
+
+
 def require_sprint(permission: Permission) -> Callable[..., None]:
     def checker(sprint_id: int, session: SessionDep, chrome: ChromeDep) -> None:
         _require(

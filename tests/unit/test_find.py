@@ -5,6 +5,7 @@ from keel.domain.enums import IssueStatus, IssueType
 from keel.services import comments as comment_service
 from keel.services import find as find_service
 from keel.services import issues as issue_service
+from keel.services import notes as note_service
 from keel.services import projects as project_service
 from keel.services import sprints as sprint_service
 from keel.services import users as user_service
@@ -185,6 +186,17 @@ def test_the_list_caps_each_kind(session: Session) -> None:
     assert isinstance(outcome, FindResults)
     assert len(outcome.issues) == PER_KIND
     assert outcome.issues_more is True
+
+
+def test_a_note_page_matches_on_its_body(session: Session) -> None:
+    owner = project(session, "KEEL", "Keel")
+    section = note_service.create_section(session, owner.id, "Design")
+    page = note_service.create_page(session, section.id, "Colors", "holds a lantern")
+    outcome = find_service.find(session, "lantern")
+    assert isinstance(outcome, FindResults)
+    assert [hit.id for hit in outcome.notes] == [page.id]
+    assert outcome.notes[0].snippet is not None
+    assert outcome.empty is False
 
 
 def test_project_readme_matches_when_description_does_not(session: Session) -> None:

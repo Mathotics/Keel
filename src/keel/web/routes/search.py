@@ -29,6 +29,8 @@ def search_page(
     projects_size: int = DEFAULT_PAGE_SIZE,
     sprints_page: int = 1,
     sprints_size: int = DEFAULT_PAGE_SIZE,
+    notes_page: int = 1,
+    notes_size: int = DEFAULT_PAGE_SIZE,
     users_page: int = 1,
     users_size: int = DEFAULT_PAGE_SIZE,
 ) -> Response:
@@ -38,6 +40,9 @@ def search_page(
     allowed = access_service.project_ids_holding(
         session, chrome.access, Permission.VIEW_ISSUES
     )
+    notes_allowed = access_service.project_ids_holding(
+        session, chrome.access, Permission.VIEW_NOTES
+    )
     scoped = _resolve_project(session, project)
     if scoped is not None and allowed is not None and scoped.id not in allowed:
         scoped = None
@@ -45,17 +50,30 @@ def search_page(
     jump = find_service.lookup_jump(session, needle, project_id, allowed=allowed)
     if jump is not None:
         return RedirectResponse(url=jump.url, status_code=303)
-    issue_total, project_total, sprint_total, user_total = find_service.match_totals(
+    (
+        issue_total,
+        project_total,
+        sprint_total,
+        note_total,
+        user_total,
+    ) = find_service.match_totals(
         session,
         needle,
         project_id,
         allowed=allowed,
+        notes_allowed=notes_allowed,
     )
     keep = [("q", needle)]
     if scoped is not None:
         keep.append(("project", scoped.key))
     kept = tuple(keep)
-    issues_pager, projects_pager, sprints_pager, users_pager = table_pagers(
+    (
+        issues_pager,
+        projects_pager,
+        sprints_pager,
+        notes_pager,
+        users_pager,
+    ) = table_pagers(
         "/search",
         (
             PagerRequest(
@@ -89,6 +107,17 @@ def search_page(
                 page=sprints_page,
                 size=sprints_size,
                 key="sprints",
+                keep=kept,
+            ),
+            PagerRequest(
+                label="Notes per page",
+                field_id="find-note-size",
+                aria_label="Note pages",
+                empty="0 notes",
+                total=note_total,
+                page=notes_page,
+                size=notes_size,
+                key="notes",
                 keep=kept,
             ),
             PagerRequest(
@@ -132,6 +161,15 @@ def search_page(
             allowed=allowed,
         ),
         sprints_more=False,
+        notes=find_service.load_note_hits(
+            session,
+            needle,
+            project_id,
+            limit=notes_pager.window.page_size,
+            offset=notes_pager.window.offset,
+            allowed=notes_allowed,
+        ),
+        notes_more=False,
         users=find_service.load_user_hits(
             session,
             needle,
@@ -153,6 +191,7 @@ def search_page(
             issues_pager=issues_pager,
             projects_pager=projects_pager,
             sprints_pager=sprints_pager,
+            notes_pager=notes_pager,
             users_pager=users_pager,
         ),
     )

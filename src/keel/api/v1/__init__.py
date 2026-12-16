@@ -9,6 +9,7 @@ from keel.api.v1 import (
     issues,
     labels,
     login,
+    notes,
     notifications,
     profile,
     projects,
@@ -28,6 +29,7 @@ router.include_router(profile.router)
 router.include_router(notifications.router)
 router.include_router(reminders.router)
 router.include_router(projects.router)
+router.include_router(notes.router)
 router.include_router(issues.router)
 router.include_router(labels.router)
 router.include_router(boards.router)

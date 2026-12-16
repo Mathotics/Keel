@@ -17,6 +17,8 @@ erDiagram
   projects ||--o{ issues : "contains"
   projects ||--|| boards : "has"
   projects ||--o{ sprints : "has"
+  projects ||--o{ note_sections : "has"
+  note_sections ||--o{ note_pages : "holds"
   issues ||--o{ issues : "parent of"
   sprints ||--o{ issues : "schedules"
   issues ||--o{ comments : "carries"
@@ -113,6 +115,29 @@ The email holds the random token. The row stores its SHA-256 hash. A newer unuse
 | `created_at` | TIMESTAMP | not null |
 
 `readme` is the project homepage body, stored as Markdown source and separate from the short `description` ([Project README homepage](../adr/project-readme.md)). `key` is uppercase and starts with a letter; the full pattern is validated in the schema layer, with length checked in the database. `issue_seq` is the per-project issue counter from [ADR 012](../adr/issue-realization.md), incremented in the same transaction that inserts an issue and never decremented, so numbers are not reused. `sprint_cadence` is off until the project opts in; `sprint_cadence_days` is the N for *every N days* ([ADR 019](../adr/auto-sprint-cadence.md)). `sprint_ahead` is how many upcoming sprints auto-sprint keeps planned (0 means create the next window only at rollover) ([Auto-sprint lookahead](../adr/auto-sprint-lookahead.md)). `auto_sprint_notice` holds the last automatic open/close message for the sprints page. `currency` is the ISO code shown on cost amounts, `USD` until changed ([Project currency](../adr/project-currency.md)).
+
+### note_sections
+
+| Column | Type | Constraints |
+| --- | --- | --- |
+| `id` | INTEGER | primary key |
+| `project_id` | INTEGER | not null, references `projects(id)` `ON DELETE CASCADE` |
+| `title` | TEXT | not null |
+| `position` | INTEGER | not null |
+
+Sections are listed by `position`, then `id`. A new section is placed after the last one ([Project notes](../adr/project-notes.md)).
+
+### note_pages
+
+| Column | Type | Constraints |
+| --- | --- | --- |
+| `id` | INTEGER | primary key |
+| `section_id` | INTEGER | not null, references `note_sections(id)` `ON DELETE CASCADE` |
+| `title` | TEXT | not null |
+| `body` | TEXT | not null, default `''` |
+| `position` | INTEGER | not null |
+
+`body` is Markdown source. Pages in a section are listed by `position`, then `id`.
 
 ### boards
 
@@ -331,7 +356,8 @@ Three things the [domain model](../architecture/domain-model.md) describes have 
 | --- | --- |
 | Delete issue with children | Refused, `issue.has_children` |
 | Delete childless issue | Cascades its comments, field history, label links, and every dependency naming it |
-| Delete project | Cascades issues, sprints, board, and through issues their comments, field history, and dependency links, including links whose other end is in another project |
+| Delete project | Cascades issues, sprints, board, note sections and pages, and through issues their comments, field history, and dependency links, including links whose other end is in another project |
+| Delete note section | Cascades its pages |
 | Delete sprint | Its issues are unscheduled, not deleted |
 | Delete user still referenced | Refused, `user.in_use` |
 
@@ -375,6 +401,8 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0032` | `projects.currency` |
 | `0038` | `issues.spent_minutes` and `time spent` on `issue_history.field` |
 | `0039` | `issues.story_points` and `story points` on `issue_history.field` |
+| `0044` | `projects.readme` |
+| `0045` | `note_sections` and `note_pages` |
 
 ## Related documents
 

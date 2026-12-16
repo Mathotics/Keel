@@ -42,6 +42,7 @@ from keel.services import history as history_service
 from keel.services import issues as issue_service
 from keel.services import labels as label_service
 from keel.services import lookup as lookup_service
+from keel.services import notes as note_service
 from keel.services import projects as project_service
 from keel.services import series as series_service
 from keel.services import sprints as sprint_service
@@ -67,6 +68,8 @@ from keel.web.context import Chrome, ChromeDep, SessionDep
 from keel.web.forbid import forbidden_page, require_page, require_project_page
 from keel.web.guards import require_comment_delete, require_dependency_delete
 from keel.web.guards import require_issue as guard_issue_page
+from keel.web.guards import require_note_page as guard_note_page
+from keel.web.guards import require_note_section as guard_note_section
 from keel.web.guards import require_project as guard_project_page
 from keel.web.guards import require_series as guard_series_page
 from keel.web.guards import require_sprint as guard_sprint_page
@@ -2351,3 +2354,108 @@ def _parse_sprint_ahead(raw: str) -> int:
             f"{MIN_SPRINT_AHEAD} to {MAX_SPRINT_AHEAD}.",
         )
     return int(cleaned)
+
+
+def _notes_url(session: SessionDep, project_id: int, page_id: int | None = None) -> str:
+    project = project_service.get_project(session, project_id)
+    if page_id is None:
+        return f"/projects/{project.key}/notes"
+    return f"/projects/{project.key}/notes?page={page_id}"
+
+
+@router.post(
+    "/projects/{project_id}/notes/sections",
+    dependencies=[Depends(guard_project_page(Permission.EDIT_NOTES))],
+)
+def create_note_section(
+    session: SessionDep,
+    project_id: int,
+    title: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    try:
+        note_service.create_section(session, project_id, title)
+    except DomainError as exc:
+        session.rollback()
+        return _back(_notes_url(session, project_id), exc.message)
+    return _back(_notes_url(session, project_id), notice="Section added.")
+
+
+@router.post(
+    "/notes/sections/{section_id}/rename",
+    dependencies=[Depends(guard_note_section(Permission.EDIT_NOTES))],
+)
+def rename_note_section(
+    session: SessionDep,
+    section_id: int,
+    title: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    project_id = note_service.project_of_section(session, section_id)
+    try:
+        note_service.rename_section(session, section_id, title)
+    except DomainError as exc:
+        session.rollback()
+        return _back(_notes_url(session, project_id), exc.message)
+    return _back(_notes_url(session, project_id), notice="Section renamed.")
+
+
+@router.post(
+    "/notes/sections/{section_id}/delete",
+    dependencies=[Depends(guard_note_section(Permission.EDIT_NOTES))],
+)
+def delete_note_section(
+    session: SessionDep,
+    section_id: int,
+) -> RedirectResponse:
+    project_id = note_service.project_of_section(session, section_id)
+    note_service.delete_section(session, section_id)
+    return _back(_notes_url(session, project_id), notice="Section deleted.")
+
+
+@router.post(
+    "/notes/sections/{section_id}/pages",
+    dependencies=[Depends(guard_note_section(Permission.EDIT_NOTES))],
+)
+def create_note_page(
+    session: SessionDep,
+    section_id: int,
+    title: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    project_id = note_service.project_of_section(session, section_id)
+    try:
+        page = note_service.create_page(session, section_id, title)
+    except DomainError as exc:
+        session.rollback()
+        return _back(_notes_url(session, project_id), exc.message)
+    return _back(_notes_url(session, project_id, page.id), notice="Page added.")
+
+
+@router.post(
+    "/notes/pages/{page_id}",
+    dependencies=[Depends(guard_note_page(Permission.EDIT_NOTES))],
+)
+def save_note_page(
+    session: SessionDep,
+    page_id: int,
+    title: Annotated[str, Form()] = "",
+    body: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    project_id = note_service.project_of_page(session, page_id)
+    try:
+        note_service.update_page(session, page_id, title=title, body=body)
+    except DomainError as exc:
+        session.rollback()
+        return _back(_notes_url(session, project_id, page_id), exc.message)
+    return _back(_notes_url(session, project_id, page_id), notice="Saved.")
+
+
+@router.post(
+    "/notes/pages/{page_id}/delete",
+    dependencies=[Depends(guard_note_page(Permission.EDIT_NOTES))],
+)
+def delete_note_page(
+    session: SessionDep,
+    page_id: int,
+) -> RedirectResponse:
+    project_id = note_service.project_of_page(session, page_id)
+    note_service.delete_page(session, page_id)
+    return _back(_notes_url(session, project_id), notice="Page deleted.")

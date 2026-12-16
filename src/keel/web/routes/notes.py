@@ -1,0 +1,59 @@
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import HTMLResponse
+
+from keel.domain.access import Permission
+from keel.domain.errors import NotFoundError
+from keel.services import access as access_service
+from keel.services import notes as note_service
+from keel.services import projects as project_service
+from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
+from keel.web.guards import require_project_key
+
+router = APIRouter(prefix="/projects")
+
+
+@router.get(
+    "/{key}/notes",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_project_key(Permission.VIEW_NOTES))],
+)
+def notes_page(
+    key: str,
+    request: Request,
+    chrome: ChromeDep,
+    session: SessionDep,
+    page: int | None = None,
+    error: str | None = None,
+    notice: str | None = None,
+) -> HTMLResponse:
+    project = project_service.get_project_by_key(session, key)
+    tree = note_service.list_tree(session, project.id)
+    selected = None
+    if page is not None:
+        try:
+            selected = note_service.page_in_project(session, project, page)
+        except NotFoundError:
+            selected = None
+    if selected is None:
+        first = note_service.first_page_id(session, project.id)
+        if first is not None:
+            selected = note_service.get_page(session, first)
+    return get_templates().TemplateResponse(
+        request,
+        "notes.html",
+        page_context(
+            request,
+            chrome,
+            project=project,
+            tree=tree,
+            selected=selected,
+            error=error,
+            notice=notice,
+            can_edit_notes=access_service.holds_project(
+                session,
+                chrome.access,
+                project.id,
+                Permission.EDIT_NOTES,
+            ),
+        ),
+    )

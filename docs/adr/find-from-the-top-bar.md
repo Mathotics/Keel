@@ -1,7 +1,9 @@
 # ADR 016: Find from the top bar by name
 
 * **Status:** Accepted
-* **Date:** 2026-09-02
+* **Date:** 2026-12-14
+
+> **Amendment (2026-12-14).** KEEL-120. Find also lists matching note pages. A hit opens that page on the project's notes page. [Project notes](project-notes.md) is the behavior record.
 
 ## Background
 

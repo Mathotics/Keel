@@ -20,6 +20,9 @@
         <a class="keel-action" href="/projects/{{ project.key }}/backlog">Backlog</a>
         <a class="keel-action" href="/projects/{{ project.key }}/sprints">Sprints</a>
         <a class="keel-action" href="/projects/{{ project.key }}/schedules">Schedules</a>
+        {% if can_view_notes %}
+        <a class="keel-action" href="/projects/{{ project.key }}/notes">Notes</a>
+        {% endif %}
         <a class="keel-action" href="/create?project={{ project.key }}">New issue</a>
         {% if can_view_project_access %}
         <a class="keel-action" href="/projects/{{ project.key }}/access">Access</a>

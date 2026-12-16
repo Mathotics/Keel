@@ -34,7 +34,7 @@ The project page was an issue directory. A reader who opened the project could n
 ### Out-of-Scope
 
 * Changing the short description, the project list, or Project settings.
-* A notes wiki. That is KEEL-120.
+* A notes wiki. That is [Project notes](project-notes.md).
 * Markdown in the short description.
 * Putting the issue table back on the homepage. Issues stay on Board, Backlog, and the other project pages.
 

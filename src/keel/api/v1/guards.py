@@ -123,6 +123,42 @@ def require_series(permission: Permission) -> Callable[..., None]:
     return checker
 
 
+def guard_note_section(
+    session: Session,
+    access: Access,
+    section_id: int,
+    permission: Permission,
+) -> int:
+    project_id = access_service.project_of_note_section(session, section_id)
+    access_service.require_project(session, access, project_id, permission)
+    return project_id
+
+
+def guard_note_page(
+    session: Session,
+    access: Access,
+    page_id: int,
+    permission: Permission,
+) -> int:
+    project_id = access_service.project_of_note_page(session, page_id)
+    access_service.require_project(session, access, project_id, permission)
+    return project_id
+
+
+def require_note_section(permission: Permission) -> Callable[..., None]:
+    def checker(section_id: int, session: SessionDep, access: AccessDep) -> None:
+        guard_note_section(session, access, section_id, permission)
+
+    return checker
+
+
+def require_note_page(permission: Permission) -> Callable[..., None]:
+    def checker(page_id: int, session: SessionDep, access: AccessDep) -> None:
+        guard_note_page(session, access, page_id, permission)
+
+    return checker
+
+
 def require_sprint(permission: Permission) -> Callable[..., None]:
     def checker(sprint_id: int, session: SessionDep, access: AccessDep) -> None:
         guard_sprint(session, access, sprint_id, permission)

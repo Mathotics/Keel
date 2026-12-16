@@ -43,8 +43,16 @@ Collections are nested under their parent; single resources are flat, so a clien
 | `GET` | `/api/v1/projects/{project_id}` | Read a project |
 | `PATCH` | `/api/v1/projects/{project_id}` | Rename, redescribe, set the README, or set sprint cadence and sprints in advance; `key` is immutable |
 | `DELETE` | `/api/v1/projects/{project_id}` | Delete, cascading its contents |
+| `GET` | `/api/v1/projects/{project_id}/notes` | Note sections and their pages |
+| `POST` | `/api/v1/projects/{project_id}/notes/sections` | Add a section — `{title}` |
+| `PATCH` | `/api/v1/notes/sections/{section_id}` | Rename a section — `{title}` |
+| `DELETE` | `/api/v1/notes/sections/{section_id}` | Delete a section and its pages |
+| `POST` | `/api/v1/notes/sections/{section_id}/pages` | Add a page — `{title, body}` |
+| `GET` | `/api/v1/notes/pages/{page_id}` | Read a page |
+| `PATCH` | `/api/v1/notes/pages/{page_id}` | Change a page title or body |
+| `DELETE` | `/api/v1/notes/pages/{page_id}` | Delete a page |
 
-A project's `sprint_cadence` is `off` (the default), `weekly`, `two_weeks`, `monthly`, or `every_n_days`. `every_n_days` requires `sprint_cadence_days` of at least 1. Turning cadence on opens a sprint immediately if none is active ([ADR 019](../adr/auto-sprint-cadence.md)). `sprint_ahead` is how many upcoming sprints to keep planned (0–12, default 0); 0 creates the next window only at rollover ([Auto-sprint lookahead](../adr/auto-sprint-lookahead.md)). `currency` is an ISO 4217 alphabetic code, `USD` until a project owner chooses another. Changing it does not convert stored amounts ([Project currency](../adr/project-currency.md)). `readme` is the homepage Markdown body, empty until set, and separate from `description` ([Project README homepage](../adr/project-readme.md)).
+A project's `sprint_cadence` is `off` (the default), `weekly`, `two_weeks`, `monthly`, or `every_n_days`. `every_n_days` requires `sprint_cadence_days` of at least 1. Turning cadence on opens a sprint immediately if none is active ([ADR 019](../adr/auto-sprint-cadence.md)). `sprint_ahead` is how many upcoming sprints to keep planned (0–12, default 0); 0 creates the next window only at rollover ([Auto-sprint lookahead](../adr/auto-sprint-lookahead.md)). `currency` is an ISO 4217 alphabetic code, `USD` until a project owner chooses another. Changing it does not convert stored amounts ([Project currency](../adr/project-currency.md)). `readme` is the homepage Markdown body, empty until set, and separate from `description` ([Project README homepage](../adr/project-readme.md)). Notes are sections and pages, separate from the README ([Project notes](../adr/project-notes.md)). A page body is Markdown source.
 
 ## Issues
 
@@ -240,6 +248,7 @@ Codes are stable and append-only; a new rule gets a new code rather than reusing
 | `series.invalid` | 422 | A series recipe could not be saved |
 | `series.stopped` | 409 | Stop is no longer a series state; delete the series instead |
 | `project.invalid_cadence` | 422 | Auto-sprint is set to every N days without a positive N, or to an unknown cadence |
+| `note.invalid` | 422 | A note section or page title is blank |
 | `dependency.cycle` | 409 | A `blocks` link would close a cycle |
 | `dependency.self_link` | 409 | Source and target are the same issue |
 | `dependency.duplicate` | 409 | An identical link already exists |
