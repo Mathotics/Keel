@@ -3753,12 +3753,65 @@ summary.keel-wbs__node::-webkit-details-marker {
   border-top: 1px solid color-mix(in srgb, var(--keel-blue) 16%, var(--keel-white));
 }
 
-.keel-notes__section h2 {
+.keel-notes__section > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   margin: 0 0 0.35rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.keel-notes__section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.keel-notes__section > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 2px solid var(--keel-blue);
+  border-bottom: 2px solid var(--keel-blue);
+  transform: rotate(-45deg);
+  translate: 0 -0.05rem;
+}
+
+.keel-notes__section[open] > summary::before {
+  transform: rotate(45deg);
+  translate: 0 -0.12rem;
+}
+
+.keel-notes__section > summary:focus-visible {
+  outline: 2px solid var(--keel-blue);
+  outline-offset: 2px;
+}
+
+.keel-notes__section > summary h2 {
+  margin: 0;
   font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.keel-notes__fold {
+  margin: 0 0 0 auto;
+}
+
+.keel-notes__fold button {
+  height: 1.6rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--keel-blue);
+  border-radius: 0.25rem;
+  background: var(--keel-white);
+  color: var(--keel-blue-deep);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+[data-keel-notes] .keel-notes__fold {
+  display: none;
 }
 
 .keel-notes__pages {

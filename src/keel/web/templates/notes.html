@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ project.key }} notes{% endblock %}
+{% block scripts %}
+    {{ super() }}
+    <script src="/assets/js/notes.js" defer></script>
+{% endblock %}
 {% block main %}
       <h1>Notes</h1>
       {% if error %}
@@ -13,8 +17,16 @@
       <div class="keel-notes">
         <nav class="keel-notes__nav keel-panel" aria-label="Note sections">
           {% for section, pages in tree %}
-          <section class="keel-notes__section">
-            <h2>{{ section.title }}</h2>
+          <details class="keel-notes__section"{% if section.id|string not in folded_notes %} open{% endif %} data-keel-notes-section="{{ section.id }}">
+            <summary>
+              <h2>{{ section.title }}</h2>
+              <form class="keel-notes__fold" method="post" action="/web/notes/sections/folded">
+                {% include "_csrf.html" %}
+                <input type="hidden" name="collapsed" value="{{ notes_toggle(section.id|string) }}"/>
+                <input type="hidden" name="next" value="{{ notes_here }}"/>
+                <button type="submit">{% if section.id|string in folded_notes %}Show{% else %}Hide{% endif %}</button>
+              </form>
+            </summary>
             <ul class="keel-notes__pages">
               {% for item in pages %}
               <li>
@@ -58,7 +70,7 @@
               </form>
             </details>
             {% endif %}
-          </section>
+          </details>
           {% else %}
           <p class="keel-muted">No notes yet.</p>
           {% endfor %}

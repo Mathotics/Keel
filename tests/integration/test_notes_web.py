@@ -1,6 +1,16 @@
 from fastapi.testclient import TestClient
 
 
+def _section_open(section_id: int) -> str:
+    marker = f'data-keel-notes-section="{section_id}"'
+    return f'<details class="keel-notes__section" open {marker}>'
+
+
+def _section_closed(section_id: int) -> str:
+    marker = f'data-keel-notes-section="{section_id}"'
+    return f'<details class="keel-notes__section" {marker}>'
+
+
 def test_the_project_page_links_to_notes(client: TestClient) -> None:
     client.post("/api/v1/projects", json={"key": "NOTE", "name": "Notes"})
     page = client.get("/projects/NOTE")
@@ -71,3 +81,71 @@ def test_notes_can_be_written_from_the_page(client: TestClient) -> None:
     found = client.get("/search", params={"q": "blue"})
     assert found.status_code == 200
     assert f"/projects/NOTE/notes?page={page_id}" in found.text
+
+
+def test_a_note_section_can_be_hidden(client: TestClient) -> None:
+    project = client.post(
+        "/api/v1/projects",
+        json={"key": "NOTE", "name": "Notes"},
+    ).json()
+    client.post(
+        f"/web/projects/{project['id']}/notes/sections",
+        data={"title": "Design"},
+        follow_redirects=False,
+    )
+    section_id = client.get(f"/api/v1/projects/{project['id']}/notes").json()[
+        "sections"
+    ][0]["id"]
+    created = client.post(
+        f"/web/notes/sections/{section_id}/pages",
+        data={"title": "Colors"},
+        follow_redirects=False,
+    )
+    page_id = client.get(f"/api/v1/projects/{project['id']}/notes").json()["sections"][
+        0
+    ]["pages"][0]["id"]
+    here = f"/projects/NOTE/notes?page={page_id}"
+    assert created.headers["location"].startswith(here)
+
+    page = client.get(here)
+    assert page.status_code == 200
+    assert "/assets/js/notes.js" in page.text
+    assert _section_open(section_id) in page.text
+    assert ">Hide</button>" in page.text
+
+    hidden = client.post(
+        "/web/notes/sections/folded",
+        data={"collapsed": f"{section_id}.nope", "next": here},
+        follow_redirects=False,
+    )
+    assert hidden.status_code == 303
+    assert hidden.headers["location"] == here
+    assert hidden.cookies["keel_notes_folded"] == str(section_id)
+    again = client.get(here)
+    assert _section_closed(section_id) in again.text
+    assert ">Show</button>" in again.text
+    assert "Colors" in again.text
+
+    kept = client.post(
+        "/web/notes/sections/folded",
+        data={"collapsed": "", "present": "999", "next": here},
+        follow_redirects=False,
+    )
+    assert kept.cookies["keel_notes_folded"] == str(section_id)
+
+    shown = client.post(
+        "/web/notes/sections/folded",
+        data={"collapsed": "", "next": here},
+        follow_redirects=False,
+    )
+    assert shown.status_code == 303
+    opened = client.get(here)
+    assert _section_open(section_id) in opened.text
+
+    refused = client.post(
+        "/web/notes/sections/folded",
+        data={"collapsed": str(section_id), "next": "https://evil.example"},
+        follow_redirects=False,
+    )
+    assert refused.headers["location"] == "/"
+    assert client.cookies["keel_notes_folded"] == str(section_id)

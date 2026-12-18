@@ -10,6 +10,7 @@ from keel.services import projects as project_service
 from keel.services import users as user_service
 from keel.web.context import Chrome, ChromeDep, SessionDep, get_templates, page_context
 from keel.web.guards import require_project_key
+from keel.web.note_folds import NOTES_FOLDED_COOKIE, encode_toggle, parse_folded
 
 router = APIRouter(prefix="/projects")
 
@@ -40,6 +41,10 @@ def notes_page(
         first = note_service.first_page_id(session, project.id)
         if first is not None:
             selected = note_service.get_page(session, first)
+    folded = parse_folded(request.cookies.get(NOTES_FOLDED_COOKIE))
+    here = f"/projects/{project.key}/notes"
+    if selected is not None:
+        here = f"{here}?page={selected.id}"
     return get_templates().TemplateResponse(
         request,
         "notes.html",
@@ -64,6 +69,9 @@ def notes_page(
                 Permission.COMMENT_NOTES,
             ),
             comments=_comment_views(session, chrome, project.id, selected),
+            folded_notes=folded,
+            notes_toggle=lambda key: encode_toggle(folded, key),
+            notes_here=here,
         ),
     )
 

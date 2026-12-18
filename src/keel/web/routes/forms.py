@@ -110,6 +110,13 @@ from keel.web.nav import (
     move_item,
     parse_order,
 )
+from keel.web.note_folds import (
+    NOTES_FOLDED_COOKIE,
+    NOTES_FOLDED_COOKIE_MAX_AGE,
+    encode_folded,
+    merge_folded,
+    parse_folded,
+)
 from keel.web.routes.account import safe_next
 from keel.web.routes.pages import IssueDraft, render_create_page
 
@@ -249,6 +256,29 @@ def save_inbox_collapsed(
         INBOX_COOKIE,
         encode_collapsed(parse_collapsed(collapsed)),
         max_age=INBOX_COOKIE_MAX_AGE,
+        path="/",
+        samesite="lax",
+    )
+    return response
+
+
+@router.post("/notes/sections/folded")
+def save_note_sections_folded(
+    request: Request,
+    collapsed: Annotated[str, Form()] = "",
+    present: Annotated[str | None, Form()] = None,
+    return_to: Annotated[str, Form(alias="next")] = "/",
+) -> RedirectResponse:
+    merged = merge_folded(
+        parse_folded(request.cookies.get(NOTES_FOLDED_COOKIE)),
+        collapsed,
+        present,
+    )
+    response = _back(safe_next(return_to))
+    response.set_cookie(
+        NOTES_FOLDED_COOKIE,
+        encode_folded(merged),
+        max_age=NOTES_FOLDED_COOKIE_MAX_AGE,
         path="/",
         samesite="lax",
     )

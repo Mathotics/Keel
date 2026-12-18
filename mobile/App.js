@@ -7575,6 +7575,7 @@ function ProjectNotes({
   const [sectionTitle, setSectionTitle] = useState("");
   const [pageTitles, setPageTitles] = useState({});
   const [commentBody, setCommentBody] = useState("");
+  const [foldedSections, setFoldedSections] = useState({});
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   if (
@@ -7609,9 +7610,26 @@ function ProjectNotes({
         <Text style={styles.message}>No notes yet.</Text>
       ) : null}
       {tree
-        ? (tree.sections || []).map((section) => (
+        ? (tree.sections || []).map((section) => {
+            const folded = Boolean(foldedSections[section.id]);
+            return (
             <View key={section.id}>
               <Text style={styles.sectionHeading}>{section.title}</Text>
+              <TextButton
+                label={folded ? "Show section" : "Hide section"}
+                accessibilityLabel={
+                  folded ? `Show ${section.title}` : `Hide ${section.title}`
+                }
+                disabled={busy}
+                onPress={() =>
+                  setFoldedSections((current) => ({
+                    ...current,
+                    [section.id]: !current[section.id],
+                  }))
+                }
+              />
+              {folded ? null : (
+                <>
               {(section.pages || []).map((page) => (
                 <TextButton
                   key={page.id}
@@ -7656,8 +7674,11 @@ function ProjectNotes({
                   }
                 }}
               />
+                </>
+              )}
             </View>
-          ))
+            );
+          })
         : null}
       <Field
         label="New section"

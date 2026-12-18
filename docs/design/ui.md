@@ -43,7 +43,7 @@ The same URLs and pages serve a phone. A wide window keeps the desktop layout wi
 | `/create` | `create.html` | Project, type, title, priority, and the other create-time fields; comments and links wait until the issue exists. A hidden create key keeps a second post of the same form to one issue ([One create per submit](../adr/one-create-per-submit.md)) |
 | `/projects` | `projects.html` | Project list with a create form |
 | `/projects/{key}` | `project.html` | Project homepage: status counts, action buttons including Notes, README Markdown, rename, sprint cadence, sprints in advance, and delete. The issue table is not on this page ([Project README homepage](../adr/project-readme.md)) |
-| `/projects/{key}/notes` | `notes.html` | Project notes: sections and pages, the shared Markdown editor on the open page ([Project notes](../adr/project-notes.md)) |
+| `/projects/{key}/notes` | `notes.html` | Project notes: sections and pages, the shared Markdown editor on the open page. A section folds, and the title stays ([Project notes](../adr/project-notes.md)) |
 | `/board` | `board.html` | Master Kanban of every project's current work; shared filter bar including project; sprint names prefixed by project key |
 | `/projects/{key}/board` | `board.html` | Kanban columns, the shared filter bar without project, optional rows per sprint, drag-and-drop |
 | `/projects/{key}/backlog` | `backlog.html` | Unscheduled unfinished issues, oldest first. The shared filter bar, without the project filter, narrows that list ([Common filtering](../adr/common-filtering.md)) |
@@ -76,6 +76,7 @@ The ordinary forms post to `/web` routes that call the same services as the JSON
 | `POST` | `/web/board-lanes/show` | Put a removed sprint row back on the Kanban |
 | `POST` | `/web/projects` | The project list's create form |
 | `POST` | `/web/projects/{project_id}/readme` | The project homepage README |
+| `POST` | `/web/notes/sections/folded` | Collapsed note-section ids in this browser |
 | `POST` | `/web/projects/{project_id}/notes/sections` | Add a note section |
 | `POST` | `/web/notes/sections/{section_id}/rename` | Rename a note section |
 | `POST` | `/web/notes/sections/{section_id}/delete` | Delete a note section and its pages |
@@ -175,6 +176,8 @@ Ten scripts, all vanilla and with no third-party dependency, plus `markdown-fiel
 `assets/js/board.js` is written against the browser's native HTML Drag and Drop API. It marks cards draggable, handles `dragstart` to record the issue, `dragover` to accept a drop, and `drop` to send a `PATCH` to `/api/v1/issues/{id}` with the column's status, and the sprint when the board is stacked by sprint. On success it moves the card in the DOM; on failure it returns the card to its original column and shows the message from the coded error body ([ADR 010](../adr/versioned-json-api.md)). When a sprint row's disclosure toggles, it posts the closed row keys on that page to `/web/board-lanes` and leaves rows that are not on the page collapsed. Minimize and Expand stay in the markup and are hidden only after the script has run. Remove and Add a sprint stay visible ([Collapsible board sprint lanes](../adr/collapsible-board-sprint-lanes.md)). When the filter bar's disclosure toggles, the same script posts to `/web/board-filters` ([Collapsible board filters](../adr/collapsible-board-filters.md)).
 
 `assets/js/issue-panels.js` loads on the issue page. It posts the closed panel keys to `/web/issue-panels` when a disclosure toggles. Minimize and Expand remain in the markup and are hidden only after the script has run ([Foldable issue panels](../adr/foldable-issue-panels.md)).
+
+`assets/js/notes.js` loads on a project's notes page. It posts the closed section ids on that page to `/web/notes/sections/folded` when a section disclosure toggles, and leaves a section that is not on the page folded. Hide and Show remain in the markup and are hidden only after the script has run ([Project notes](../adr/project-notes.md)).
 
 `assets/js/overlay.js` loads on the issue page. It intercepts Make this repeating and Edit series so the native `dialog` opens with `showModal()` instead of navigating, and Close, Cancel, Escape, and a click on the dimmed page close it without a round trip. The `?repeat=1` link and Cancel/Close hrefs remain so the overlay still opens when the script does not run.
 

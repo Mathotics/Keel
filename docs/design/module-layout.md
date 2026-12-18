@@ -112,6 +112,7 @@ src/keel/
     markdown.py         Markdown to sanitized HTML for issue notes, a project README, and a note page
     nav.py              top-bar section order (cookie, not a user row)
     inbox.py            collapsed home sections (cookie, not a user row)
+    note_folds.py       collapsed note sections (cookie, not a user row)
     routes/
       __init__.py
       pages.py          home inbox, create, license
@@ -170,7 +171,7 @@ flowchart TD
 
 ## What the layout absorbed
 
-`keel/web/layout.py` was retired; the chrome it emitted moved into `base.html` ([ADR 009](../adr/server-rendered-jinja2.md)). `keel/web/nav.py` holds the top-bar section order: a browser cookie, not a column on the user. `keel/web/inbox.py` holds which home sections are collapsed, the same way.
+`keel/web/layout.py` was retired; the chrome it emitted moved into `base.html` ([ADR 009](../adr/server-rendered-jinja2.md)). `keel/web/nav.py` holds the top-bar section order: a browser cookie, not a column on the user. `keel/web/inbox.py` holds which home sections are collapsed, the same way. `keel/web/note_folds.py` holds which note sections are folded.
 
 `keel/paths.py` gained `templates_dir()`, following its existing repository-root-then-package fallback, and `data_dir()` resolving the user-data directory through `platformdirs`.
 
