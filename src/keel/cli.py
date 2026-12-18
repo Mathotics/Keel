@@ -3,6 +3,7 @@ import getpass
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import BinaryIO
 
 import uvicorn
 from sqlalchemy.engine import Engine
@@ -25,6 +26,7 @@ from keel.db.revision import (
 )
 from keel.db.worktree import prepare_worktree_database
 from keel.domain.errors import DomainError, NotFoundError
+from keel.serve_lock import acquire_serve_lock, release_serve_lock
 from keel.services import auth as auth_service
 from keel.services import users as user_service
 from keel.services.sample import (
@@ -36,6 +38,10 @@ from keel.settings import KeelSettings, get_settings
 
 STALE_SCHEMA = (
     "Keel's database schema is out of date. Run 'keel db upgrade' and try again."
+)
+ALREADY_SERVING = (
+    "Keel is already serving this database. Stop that process first. "
+    "A second process would split sign-in limits and run the background poller twice."
 )
 
 
@@ -162,19 +168,32 @@ def serve(args: argparse.Namespace) -> int:
         print(STALE_SCHEMA, file=sys.stderr)
         return 1
 
+    database = database_file(settings.resolved_database_url())
+    held: BinaryIO | None = None
+    if database is not None:
+        held = acquire_serve_lock(database)
+        if held is None:
+            print(ALREADY_SERVING, file=sys.stderr)
+            return 1
+
     host = args.host if args.host is not None else settings.host
     port = args.port if args.port is not None else settings.port
     reload = True if args.reload else settings.reload
     log_level = args.log_level if args.log_level is not None else settings.log_level
 
-    uvicorn.run(
-        "keel.app:create_app",
-        factory=True,
-        host=host,
-        port=port,
-        reload=reload,
-        log_level=log_level,
-    )
+    try:
+        uvicorn.run(
+            "keel.app:create_app",
+            factory=True,
+            host=host,
+            port=port,
+            reload=reload,
+            log_level=log_level,
+            workers=1,
+        )
+    finally:
+        if held is not None:
+            release_serve_lock(held)
     return 0
 
 

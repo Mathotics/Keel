@@ -79,7 +79,7 @@ The contract is one exhaustive layers list. Higher layers may import lower layer
 4. `keel.services` and `keel.schemas`. Peers. They share two imports, both listed as ignores: `keel.services.reminders` imports `keel.schemas.reminder`, and `keel.schemas.series` imports `cadence_summary` from `keel.services.series`.
 5. `keel.db`. Models and the session. The session imports FastAPI's request so one transaction spans the request. Services do not import that type.
 6. `keel.settings`. Configuration. The database may read it. Settings do not import the database.
-7. `keel.paths`, `keel.version`, and `keel.domain`. Leaves. The domain imports only the standard library, which the unit tests check, because the layers contract does not see third-party libraries.
+7. `keel.paths`, `keel.version`, `keel.domain`, and `keel.serve_lock`. Leaves. The domain imports only the standard library, which the unit tests check, because the layers contract does not see third-party libraries. The serve lock is a leaf too: the CLI may take it, and it imports only the standard library.
 
 `poe check` runs the hook with every file, so it runs the contracts even when the change is outside `src/keel`. The CI test job also runs `poe lint-imports` on its own, then `poe check`. The pre-commit workflow runs the hook with the others.
 
@@ -93,7 +93,7 @@ flowchart TD
   application["keel.services | keel.schemas"]
   db["keel.db"]
   settings["keel.settings"]
-  leaves["keel.paths | keel.version | keel.domain"]
+  leaves["keel.paths | keel.version | keel.domain | keel.serve_lock"]
   app --> entry
   entry --> web
   web --> application
