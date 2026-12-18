@@ -67,6 +67,8 @@ def test_notes_can_be_written_from_the_page(client: TestClient) -> None:
     assert "Use **blue**." in page.text
     assert "Write or preview" in page.text
     assert "No comments yet." in page.text
+    assert "Page &amp; Section Manager" in page.text
+    assert "Pages per page" not in page.text
 
     commented = client.post(
         f"/web/notes/pages/{page_id}/comments",
@@ -180,7 +182,7 @@ def test_sections_and_their_pages_use_the_table_pager(client: TestClient) -> Non
     first = client.get("/projects/NOTE/notes?sections_size=1")
     assert first.status_code == 200
     assert "Sections per page" in first.text
-    assert "Pages per page" in first.text
+    assert "Pages per page" not in first.text
     assert ">First</" in first.text
     assert ">Previous</" in first.text
     assert ">Next</" in first.text
@@ -199,6 +201,7 @@ def test_sections_and_their_pages_use_the_table_pager(client: TestClient) -> Non
 
     section_key = f"s{first_section['id']}"
     paged = client.get(f"/projects/NOTE/notes?{section_key}_size=1&page={alpha['id']}")
+    assert "Pages per page" in paged.text
     assert "Alpha" in paged.text
     assert "Beta" not in paged.text
     assert f"{section_key}_page=2" in paged.text

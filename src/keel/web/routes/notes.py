@@ -84,6 +84,7 @@ def notes_page(
             notes_here=_here(request, path, selected),
             note_sections=note_sections,
             sections_pager=sections_pager,
+            notes_default_size=DEFAULT_PAGE_SIZE,
             page_href=lambda page_id: _page_href(request, path, page_id),
         ),
     )
