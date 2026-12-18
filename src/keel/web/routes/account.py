@@ -11,7 +11,6 @@ from keel.domain.errors import (
     InvalidNotificationPreferenceError,
     NotFoundError,
 )
-from keel.paths import copyright_notice
 from keel.services import auth as auth_service
 from keel.services import notifications as notification_service
 from keel.services import phone as phone_service
@@ -19,8 +18,13 @@ from keel.services import users as user_service
 from keel.services.auth import SESSION_MAX_AGE, LoginRefused
 from keel.services.identity import SESSION_COOKIE, TOKEN_FLASH_COOKIE
 from keel.services.notifications import PreferenceChoice
-from keel.version import package_version
-from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
+from keel.web.context import (
+    ChromeDep,
+    SessionDep,
+    get_templates,
+    page_context,
+    public_context,
+)
 from keel.web.csrf import attach_csrf_cookie, clear_csrf_cookie
 from keel.web.paging import DEFAULT_PAGE_SIZE, PagerRequest, one_pager, page_rows
 from keel.web.routes.reminders import profile_editor
@@ -104,15 +108,13 @@ def login_page(
     return get_templates().TemplateResponse(
         request,
         "login.html",
-        {
-            "request": request,
-            "version": package_version(),
-            "copyright_notice": copyright_notice(),
-            "error": error,
-            "next": safe_next(next) if next else "",
-            "username": username,
-            "needs_password": not user_service.any_password_set(session),
-        },
+        public_context(
+            request,
+            error=error,
+            next=safe_next(next) if next else "",
+            username=username,
+            needs_password=not user_service.any_password_set(session),
+        ),
     )
 
 

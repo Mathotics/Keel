@@ -39,6 +39,29 @@ def test_logout_without_a_token_is_rejected(app: FastAPI) -> None:
         assert allowed.status_code == 303
 
 
+def test_sign_in_accepts_a_leftover_session_cookie(app: FastAPI) -> None:
+    with TestClient(app) as raw:
+        _grant_password(app, "Tester", TEST_PASSWORD)
+        raw.cookies.set("keel_session", "stale-session")
+        page = raw.get("/login")
+        assert page.status_code == 200
+        token = raw.cookies.get("keel_csrf")
+        assert token
+        assert f'name="csrf_token" value="{token}"' in page.text
+        signed = raw.post(
+            "/login",
+            data={
+                "username": "Tester",
+                "password": TEST_PASSWORD,
+                "csrf_token": token,
+            },
+            headers={"Origin": "http://keel.test"},
+            follow_redirects=False,
+        )
+        assert signed.status_code == 303
+        assert signed.headers["location"] == "/"
+
+
 def test_a_bad_token_is_rejected(client: TestClient) -> None:
     denied = client.post(
         "/logout",
