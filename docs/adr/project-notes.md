@@ -2,7 +2,7 @@
 
 * **Status:** Accepted
 * **Date:** 2026-12-14
-* **Amended:** 2026-12-18. A page has its own comments. Writing a comment does not change the page. A section can be folded, and that choice stays in this browser.
+* **Amended:** 2026-12-18. A page has its own comments. Writing a comment does not change the page. A section can be folded, and that choice stays in this browser. The section list and each section's pages use the same page controls as the tables.
 
 ## Background
 
@@ -54,6 +54,7 @@ A project can introduce itself on the homepage, but it has nowhere to keep a set
 * **Must** delete a section's pages when the section is deleted, and **Must** delete a project's notes when the project is deleted.
 * **Must** show Notes on the project homepage beside Board, Backlog, Sprints, Schedules, New issue, and Access, for a person who can view notes.
 * **Must** let a person fold a section so its pages are hidden while the title stays. The choice is a `keel_notes_folded` cookie on this browser. Hide and Show post that cookie when JavaScript has not run. Folding a section does not change the notes.
+* **Must** page the section list and the pages inside a section with the same items-per-page, first, previous, next, and last controls as the tables. Turning one list's page leaves the others, and the open page, where they were.
 * **Must** render a page as Markdown with the same sanitizer as issue descriptions.
 * **Must** let a person with Edit notes change sections and pages with the shared Write / Preview editor.
 * **Must** show the rendered page to a person who can view notes and cannot edit them.

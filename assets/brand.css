@@ -3747,6 +3747,11 @@ summary.keel-wbs__node::-webkit-details-marker {
   margin: 0;
 }
 
+.keel-notes__nav .keel-pager {
+  justify-content: flex-start;
+  margin: 0.55rem 0 0.15rem;
+}
+
 .keel-notes__section + .keel-notes__section {
   margin-top: 1rem;
   padding-top: 0.9rem;

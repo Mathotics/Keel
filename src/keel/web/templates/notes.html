@@ -16,7 +16,7 @@
 
       <div class="keel-notes">
         <nav class="keel-notes__nav keel-panel" aria-label="Note sections">
-          {% for section, pages in tree %}
+          {% for section, pages, pager in note_sections %}
           <details class="keel-notes__section"{% if section.id|string not in folded_notes %} open{% endif %} data-keel-notes-section="{{ section.id }}">
             <summary>
               <h2>{{ section.title }}</h2>
@@ -30,7 +30,7 @@
             <ul class="keel-notes__pages">
               {% for item in pages %}
               <li>
-                <a href="/projects/{{ project.key }}/notes?page={{ item.id }}"
+                <a href="{{ page_href(item.id) }}"
                    {% if selected and selected.id == item.id %}aria-current="page"{% endif %}>
                   {{ item.title }}
                 </a>
@@ -39,6 +39,7 @@
               <li class="keel-muted">No pages yet.</li>
               {% endfor %}
             </ul>
+            {% with pager=pager %}{% include "_pager.html" %}{% endwith %}
             {% if can_edit_notes %}
             <form class="keel-form keel-notes__add" method="post"
                   action="/web/notes/sections/{{ section.id }}/pages">
@@ -74,6 +75,7 @@
           {% else %}
           <p class="keel-muted">No notes yet.</p>
           {% endfor %}
+          {% with pager=sections_pager %}{% include "_pager.html" %}{% endwith %}
           {% if can_edit_notes %}
           <form class="keel-form keel-notes__add keel-notes__create" method="post"
                 action="/web/projects/{{ project.id }}/notes/sections">

@@ -149,3 +149,64 @@ def test_a_note_section_can_be_hidden(client: TestClient) -> None:
     )
     assert refused.headers["location"] == "/"
     assert client.cookies["keel_notes_folded"] == str(section_id)
+
+
+def test_sections_and_their_pages_use_the_table_pager(client: TestClient) -> None:
+    project = client.post(
+        "/api/v1/projects",
+        json={"key": "NOTE", "name": "Notes"},
+    ).json()
+    first_section = client.post(
+        f"/api/v1/projects/{project['id']}/notes/sections",
+        json={"title": "Design"},
+    ).json()
+    second_section = client.post(
+        f"/api/v1/projects/{project['id']}/notes/sections",
+        json={"title": "Build"},
+    ).json()
+    alpha = client.post(
+        f"/api/v1/notes/sections/{first_section['id']}/pages",
+        json={"title": "Alpha"},
+    ).json()
+    beta = client.post(
+        f"/api/v1/notes/sections/{first_section['id']}/pages",
+        json={"title": "Beta"},
+    ).json()
+    gamma = client.post(
+        f"/api/v1/notes/sections/{second_section['id']}/pages",
+        json={"title": "Gamma"},
+    ).json()
+
+    first = client.get("/projects/NOTE/notes?sections_size=1")
+    assert first.status_code == 200
+    assert "Sections per page" in first.text
+    assert "Pages per page" in first.text
+    assert ">First</" in first.text
+    assert ">Previous</" in first.text
+    assert ">Next</" in first.text
+    assert ">Last</" in first.text
+    assert "Alpha" in first.text
+    assert "Gamma" not in first.text
+    assert "sections_page=2" in first.text
+    assert f"page={alpha['id']}" in first.text
+
+    second = client.get(
+        f"/projects/NOTE/notes?sections_size=1&sections_page=2&page={gamma['id']}"
+    )
+    assert "Gamma" in second.text
+    assert "Alpha" not in second.text
+    assert "Beta" not in second.text
+
+    section_key = f"s{first_section['id']}"
+    paged = client.get(f"/projects/NOTE/notes?{section_key}_size=1&page={alpha['id']}")
+    assert "Alpha" in paged.text
+    assert "Beta" not in paged.text
+    assert f"{section_key}_page=2" in paged.text
+    assert f"page={alpha['id']}" in paged.text
+
+    later = client.get(
+        f"/projects/NOTE/notes?{section_key}_size=1"
+        f"&{section_key}_page=2&page={beta['id']}"
+    )
+    assert "Beta" in later.text
+    assert "Alpha" not in later.text
