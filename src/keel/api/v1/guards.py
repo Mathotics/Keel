@@ -201,6 +201,14 @@ def require_issue_update(
         )
 
 
+def require_note_comment_delete(
+    comment_id: int,
+    session: SessionDep,
+    access: AccessDep,
+) -> None:
+    access_service.require_note_comment_delete(session, access, comment_id)
+
+
 def require_comment_delete(
     comment_id: int,
     session: SessionDep,

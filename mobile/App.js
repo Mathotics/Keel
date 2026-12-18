@@ -74,6 +74,7 @@ import {
   prepareProjectUpdate,
 } from "./src/project";
 import {
+  prepareNoteComment,
   prepareNotePage,
   prepareNoteSection,
   selectedPage,
@@ -212,6 +213,7 @@ export default function App() {
   const [notesTree, setNotesTree] = useState(null);
   const [notesLink, setNotesLink] = useState("loading");
   const [notesPageId, setNotesPageId] = useState(null);
+  const [notesComments, setNotesComments] = useState([]);
   const notesFrom = useRef("project");
   const [remoteBacklog, setRemoteBacklog] = useState(null);
   const [remoteSprints, setRemoteSprints] = useState(null);
@@ -2152,7 +2154,9 @@ export default function App() {
       setSettingsProject(project);
       setNotesTree(tree);
       const chosen = selectedPage(tree, pageId);
-      setNotesPageId(chosen ? chosen.page.id : null);
+      const openId = chosen ? chosen.page.id : null;
+      setNotesPageId(openId);
+      await loadNoteComments(openId);
       setNotesLink("online");
     } catch (err) {
       if (err.status === 401) {
@@ -2177,8 +2181,38 @@ export default function App() {
     );
     setNotesTree(tree);
     const chosen = selectedPage(tree, pageId);
-    setNotesPageId(chosen ? chosen.page.id : null);
+    const openId = chosen ? chosen.page.id : null;
+    setNotesPageId(openId);
+    await loadNoteComments(openId);
     return tree;
+  }
+
+  async function loadNoteComments(pageId) {
+    if (!pageId) {
+      setNotesComments([]);
+      return [];
+    }
+    try {
+      const comments = await read(
+        account.origin,
+        account.token,
+        `/api/v1/notes/pages/${pageId}/comments`,
+      );
+      const rows = Array.isArray(comments) ? comments : [];
+      setNotesComments(rows);
+      return rows;
+    } catch (err) {
+      setNotesComments([]);
+      if (err.status === 401) {
+        throw err;
+      }
+      return [];
+    }
+  }
+
+  async function showNotePage(pageId) {
+    setNotesPageId(pageId);
+    await loadNoteComments(pageId);
   }
 
   async function addNoteSection(title) {
@@ -2273,6 +2307,59 @@ export default function App() {
     try {
       await send(account.origin, account.token, "DELETE", `/api/v1/notes/pages/${pageId}`);
       await reloadNotes(null);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addNoteComment(pageId, body) {
+    const prepared = prepareNoteComment(body);
+    if (prepared.error) {
+      return prepared.error;
+    }
+    setBusy(true);
+    try {
+      await send(
+        account.origin,
+        account.token,
+        "POST",
+        `/api/v1/notes/pages/${pageId}/comments`,
+        prepared.body,
+      );
+      await loadNoteComments(pageId);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteNoteComment(pageId, commentId) {
+    setBusy(true);
+    try {
+      await send(
+        account.origin,
+        account.token,
+        "DELETE",
+        `/api/v1/notes/comments/${commentId}`,
+      );
+      await loadNoteComments(pageId);
       return null;
     } catch (err) {
       if (err.status === 401) {
@@ -3683,11 +3770,14 @@ export default function App() {
           project={settingsProject}
           refreshing={refreshing}
           tree={notesTree}
+          comments={notesComments}
+          onAddComment={addNoteComment}
           onAddPage={addNotePage}
           onAddSection={addNoteSection}
+          onDeleteComment={deleteNoteComment}
           onDeletePage={deleteNotePage}
           onDeleteSection={deleteNoteSection}
-          onOpenPage={setNotesPageId}
+          onOpenPage={showNotePage}
           onRefresh={() => openNotes(settingsProjectId, notesPageId, notesFrom.current)}
           onSavePage={saveNotePage}
         />
@@ -7458,6 +7548,7 @@ function ProjectNotes({
   project,
   tree,
   pageId,
+  comments,
   link,
   busy,
   error,
@@ -7468,6 +7559,8 @@ function ProjectNotes({
   onSavePage,
   onDeletePage,
   onDeleteSection,
+  onAddComment,
+  onDeleteComment,
   onRefresh,
 }) {
   const chosen = selectedPage(tree, pageId);
@@ -7481,6 +7574,7 @@ function ProjectNotes({
   const [body, setBody] = useState(incomingBody);
   const [sectionTitle, setSectionTitle] = useState("");
   const [pageTitles, setPageTitles] = useState({});
+  const [commentBody, setCommentBody] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   if (
@@ -7494,6 +7588,9 @@ function ProjectNotes({
     setTitle(incomingTitle);
     setBody(incomingBody);
     setFormError("");
+    if (incomingId !== seenId) {
+      setCommentBody("");
+    }
   }
 
   return (
@@ -7617,6 +7714,51 @@ function ProjectNotes({
               setFormError(failure || "");
               if (!failure) {
                 setNotice("Page deleted.");
+              }
+            }}
+          />
+          <Text style={styles.sectionHeading}>Comments</Text>
+          {(comments || []).length ? (
+            (comments || []).map((comment) => (
+              <View key={comment.id}>
+                <Text style={styles.projectCardMeta}>
+                  {comment.author_name || "Someone"}
+                </Text>
+                <Text style={styles.message}>{comment.body}</Text>
+                <TextButton
+                  label="Remove"
+                  disabled={busy}
+                  onPress={async () => {
+                    setNotice("");
+                    const failure = await onDeleteComment(chosen.page.id, comment.id);
+                    setFormError(failure || "");
+                    if (!failure) {
+                      setNotice("Comment removed.");
+                    }
+                  }}
+                />
+              </View>
+            ))
+          ) : (
+            <Text style={styles.message}>No comments yet.</Text>
+          )}
+          <Field
+            label="Comment"
+            value={commentBody}
+            onChange={setCommentBody}
+            multiline
+            placeholder="Add a comment…"
+          />
+          <PrimaryButton
+            label="Add comment"
+            disabled={busy}
+            onPress={async () => {
+              setNotice("");
+              const failure = await onAddComment(chosen.page.id, commentBody);
+              setFormError(failure || "");
+              if (!failure) {
+                setCommentBody("");
+                setNotice("Comment added.");
               }
             }}
           />

@@ -106,6 +106,36 @@
           <p class="keel-muted">This page is empty.</p>
           {% endif %}
           {% endif %}
+          <section class="keel-notes__comments" aria-label="Comments">
+            <h2>Comments</h2>
+            {% for comment in comments %}
+            <article class="keel-comment">
+              <p class="keel-comment__meta">{{ comment.author_name }} · {{ comment.created_at | when }}</p>
+              <div class="keel-comment__body keel-markdown">{{ comment.body | markdown }}</div>
+              {% if comment.can_delete %}
+              <form class="keel-form keel-form--inline" method="post"
+                    action="/web/notes/comments/{{ comment.id }}/delete">
+                {% include "_csrf.html" %}
+                <button type="submit">Remove</button>
+              </form>
+              {% endif %}
+            </article>
+            {% else %}
+            <p class="keel-empty">No comments yet.</p>
+            {% endfor %}
+            {% if can_comment %}
+            <form class="keel-form keel-form--stacked" method="post"
+                  action="/web/notes/pages/{{ selected.id }}/comments">
+              {% include "_csrf.html" %}
+              <div class="keel-field">
+                <label for="note-page-comment">Comment</label>
+                {% with field_id="note-page-comment", name="body", rows=4, value="", required=true, placeholder="Add a comment…", controls=true, submit_label="Add comment" %}
+                {% include "_markdown_field.html" %}
+                {% endwith %}
+              </div>
+            </form>
+            {% endif %}
+          </section>
           {% else %}
           <p class="keel-notes__empty keel-muted">Choose a page, or add a section and a page.</p>
           {% endif %}

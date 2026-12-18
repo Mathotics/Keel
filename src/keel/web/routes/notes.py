@@ -4,9 +4,11 @@ from fastapi.responses import HTMLResponse
 from keel.domain.access import Permission
 from keel.domain.errors import NotFoundError
 from keel.services import access as access_service
+from keel.services import note_comments as note_comment_service
 from keel.services import notes as note_service
 from keel.services import projects as project_service
-from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
+from keel.services import users as user_service
+from keel.web.context import Chrome, ChromeDep, SessionDep, get_templates, page_context
 from keel.web.guards import require_project_key
 
 router = APIRouter(prefix="/projects")
@@ -55,5 +57,54 @@ def notes_page(
                 project.id,
                 Permission.EDIT_NOTES,
             ),
+            can_comment=access_service.holds_project(
+                session,
+                chrome.access,
+                project.id,
+                Permission.COMMENT_NOTES,
+            ),
+            comments=_comment_views(session, chrome, project.id, selected),
         ),
     )
+
+
+def _comment_views(
+    session: SessionDep,
+    chrome: Chrome,
+    project_id: int,
+    selected: object,
+) -> list[dict[str, object]]:
+    page_id = getattr(selected, "id", None)
+    if not isinstance(page_id, int):
+        return []
+    comments = note_comment_service.list_comments(session, page_id)
+    names = user_service.display_names(
+        session,
+        (comment.author_id for comment in comments),
+    )
+    can_delete_any = access_service.holds_project(
+        session,
+        chrome.access,
+        project_id,
+        Permission.DELETE_ANY_COMMENTS,
+    )
+    can_comment = access_service.holds_project(
+        session,
+        chrome.access,
+        project_id,
+        Permission.COMMENT_NOTES,
+    )
+    actor_id = chrome.access.user_id
+    return [
+        {
+            "id": comment.id,
+            "body": comment.body,
+            "created_at": comment.created_at,
+            "author_name": names.get(comment.author_id, "None")
+            if comment.author_id is not None
+            else "None",
+            "can_delete": can_delete_any
+            or (can_comment and comment.author_id == actor_id),
+        }
+        for comment in comments
+    ]

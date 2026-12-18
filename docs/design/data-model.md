@@ -19,6 +19,8 @@ erDiagram
   projects ||--o{ sprints : "has"
   projects ||--o{ note_sections : "has"
   note_sections ||--o{ note_pages : "holds"
+  note_pages ||--o{ note_comments : "carries"
+  users ||--o{ note_comments : "authors"
   issues ||--o{ issues : "parent of"
   sprints ||--o{ issues : "schedules"
   issues ||--o{ comments : "carries"
@@ -138,6 +140,18 @@ Sections are listed by `position`, then `id`. A new section is placed after the 
 | `position` | INTEGER | not null |
 
 `body` is Markdown source. Pages in a section are listed by `position`, then `id`.
+
+### note_comments
+
+| Column | Type | Constraints |
+| --- | --- | --- |
+| `id` | INTEGER | primary key |
+| `page_id` | INTEGER | not null, references `note_pages(id)` `ON DELETE CASCADE` |
+| `author_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
+| `body` | TEXT | not null |
+| `created_at` | TIMESTAMP | not null |
+
+Index: `ix_note_comments_page_created` on (`page_id`, `created_at`). A comment is separate from the page body ([Project notes](../adr/project-notes.md)).
 
 ### boards
 
@@ -356,7 +370,7 @@ Three things the [domain model](../architecture/domain-model.md) describes have 
 | --- | --- |
 | Delete issue with children | Refused, `issue.has_children` |
 | Delete childless issue | Cascades its comments, field history, label links, and every dependency naming it |
-| Delete project | Cascades issues, sprints, board, note sections and pages, and through issues their comments, field history, and dependency links, including links whose other end is in another project |
+| Delete project | Cascades issues, sprints, board, note sections, pages, and note comments, and through issues their comments, field history, and dependency links, including links whose other end is in another project |
 | Delete note section | Cascades its pages |
 | Delete sprint | Its issues are unscheduled, not deleted |
 | Delete user still referenced | Refused, `user.in_use` |
@@ -403,6 +417,7 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0039` | `issues.story_points` and `story points` on `issue_history.field` |
 | `0044` | `projects.readme` |
 | `0045` | `note_sections` and `note_pages` |
+| `0046` | `note_comments` |
 
 ## Related documents
 

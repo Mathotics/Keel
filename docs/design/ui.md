@@ -82,6 +82,8 @@ The ordinary forms post to `/web` routes that call the same services as the JSON
 | `POST` | `/web/notes/sections/{section_id}/pages` | Add a note page |
 | `POST` | `/web/notes/pages/{page_id}` | Save a note page title and Markdown body |
 | `POST` | `/web/notes/pages/{page_id}/delete` | Delete a note page |
+| `POST` | `/web/notes/pages/{page_id}/comments` | Add a comment on a note page |
+| `POST` | `/web/notes/comments/{comment_id}/delete` | Remove a note comment |
 | `POST` | `/web/projects/{project_id}/update` | The project page's settings form |
 | `POST` | `/web/projects/{project_id}/delete` | The project page, behind a confirmation naming what goes |
 | `POST` | `/web/issues` | The Create page |

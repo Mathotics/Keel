@@ -51,8 +51,11 @@ Collections are nested under their parent; single resources are flat, so a clien
 | `GET` | `/api/v1/notes/pages/{page_id}` | Read a page |
 | `PATCH` | `/api/v1/notes/pages/{page_id}` | Change a page title or body |
 | `DELETE` | `/api/v1/notes/pages/{page_id}` | Delete a page |
+| `GET` | `/api/v1/notes/pages/{page_id}/comments` | Comments on a page, oldest first |
+| `POST` | `/api/v1/notes/pages/{page_id}/comments` | Add a comment — `{body}`. Does not change the page |
+| `DELETE` | `/api/v1/notes/comments/{comment_id}` | Remove a note comment |
 
-A project's `sprint_cadence` is `off` (the default), `weekly`, `two_weeks`, `monthly`, or `every_n_days`. `every_n_days` requires `sprint_cadence_days` of at least 1. Turning cadence on opens a sprint immediately if none is active ([ADR 019](../adr/auto-sprint-cadence.md)). `sprint_ahead` is how many upcoming sprints to keep planned (0–12, default 0); 0 creates the next window only at rollover ([Auto-sprint lookahead](../adr/auto-sprint-lookahead.md)). `currency` is an ISO 4217 alphabetic code, `USD` until a project owner chooses another. Changing it does not convert stored amounts ([Project currency](../adr/project-currency.md)). `readme` is the homepage Markdown body, empty until set, and separate from `description` ([Project README homepage](../adr/project-readme.md)). Notes are sections and pages, separate from the README ([Project notes](../adr/project-notes.md)). A page body is Markdown source.
+A project's `sprint_cadence` is `off` (the default), `weekly`, `two_weeks`, `monthly`, or `every_n_days`. `every_n_days` requires `sprint_cadence_days` of at least 1. Turning cadence on opens a sprint immediately if none is active ([ADR 019](../adr/auto-sprint-cadence.md)). `sprint_ahead` is how many upcoming sprints to keep planned (0–12, default 0); 0 creates the next window only at rollover ([Auto-sprint lookahead](../adr/auto-sprint-lookahead.md)). `currency` is an ISO 4217 alphabetic code, `USD` until a project owner chooses another. Changing it does not convert stored amounts ([Project currency](../adr/project-currency.md)). `readme` is the homepage Markdown body, empty until set, and separate from `description` ([Project README homepage](../adr/project-readme.md)). Notes are sections and pages, separate from the README ([Project notes](../adr/project-notes.md)). A page body is Markdown source. Comments on a page are a separate list and do not change that body.
 
 ## Issues
 

@@ -41,6 +41,25 @@ def test_notes_round_trip_through_the_api(client: TestClient) -> None:
     assert found["notes"][0]["id"] == page_id
     assert found["notes"][0]["title"] == "Colors"
 
+    comment = client.post(
+        f"/api/v1/notes/pages/{page_id}/comments",
+        json={"body": "Keep the lantern dim."},
+    )
+    assert comment.status_code == 201
+    assert comment.json()["body"] == "Keep the lantern dim."
+    assert comment.json()["author_name"]
+    listed = client.get(f"/api/v1/notes/pages/{page_id}/comments")
+    assert listed.status_code == 200
+    assert listed.json()[0]["body"] == "Keep the lantern dim."
+    unchanged = client.get(f"/api/v1/notes/pages/{page_id}")
+    assert unchanged.json()["body"] == "Use **green**."
+
+    blank = client.post(
+        f"/api/v1/notes/pages/{page_id}/comments",
+        json={"body": "  "},
+    )
+    assert blank.status_code == 422
+
     removed = client.delete(f"/api/v1/notes/pages/{page_id}")
     assert removed.status_code == 204
     gone = client.delete(f"/api/v1/notes/sections/{section_id}")

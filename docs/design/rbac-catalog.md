@@ -99,6 +99,7 @@ Schedules:
 Notes:
 
 * **Edit notes in a project.** Requires View notes. Adds, renames, and deletes sections and pages, and saves a page body. No global gate.
+* **Comment on notes.** Requires View notes, and the global Create comments permission. Adds a comment under a page without changing the page. The author may remove their own comment. Delete any comment removes one written by someone else.
 
 Project administration:
 

@@ -67,6 +67,7 @@ src/keel/
     home.py
     dependencies.py
     comments.py
+    note_comments.py    comments on a note page, separate from the page body
     notes.py
     history.py
     request_log.py      signed-in request log, change notes, retention

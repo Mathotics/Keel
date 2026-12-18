@@ -53,6 +53,17 @@ def require_project_key(permission: Permission) -> Callable[..., None]:
     return checker
 
 
+def require_note_comment_delete() -> Callable[..., None]:
+    def checker(comment_id: int, session: SessionDep, chrome: ChromeDep) -> None:
+        access_service.require_note_comment_delete(
+            session,
+            chrome.access,
+            comment_id,
+        )
+
+    return checker
+
+
 def require_comment_delete() -> Callable[..., None]:
     def checker(comment_id: int, session: SessionDep, chrome: ChromeDep) -> None:
         access_service.require_comment_delete(session, chrome.access, comment_id)

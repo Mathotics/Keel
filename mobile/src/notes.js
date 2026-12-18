@@ -23,6 +23,14 @@ function prepareNotePage(title, body) {
   };
 }
 
+function prepareNoteComment(body) {
+  const cleaned = String(body || "").trim();
+  if (!cleaned) {
+    return { error: "A comment needs a body." };
+  }
+  return { body: { body: cleaned } };
+}
+
 function pagesOf(tree) {
   const pages = [];
   for (const section of (tree && tree.sections) || []) {
@@ -44,6 +52,7 @@ function selectedPage(tree, pageId) {
 
 module.exports = {
   pagesOf,
+  prepareNoteComment,
   prepareNotePage,
   prepareNoteSection,
   selectedPage,

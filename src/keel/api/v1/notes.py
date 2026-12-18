@@ -1,13 +1,19 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, Response, status
 
-from keel.api.v1.deps import SessionDep
+from keel.api.paging import PageDep, set_page_headers
+from keel.api.v1.deps import ActingUserDep, SessionDep
 from keel.api.v1.guards import (
+    require_note_comment_delete,
     require_note_page,
     require_note_section,
     require_project,
 )
 from keel.domain.access import Permission
 from keel.schemas.note import (
+    NoteCommentCreate,
+    NoteCommentRead,
     NotePageCreate,
     NotePageRead,
     NotePageUpdate,
@@ -16,7 +22,9 @@ from keel.schemas.note import (
     NoteSectionUpdate,
     NoteTreeRead,
 )
+from keel.services import note_comments as note_comment_service
 from keel.services import notes as note_service
+from keel.services import users as user_service
 
 router = APIRouter(tags=["notes"])
 
@@ -137,3 +145,84 @@ def update_page(
 def delete_page(page_id: int, session: SessionDep) -> Response:
     note_service.delete_page(session, page_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _comment_reads(
+    session: SessionDep,
+    comments: list[Any],
+) -> list[NoteCommentRead]:
+    names = user_service.display_names(
+        session,
+        (comment.author_id for comment in comments),
+    )
+    return [
+        NoteCommentRead.of(
+            comment,
+            names.get(comment.author_id, "None")
+            if comment.author_id is not None
+            else "None",
+        )
+        for comment in comments
+    ]
+
+
+@router.get(
+    "/notes/pages/{page_id}/comments",
+    response_model=list[NoteCommentRead],
+    dependencies=[Depends(require_note_page(Permission.VIEW_NOTES))],
+)
+def list_page_comments(
+    page_id: int,
+    session: SessionDep,
+    response: Response,
+    page: PageDep,
+) -> list[NoteCommentRead]:
+    set_page_headers(
+        response,
+        total=note_comment_service.count_comments(session, page_id),
+        page=page,
+    )
+    return _comment_reads(
+        session,
+        list(
+            note_comment_service.list_comments(
+                session,
+                page_id,
+                limit=page.limit,
+                offset=page.offset,
+            ),
+        ),
+    )
+
+
+@router.post(
+    "/notes/pages/{page_id}/comments",
+    response_model=NoteCommentRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_note_page(Permission.COMMENT_NOTES))],
+)
+def create_page_comment(
+    page_id: int,
+    payload: NoteCommentCreate,
+    session: SessionDep,
+    acting_user: ActingUserDep,
+) -> NoteCommentRead:
+    comment = note_comment_service.create_comment(
+        session,
+        page_id,
+        payload.body,
+        author_id=None if acting_user is None else acting_user.id,
+    )
+    author_name = "None"
+    if comment.author_id is not None and acting_user is not None:
+        author_name = acting_user.display_name
+    return NoteCommentRead.of(comment, author_name)
+
+
+@router.delete(
+    "/notes/comments/{comment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_note_comment_delete)],
+)
+def delete_page_comment(comment_id: int, session: SessionDep) -> None:
+    note_comment_service.delete_comment(session, comment_id)

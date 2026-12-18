@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const {
+  prepareNoteComment,
   prepareNotePage,
   prepareNoteSection,
   selectedPage,
@@ -17,6 +18,13 @@ test("a page keeps a trimmed title and body", () => {
   assert.deepEqual(prepareNotePage("  Setup  ", "  Read this  ").body, {
     title: "Setup",
     body: "Read this",
+  });
+});
+
+test("a blank note comment is refused", () => {
+  assert.equal(prepareNoteComment("  ").error, "A comment needs a body.");
+  assert.deepEqual(prepareNoteComment("  Keep it dim.  ").body, {
+    body: "Keep it dim.",
   });
 });
 

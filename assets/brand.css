@@ -3878,6 +3878,18 @@ summary.keel-wbs__node::-webkit-details-marker {
   margin: 0;
 }
 
+.keel-notes__comments {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--keel-blue) 16%, var(--keel-white));
+}
+
+.keel-notes__comments > h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
 .keel-notes__delete {
   justify-content: flex-end;
   margin: 0.75rem 0 0;

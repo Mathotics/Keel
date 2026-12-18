@@ -42,6 +42,7 @@ from keel.services import history as history_service
 from keel.services import issues as issue_service
 from keel.services import labels as label_service
 from keel.services import lookup as lookup_service
+from keel.services import note_comments as note_comment_service
 from keel.services import notes as note_service
 from keel.services import projects as project_service
 from keel.services import series as series_service
@@ -66,8 +67,12 @@ from keel.web.board_lanes import (
 )
 from keel.web.context import Chrome, ChromeDep, SessionDep
 from keel.web.forbid import forbidden_page, require_page, require_project_page
-from keel.web.guards import require_comment_delete, require_dependency_delete
+from keel.web.guards import (
+    require_comment_delete,
+    require_dependency_delete,
+)
 from keel.web.guards import require_issue as guard_issue_page
+from keel.web.guards import require_note_comment_delete as guard_note_comment_delete
 from keel.web.guards import require_note_page as guard_note_page
 from keel.web.guards import require_note_section as guard_note_section
 from keel.web.guards import require_project as guard_project_page
@@ -2459,3 +2464,43 @@ def delete_note_page(
     project_id = note_service.project_of_page(session, page_id)
     note_service.delete_page(session, page_id)
     return _back(_notes_url(session, project_id), notice="Page deleted.")
+
+
+@router.post(
+    "/notes/pages/{page_id}/comments",
+    dependencies=[Depends(guard_note_page(Permission.COMMENT_NOTES))],
+)
+def create_note_comment(
+    session: SessionDep,
+    chrome: ChromeDep,
+    page_id: int,
+    body: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    project_id = note_service.project_of_page(session, page_id)
+    here = _notes_url(session, project_id, page_id)
+    try:
+        note_comment_service.create_comment(
+            session,
+            page_id,
+            body,
+            author_id=None if chrome.current_user is None else chrome.current_user.id,
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here, notice="Comment added.")
+
+
+@router.post(
+    "/notes/comments/{comment_id}/delete",
+    dependencies=[Depends(guard_note_comment_delete())],
+)
+def delete_note_comment(
+    session: SessionDep,
+    comment_id: int,
+) -> RedirectResponse:
+    comment = note_comment_service.get_comment(session, comment_id)
+    project_id = note_service.project_of_page(session, comment.page_id)
+    here = _notes_url(session, project_id, comment.page_id)
+    note_comment_service.delete_comment(session, comment_id)
+    return _back(here, notice="Comment removed.")

@@ -2,6 +2,7 @@
 
 * **Status:** Accepted
 * **Date:** 2026-12-14
+* **Amended:** 2026-12-18. A page has its own comments. Writing a comment does not change the page.
 
 ## Background
 
@@ -55,6 +56,7 @@ A project can introduce itself on the homepage, but it has nowhere to keep a set
 * **Must** render a page as Markdown with the same sanitizer as issue descriptions.
 * **Must** let a person with Edit notes change sections and pages with the shared Write / Preview editor.
 * **Must** show the rendered page to a person who can view notes and cannot edit them.
+* **Must** show that page's comments under the page, and **Must** let a person with Comment on notes add one without changing the page. Comment on notes requires View notes and the global Create comments permission. The author may remove their own comment. Delete any comment still removes a comment written by someone else.
 * **Must** require View notes to read notes, and Edit notes to change them. View notes requires View issues. Edit notes requires View notes. Viewer holds View notes. Contributor holds Edit notes.
 * **Must** expose the section tree and the page writes on the JSON API.
 * **Must** search note pages in Find and open the matching page.

@@ -14,6 +14,7 @@ from keel.db.models import (
     Comment,
     Dependency,
     Issue,
+    NoteComment,
     NotePage,
     NoteSection,
     PermissionDependency,
@@ -492,6 +493,15 @@ def project_of_note_page(session: Session, page_id: int) -> int:
     return project_id
 
 
+def project_of_note_comment(session: Session, comment_id: int) -> int:
+    page_id = session.scalar(
+        select(NoteComment.page_id).where(NoteComment.id == comment_id),
+    )
+    if page_id is None:
+        raise NotFoundError(f"No note comment with id {comment_id}.")
+    return project_of_note_page(session, page_id)
+
+
 def project_of_series(session: Session, series_id: int) -> int:
     project_id = session.scalar(select(Series.project_id).where(Series.id == series_id))
     if project_id is None:
@@ -533,6 +543,27 @@ def require_comment_delete(session: Session, actor: Access, comment_id: int) -> 
         comment.author_id is not None
         and comment.author_id == actor.user_id
         and holds_project(session, actor, project_id, Permission.DELETE_OWN_COMMENTS)
+    ):
+        return
+    raise PermissionDeniedError(DENIED)
+
+
+def require_note_comment_delete(
+    session: Session,
+    actor: Access,
+    comment_id: int,
+) -> None:
+    """Delete any note comment, or delete one you wrote and can still comment."""
+    comment = session.get(NoteComment, comment_id)
+    if comment is None:
+        raise NotFoundError(f"No note comment with id {comment_id}.")
+    project_id = project_of_note_page(session, comment.page_id)
+    if holds_project(session, actor, project_id, Permission.DELETE_ANY_COMMENTS):
+        return
+    if (
+        comment.author_id is not None
+        and comment.author_id == actor.user_id
+        and holds_project(session, actor, project_id, Permission.COMMENT_NOTES)
     ):
         return
     raise PermissionDeniedError(DENIED)

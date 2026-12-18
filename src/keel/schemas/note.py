@@ -1,6 +1,8 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
-from keel.db.models import NotePage, NoteSection
+from keel.db.models import NoteComment, NotePage, NoteSection
 
 
 class NoteSectionCreate(BaseModel):
@@ -60,3 +62,27 @@ class NoteSectionRead(BaseModel):
 class NoteTreeRead(BaseModel):
     project_id: int
     sections: list[NoteSectionRead]
+
+
+class NoteCommentCreate(BaseModel):
+    body: str
+
+
+class NoteCommentRead(BaseModel):
+    id: int
+    page_id: int
+    author_id: int | None
+    author_name: str
+    body: str
+    created_at: datetime
+
+    @classmethod
+    def of(cls, comment: NoteComment, author_name: str) -> "NoteCommentRead":
+        return cls(
+            id=comment.id,
+            page_id=comment.page_id,
+            author_id=comment.author_id,
+            author_name=author_name,
+            body=comment.body,
+            created_at=comment.created_at,
+        )

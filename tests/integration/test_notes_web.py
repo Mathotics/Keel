@@ -56,6 +56,17 @@ def test_notes_can_be_written_from_the_page(client: TestClient) -> None:
     assert 'name="body"' in page.text
     assert "Use **blue**." in page.text
     assert "Write or preview" in page.text
+    assert "No comments yet." in page.text
+
+    commented = client.post(
+        f"/web/notes/pages/{page_id}/comments",
+        data={"body": "Mention the glass."},
+        follow_redirects=True,
+    )
+    assert commented.status_code == 200
+    assert "Mention the glass." in commented.text
+    assert "Use **blue**." in commented.text
+    assert "No comments yet." not in commented.text
 
     found = client.get("/search", params={"q": "blue"})
     assert found.status_code == 200
