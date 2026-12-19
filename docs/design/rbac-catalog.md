@@ -19,13 +19,13 @@ Every person has a global role. A person may hold Owner and Admin together. Memb
 
 One project role per person per project, plus any direct grants.
 
-* **Viewer.** View issues, backlog, board, calendar, gantt, WBS, sprints, and schedules.
-* **Contributor.** Viewer, plus create issues, edit issues, update issues, comment, delete own comments, and manage dependencies. Delete own comments applies only to comments that person wrote. Commenting also needs the global Create comments permission. Deleting a comment also needs the global Delete comments permission. Member holds the first and not the second, so a Member who is a Contributor can comment and cannot delete comments.
+* **Viewer.** View issues, backlog, board, calendar, gantt, WBS, sprints, schedules, and notes.
+* **Contributor.** Viewer, plus create issues, edit issues, update issues, comment, delete own comments, manage dependencies, and edit notes. Delete own comments applies only to comments that person wrote. Commenting also needs the global Create comments permission. Deleting a comment also needs the global Delete comments permission. Member holds the first and not the second, so a Member who is a Contributor can comment and cannot delete comments.
 * **Project Owner.** Every project permission.
 
 Several Project Owners are allowed. A Project Owner cannot remove the last Project Owner of that project. A global Owner can.
 
-The project access page is `/projects/{key}/access`. The project page links to it with an Access button in the row with Board, Backlog, Sprints, Schedules, and New issue. That button is not in the Admin menu. Opening the page needs View project RBAC. Saving it needs Manage project RBAC. Project Owner holds both.
+The project access page is `/projects/{key}/access`. The project page links to it with an Access button in the row with Board, Backlog, Sprints, Schedules, Notes, and New issue. That button is not in the Admin menu. Opening the page needs View project RBAC. Saving it needs Manage project RBAC. Project Owner holds both.
 
 **Everyone.** The project owner can grant one project role to every signed-in person, and can grant project permissions to every signed-in person, without adding each person. A person's own role and direct grants are added to those. No Access does not receive the everyone grant. A global permission that is necessary for a project action is still required. A project with an everyone role or everyone permission is listed for people who otherwise only see projects they belong to.
 
@@ -70,6 +70,7 @@ View:
 * **View dependencies.** Requires View issues.
 * **View sprints.** Does not require View issues.
 * **View schedules.** Does not require View issues.
+* **View notes.** Requires View issues. Opens the project notes page.
 
 Issue work:
 
@@ -95,9 +96,14 @@ Schedules:
 * **Edit schedules in a project.** Requires View schedules, and the global Edit schedules permission. Includes pause and resume.
 * **Delete schedules in a project.** Requires View schedules, and the global Delete schedules permission.
 
+Notes:
+
+* **Edit notes in a project.** Requires View notes. Adds, renames, and deletes sections and pages, and saves a page body. No global gate.
+* **Comment on notes.** Requires View notes, and the global Create comments permission. Adds a comment under a page without changing the page. The author may remove their own comment. Delete any comment removes one written by someone else.
+
 Project administration:
 
-* **Change project settings.** Requires View issues. Name, description, sprint cadence, cadence length, lookahead, and currency. The project settings routes check this permission.
+* **Change project settings.** Requires View issues. Name, description, README, sprint cadence, cadence length, lookahead, and currency. The project settings routes and the homepage README save check this permission.
 * **Delete this project.** Requires View issues. Deleting a project is allowed with this permission or with the global Delete projects permission. An Owner may delete either way.
 * **View project RBAC page.** Requires View issues.
 * **Manage project RBAC.** Requires View project RBAC page.

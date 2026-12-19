@@ -47,6 +47,7 @@ _STATEMENTS = (
         key,
         name,
         description,
+        readme,
         tokenize = "trigram case_sensitive 0"
     )
     """,
@@ -134,17 +135,29 @@ _STATEMENTS = (
     """,
     """
     CREATE TRIGGER IF NOT EXISTS fts_projects_ai AFTER INSERT ON projects BEGIN
-        INSERT INTO project_search(rowid, key, name, description)
-        VALUES (new.id, new.key, new.name, coalesce(new.description, ''));
+        INSERT INTO project_search(rowid, key, name, description, readme)
+        VALUES (
+            new.id,
+            new.key,
+            new.name,
+            coalesce(new.description, ''),
+            coalesce(new.readme, '')
+        );
     END
     """,
     """
     CREATE TRIGGER IF NOT EXISTS fts_projects_au
-    AFTER UPDATE OF key, name, description ON projects
+    AFTER UPDATE OF key, name, description, readme ON projects
     BEGIN
         DELETE FROM project_search WHERE rowid = old.id;
-        INSERT INTO project_search(rowid, key, name, description)
-        VALUES (new.id, new.key, new.name, coalesce(new.description, ''));
+        INSERT INTO project_search(rowid, key, name, description, readme)
+        VALUES (
+            new.id,
+            new.key,
+            new.name,
+            coalesce(new.description, ''),
+            coalesce(new.readme, '')
+        );
     END
     """,
     """
@@ -254,8 +267,13 @@ _STATEMENTS = (
     WHERE NOT EXISTS (SELECT 1 FROM comment_search WHERE rowid = c.id)
     """,
     """
-    INSERT INTO project_search(rowid, key, name, description)
-    SELECT p.id, p.key, p.name, coalesce(p.description, '')
+    INSERT INTO project_search(rowid, key, name, description, readme)
+    SELECT
+        p.id,
+        p.key,
+        p.name,
+        coalesce(p.description, ''),
+        coalesce(p.readme, '')
     FROM projects AS p
     WHERE NOT EXISTS (SELECT 1 FROM project_search WHERE rowid = p.id)
     """,
@@ -311,10 +329,108 @@ _TABLES = (
 )
 
 
+def _projects_have_readme(connection: Connection) -> bool:
+    rows = connection.exec_driver_sql("PRAGMA table_info(projects)").fetchall()
+    return any(row[1] == "readme" for row in rows)
+
+
+def _project_search_statements(has_readme: bool) -> tuple[str, ...]:
+    if has_readme:
+        return (
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS project_search USING fts5(
+                key,
+                name,
+                description,
+                readme,
+                tokenize = "trigram case_sensitive 0"
+            )
+            """,
+            """
+            CREATE TRIGGER IF NOT EXISTS fts_projects_ai AFTER INSERT ON projects BEGIN
+                INSERT INTO project_search(rowid, key, name, description, readme)
+                VALUES (
+                    new.id,
+                    new.key,
+                    new.name,
+                    coalesce(new.description, ''),
+                    coalesce(new.readme, '')
+                );
+            END
+            """,
+            """
+            CREATE TRIGGER IF NOT EXISTS fts_projects_au
+            AFTER UPDATE OF key, name, description, readme ON projects
+            BEGIN
+                DELETE FROM project_search WHERE rowid = old.id;
+                INSERT INTO project_search(rowid, key, name, description, readme)
+                VALUES (
+                    new.id,
+                    new.key,
+                    new.name,
+                    coalesce(new.description, ''),
+                    coalesce(new.readme, '')
+                );
+            END
+            """,
+            """
+            INSERT INTO project_search(rowid, key, name, description, readme)
+            SELECT
+                p.id,
+                p.key,
+                p.name,
+                coalesce(p.description, ''),
+                coalesce(p.readme, '')
+            FROM projects AS p
+            WHERE NOT EXISTS (SELECT 1 FROM project_search WHERE rowid = p.id)
+            """,
+        )
+    return (
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS project_search USING fts5(
+            key,
+            name,
+            description,
+            tokenize = "trigram case_sensitive 0"
+        )
+        """,
+        """
+        CREATE TRIGGER IF NOT EXISTS fts_projects_ai AFTER INSERT ON projects BEGIN
+            INSERT INTO project_search(rowid, key, name, description)
+            VALUES (new.id, new.key, new.name, coalesce(new.description, ''));
+        END
+        """,
+        """
+        CREATE TRIGGER IF NOT EXISTS fts_projects_au
+        AFTER UPDATE OF key, name, description ON projects
+        BEGIN
+            DELETE FROM project_search WHERE rowid = old.id;
+            INSERT INTO project_search(rowid, key, name, description)
+            VALUES (new.id, new.key, new.name, coalesce(new.description, ''));
+        END
+        """,
+        """
+        INSERT INTO project_search(rowid, key, name, description)
+        SELECT p.id, p.key, p.name, coalesce(p.description, '')
+        FROM projects AS p
+        WHERE NOT EXISTS (SELECT 1 FROM project_search WHERE rowid = p.id)
+        """,
+    )
+
+
 def install_search(connection: Connection) -> None:
     """Create the virtual tables, triggers, and backfill any existing rows."""
+    project_statements = _project_search_statements(_projects_have_readme(connection))
     for statement in _STATEMENTS:
+        if "project_search" in statement or "fts_projects_" in statement:
+            continue
         connection.execute(text(statement))
+    for statement in project_statements:
+        connection.execute(text(statement))
+    # The key-change trigger and the delete trigger do not name readme.
+    for statement in _STATEMENTS:
+        if "fts_projects_au_keys" in statement or "fts_projects_ad" in statement:
+            connection.execute(text(statement))
 
 
 def drop_search(connection: Connection) -> None:

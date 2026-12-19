@@ -187,6 +187,10 @@ const CADENCES = [
   ["every_n_days", "Every N days"],
 ];
 
+function prepareProjectReadme(readme) {
+  return { body: { readme: String(readme || "").trim() } };
+}
+
 function prepareProjectUpdate({ name, description, cadence, days, ahead, currency }) {
   const cleaned = String(name || "").trim();
   if (!cleaned) {
@@ -248,5 +252,6 @@ module.exports = {
   CADENCES,
   CURRENCIES,
   NEEDS_CONNECTION,
+  prepareProjectReadme,
   prepareProjectUpdate,
 };

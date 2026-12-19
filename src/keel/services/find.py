@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from keel.db import search
-from keel.db.models import Comment, Issue, Project, Sprint, User
+from keel.db.models import Comment, Issue, NotePage, NoteSection, Project, Sprint, User
 from keel.domain.enums import IssueType
 from keel.domain.errors import NotFoundError
 from keel.services import issues as issue_service
@@ -67,6 +67,16 @@ class UserHit:
 
 
 @dataclass(frozen=True)
+class NoteHit:
+    id: int
+    title: str
+    section_title: str
+    project_id: int
+    project_key: str
+    snippet: str | None
+
+
+@dataclass(frozen=True)
 class FindResults:
     query: str
     issues: Sequence[IssueHit]
@@ -75,12 +85,16 @@ class FindResults:
     projects_more: bool
     sprints: Sequence[SprintHit]
     sprints_more: bool
+    notes: Sequence[NoteHit]
+    notes_more: bool
     users: Sequence[UserHit]
     users_more: bool
 
     @property
     def empty(self) -> bool:
-        return not (self.issues or self.projects or self.sprints or self.users)
+        return not (
+            self.issues or self.projects or self.sprints or self.notes or self.users
+        )
 
 
 def find(
@@ -89,6 +103,7 @@ def find(
     project_id: int | None = None,
     *,
     allowed: frozenset[int] | None = None,
+    notes_allowed: frozenset[int] | None = None,
 ) -> FindJump | FindResults:
     needle = query.strip()
     if not needle:
@@ -100,13 +115,21 @@ def find(
             projects_more=False,
             sprints=(),
             sprints_more=False,
+            notes=(),
+            notes_more=False,
             users=(),
             users_more=False,
         )
     jump = _exact_jump(session, needle, project_id, allowed=allowed)
     if jump is not None:
         return jump
-    return _list_matches(session, needle, project_id, allowed=allowed)
+    return _list_matches(
+        session,
+        needle,
+        project_id,
+        allowed=allowed,
+        notes_allowed=allowed if notes_allowed is None else notes_allowed,
+    )
 
 
 def lookup_jump(
@@ -200,12 +223,18 @@ def match_totals(
     project_id: int | None,
     *,
     allowed: frozenset[int] | None = None,
-) -> tuple[int, int, int, int]:
-    """How many issues, projects, sprints, and users match, in that order."""
+    notes_allowed: frozenset[int] | None = None,
+) -> tuple[int, int, int, int, int]:
+    """How many issues, projects, sprints, notes, and users match."""
+    notes_allowed = allowed if notes_allowed is None else notes_allowed
     return (
         _count(session, _issue_stmt(needle, project_id, allowed=allowed)),
         _count(session, _project_stmt(needle, allowed=allowed)),
         _count(session, _sprint_stmt(needle, project_id, allowed=allowed)),
+        _count(
+            session,
+            _note_stmt(needle, project_id, allowed=notes_allowed),
+        ),
         _count(session, _user_stmt(needle)),
     )
 
@@ -258,7 +287,10 @@ def load_project_hits(
     for project in rows:
         snippet = None
         if not _contains(project.key, needle) and not _contains(project.name, needle):
-            snippet = _snippet(project.description, needle)
+            snippet = _snippet(project.description, needle) or _snippet(
+                project.readme,
+                needle,
+            )
         hits.append(
             ProjectHit(
                 id=project.id, key=project.key, name=project.name, snippet=snippet
@@ -299,6 +331,39 @@ def load_sprint_hits(
     return hits
 
 
+def load_note_hits(
+    session: Session,
+    needle: str,
+    project_id: int | None,
+    *,
+    limit: int,
+    offset: int,
+    allowed: frozenset[int] | None = None,
+) -> list[NoteHit]:
+    rows = session.execute(
+        _note_stmt(needle, project_id, allowed=allowed)
+        .order_by(Project.key, NoteSection.position, NotePage.position, NotePage.id)
+        .offset(offset)
+        .limit(limit),
+    ).all()
+    hits = []
+    for page, section, project in rows:
+        snippet = None
+        if not _contains(page.title, needle):
+            snippet = _snippet(page.body, needle) or _snippet(section.title, needle)
+        hits.append(
+            NoteHit(
+                id=page.id,
+                title=page.title,
+                section_title=section.title,
+                project_id=project.id,
+                project_key=project.key,
+                snippet=snippet,
+            ),
+        )
+    return hits
+
+
 def load_user_hits(
     session: Session,
     needle: str,
@@ -318,6 +383,7 @@ def _list_matches(
     project_id: int | None,
     *,
     allowed: frozenset[int] | None,
+    notes_allowed: frozenset[int] | None,
 ) -> FindResults:
     issues = load_issue_hits(
         session,
@@ -342,6 +408,14 @@ def _list_matches(
         offset=0,
         allowed=allowed,
     )
+    notes = load_note_hits(
+        session,
+        needle,
+        project_id,
+        limit=PER_KIND + 1,
+        offset=0,
+        allowed=notes_allowed,
+    )
     users = load_user_hits(session, needle, limit=PER_KIND + 1, offset=0)
     return FindResults(
         query=needle,
@@ -351,6 +425,8 @@ def _list_matches(
         projects_more=len(projects) > PER_KIND,
         sprints=sprints[:PER_KIND],
         sprints_more=len(sprints) > PER_KIND,
+        notes=notes[:PER_KIND],
+        notes_more=len(notes) > PER_KIND,
         users=users[:PER_KIND],
         users_more=len(users) > PER_KIND,
     )
@@ -452,7 +528,7 @@ def _project_stmt(
         "projects.id",
         "project_search",
         needle,
-        ("key", "name", "description"),
+        ("key", "name", "description", "readme"),
     )
     if matched is None:
         pattern = _like_pattern(needle)
@@ -460,6 +536,7 @@ def _project_stmt(
             Project.key.ilike(pattern, escape="\\"),
             Project.name.ilike(pattern, escape="\\"),
             Project.description.ilike(pattern, escape="\\"),
+            Project.readme.ilike(pattern, escape="\\"),
         )
     stmt = select(Project).where(matched)
     return _limit(stmt, Project.id, allowed)
@@ -491,6 +568,29 @@ def _sprint_stmt(
     if project_id is not None:
         stmt = stmt.where(Sprint.project_id == project_id)
     return _limit(stmt, Sprint.project_id, allowed)
+
+
+def _note_stmt(
+    needle: str,
+    project_id: int | None,
+    *,
+    allowed: frozenset[int] | None,
+) -> Select[tuple[NotePage, NoteSection, Project]]:
+    pattern = _like_pattern(needle)
+    matched = or_(
+        NotePage.title.ilike(pattern, escape="\\"),
+        NotePage.body.ilike(pattern, escape="\\"),
+        NoteSection.title.ilike(pattern, escape="\\"),
+    )
+    stmt = (
+        select(NotePage, NoteSection, Project)
+        .join(NoteSection, NotePage.section_id == NoteSection.id)
+        .join(Project, NoteSection.project_id == Project.id)
+        .where(matched)
+    )
+    if project_id is not None:
+        stmt = stmt.where(NoteSection.project_id == project_id)
+    return _limit(stmt, NoteSection.project_id, allowed)
 
 
 def _user_stmt(needle: str) -> Select[tuple[User]]:

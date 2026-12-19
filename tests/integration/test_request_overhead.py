@@ -125,5 +125,5 @@ def test_a_project_page_names_the_assignee_without_listing_every_user(
     listed["count"] = 0
     page = client.get("/projects/KEEL")
     assert page.status_code == 200
-    assert "Ada Lovelace" in page.text
+    assert "README" in page.text
     assert listed["count"] == 0

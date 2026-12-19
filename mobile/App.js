@@ -70,8 +70,15 @@ import {
   CADENCES,
   CURRENCIES,
   NEEDS_CONNECTION as PROJECT_OFFLINE,
+  prepareProjectReadme,
   prepareProjectUpdate,
 } from "./src/project";
+import {
+  prepareNoteComment,
+  prepareNotePage,
+  prepareNoteSection,
+  selectedPage,
+} from "./src/notes";
 import { NO_ACTIVE_SPRINT, NO_ISSUES, NO_PROJECTS, foldedStories } from "./src/work";
 import {
   NOT_ON_SERVER,
@@ -111,7 +118,7 @@ import { inputWhen, prepareCreate, prepareUpdate, assignableSprints, createOpeni
 import { LOOKUP_ISSUE, LOOKUP_PERSON, LOOKUP_PROJECT, issueLabel, lookupDirty, projectLabel, suggestIssues, suggestPeople, suggestProjects } from "./src/lookup";
 import { LICENSE_TEXT } from "./src/license";
 import { formatWhen, monthCells, monthTitle, readWhen, shiftMonth, WEEKDAYS as CALENDAR_DAYS, wrapUnit } from "./src/when";
-import { formatMinutes, formatMoney, amountForEditing, amountForIdle, issueKeyParts, leaveIssuePrompt, linkEnds, projectCurrency, savedIssueId } from "./src/issue";
+import { formatMinutes, formatMoney, amountForEditing, amountForIdle, issueKeyParts, leaveIssuePrompt, linkEnds, parseMarkdown, projectCurrency, savedIssueId } from "./src/issue";
 import { claimsMenuDismiss, claimsPageBack, notePhase, releasesMenuDismiss, releasesPageBack } from "./src/swipe";
 
 const ADDRESS_KEY = "keel.serverAddress";
@@ -203,6 +210,11 @@ export default function App() {
   const [settingsProjectId, setSettingsProjectId] = useState(null);
   const [settingsProject, setSettingsProject] = useState(null);
   const [settingsLink, setSettingsLink] = useState("loading");
+  const [notesTree, setNotesTree] = useState(null);
+  const [notesLink, setNotesLink] = useState("loading");
+  const [notesPageId, setNotesPageId] = useState(null);
+  const [notesComments, setNotesComments] = useState([]);
+  const notesFrom = useRef("project");
   const [remoteBacklog, setRemoteBacklog] = useState(null);
   const [remoteSprints, setRemoteSprints] = useState(null);
   const [backlogMode, setBacklogMode] = useState("offline");
@@ -1626,7 +1638,7 @@ export default function App() {
       return true;
     }
     if (jump.target === "project" && jump.projectId) {
-      openSprints(jump.projectId);
+      openProjectHome(jump.projectId);
       return true;
     }
     if (jump.target === "sprint" && jump.sprintId) {
@@ -2074,13 +2086,325 @@ export default function App() {
     }
   }
 
-  async function openProjectSettings(projectId) {
+  async function openProjectHome(projectId) {
     listPhase.current = "projects";
     setSettingsProjectId(projectId);
     setSettingsProject(null);
     setSettingsLink("loading");
     setWorkError("");
     setPhase("project");
+    setRefreshing(true);
+    try {
+      const project = await read(account.origin, account.token, `/api/v1/projects/${projectId}`);
+      setSettingsProject(project);
+      setSettingsLink("online");
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return;
+      }
+      setSettingsProject(null);
+      setSettingsLink(err.status ? "error" : "offline");
+      setWorkError(err.status ? err.message || FAILED : "");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function saveProjectReadme(readme) {
+    const prepared = prepareProjectReadme(readme);
+    setBusy(true);
+    try {
+      const saved = await send(
+        account.origin,
+        account.token,
+        "PATCH",
+        `/api/v1/projects/${settingsProjectId}`,
+        prepared.body,
+      );
+      setSettingsProject(saved);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openNotes(projectId, pageId, from) {
+    notesFrom.current = from || "project";
+    setSettingsProjectId(projectId);
+    setNotesPageId(pageId || null);
+    setNotesTree(null);
+    setNotesLink("loading");
+    setWorkError("");
+    setPhase("notes");
+    setRefreshing(true);
+    try {
+      const project = await read(account.origin, account.token, `/api/v1/projects/${projectId}`);
+      const tree = await read(account.origin, account.token, `/api/v1/projects/${projectId}/notes`);
+      setSettingsProject(project);
+      setNotesTree(tree);
+      const chosen = selectedPage(tree, pageId);
+      const openId = chosen ? chosen.page.id : null;
+      setNotesPageId(openId);
+      await loadNoteComments(openId);
+      setNotesLink("online");
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return;
+      }
+      setNotesTree(null);
+      setNotesLink(err.status ? "error" : "offline");
+      setWorkError(err.status ? err.message || FAILED : "");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function reloadNotes(pageId) {
+    const tree = await read(
+      account.origin,
+      account.token,
+      `/api/v1/projects/${settingsProjectId}/notes`,
+    );
+    setNotesTree(tree);
+    const chosen = selectedPage(tree, pageId);
+    const openId = chosen ? chosen.page.id : null;
+    setNotesPageId(openId);
+    await loadNoteComments(openId);
+    return tree;
+  }
+
+  async function loadNoteComments(pageId) {
+    if (!pageId) {
+      setNotesComments([]);
+      return [];
+    }
+    try {
+      const comments = await read(
+        account.origin,
+        account.token,
+        `/api/v1/notes/pages/${pageId}/comments`,
+      );
+      const rows = Array.isArray(comments) ? comments : [];
+      setNotesComments(rows);
+      return rows;
+    } catch (err) {
+      setNotesComments([]);
+      if (err.status === 401) {
+        throw err;
+      }
+      return [];
+    }
+  }
+
+  async function showNotePage(pageId) {
+    setNotesPageId(pageId);
+    await loadNoteComments(pageId);
+  }
+
+  async function addNoteSection(title) {
+    const prepared = prepareNoteSection(title);
+    if (prepared.error) {
+      return prepared.error;
+    }
+    setBusy(true);
+    try {
+      await send(
+        account.origin,
+        account.token,
+        "POST",
+        `/api/v1/projects/${settingsProjectId}/notes/sections`,
+        prepared.body,
+      );
+      await reloadNotes(notesPageId);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addNotePage(sectionId, title) {
+    const prepared = prepareNotePage(title, "");
+    if (prepared.error) {
+      return prepared.error;
+    }
+    setBusy(true);
+    try {
+      const page = await send(
+        account.origin,
+        account.token,
+        "POST",
+        `/api/v1/notes/sections/${sectionId}/pages`,
+        prepared.body,
+      );
+      await reloadNotes(page.id);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveNotePage(pageId, title, body) {
+    const prepared = prepareNotePage(title, body);
+    if (prepared.error) {
+      return prepared.error;
+    }
+    setBusy(true);
+    try {
+      await send(
+        account.origin,
+        account.token,
+        "PATCH",
+        `/api/v1/notes/pages/${pageId}`,
+        prepared.body,
+      );
+      await reloadNotes(pageId);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteNotePage(pageId) {
+    setBusy(true);
+    try {
+      await send(account.origin, account.token, "DELETE", `/api/v1/notes/pages/${pageId}`);
+      await reloadNotes(null);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addNoteComment(pageId, body) {
+    const prepared = prepareNoteComment(body);
+    if (prepared.error) {
+      return prepared.error;
+    }
+    setBusy(true);
+    try {
+      await send(
+        account.origin,
+        account.token,
+        "POST",
+        `/api/v1/notes/pages/${pageId}/comments`,
+        prepared.body,
+      );
+      await loadNoteComments(pageId);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteNoteComment(pageId, commentId) {
+    setBusy(true);
+    try {
+      await send(
+        account.origin,
+        account.token,
+        "DELETE",
+        `/api/v1/notes/comments/${commentId}`,
+      );
+      await loadNoteComments(pageId);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteNoteSection(sectionId) {
+    setBusy(true);
+    try {
+      await send(
+        account.origin,
+        account.token,
+        "DELETE",
+        `/api/v1/notes/sections/${sectionId}`,
+      );
+      await reloadNotes(null);
+      return null;
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return "Sign in.";
+      }
+      return err.message || FAILED;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openProjectSettings(projectId) {
+    listPhase.current = "projects";
+    setSettingsProjectId(projectId);
+    setSettingsProject(null);
+    setSettingsLink("loading");
+    setWorkError("");
+    setPhase("projectSettings");
     setRefreshing(true);
     try {
       const project = await read(account.origin, account.token, `/api/v1/projects/${projectId}`);
@@ -2986,15 +3310,23 @@ export default function App() {
     if (phase === "sprint" && openSprint && openSprint.name) {
       return openSprint.name;
     }
-    if (phase === "project") {
+    if (phase === "notes") {
       if (settingsProject && settingsProject.key) {
-        return settingsProject.key;
+        return `${settingsProject.key} notes`;
+      }
+      return "Notes";
+    }
+    if (phase === "project" || phase === "projectSettings") {
+      if (settingsProject && settingsProject.key) {
+        return phase === "projectSettings"
+          ? `${settingsProject.key} settings`
+          : settingsProject.key;
       }
       const local = settingsProjectId != null && library.projects && library.projects[settingsProjectId];
       if (local) {
-        return local.key;
+        return phase === "projectSettings" ? `${local.key} settings` : local.key;
       }
-      return "Project";
+      return phase === "projectSettings" ? "Project settings" : "Project";
     }
     const titles = {
       home: "Home",
@@ -3042,6 +3374,18 @@ export default function App() {
     if (phase === "sprint") {
       listPhase.current = "sprints";
       setPhase("sprints");
+      return;
+    }
+    if (phase === "notes") {
+      if (notesFrom.current === "find") {
+        setPhase("find");
+        return;
+      }
+      setPhase("project");
+      return;
+    }
+    if (phase === "projectSettings") {
+      setPhase("project");
       return;
     }
     if (phase === "project") {
@@ -3364,8 +3708,7 @@ export default function App() {
             setPhase("issue");
           }}
           onOpenProject={(projectId) => {
-            setBoardProjectId(projectId);
-            openBoard();
+            openProjectHome(projectId);
           }}
           onProjectSettings={openProjectSettings}
           onCreate={() => {
@@ -3396,6 +3739,50 @@ export default function App() {
         />
       ) : null}
       {phase === "project" && account ? (
+        <ProjectHome
+          busy={busy}
+          error={workError}
+          link={settingsLink}
+          project={settingsProject}
+          refreshing={refreshing}
+          onBacklog={() => {
+            setBacklogProjectId(settingsProjectId);
+            openBacklog({ projectId: settingsProjectId });
+          }}
+          onBoard={() => {
+            setBoardProjectId(settingsProjectId);
+            openBoard();
+          }}
+          onRefresh={() => openProjectHome(settingsProjectId)}
+          onSave={saveProjectReadme}
+          onNotes={() => openNotes(settingsProjectId, null, "project")}
+          onSchedules={() => openSchedules({ projectId: settingsProjectId })}
+          onSettings={() => openProjectSettings(settingsProjectId)}
+          onSprints={() => openSprints({ projectId: settingsProjectId })}
+        />
+      ) : null}
+      {phase === "notes" && account ? (
+        <ProjectNotes
+          busy={busy}
+          error={workError}
+          link={notesLink}
+          pageId={notesPageId}
+          project={settingsProject}
+          refreshing={refreshing}
+          tree={notesTree}
+          comments={notesComments}
+          onAddComment={addNoteComment}
+          onAddPage={addNotePage}
+          onAddSection={addNoteSection}
+          onDeleteComment={deleteNoteComment}
+          onDeletePage={deleteNotePage}
+          onDeleteSection={deleteNoteSection}
+          onOpenPage={showNotePage}
+          onRefresh={() => openNotes(settingsProjectId, notesPageId, notesFrom.current)}
+          onSavePage={saveNotePage}
+        />
+      ) : null}
+      {phase === "projectSettings" && account ? (
         <ProjectSettings
           busy={busy}
           error={workError}
@@ -4112,6 +4499,10 @@ export default function App() {
             if (row.target === "sprint") {
               setPlanningProjectId(row.projectId || null);
               showSprint(row.projectId, row.id);
+              return;
+            }
+            if (row.target === "note") {
+              openNotes(row.projectId, row.id, "find");
             }
           }}
           onProjects={() => {
@@ -7051,6 +7442,357 @@ function Board({
   );
 }
 
+function ProjectHome({
+  project,
+  link,
+  busy,
+  error,
+  refreshing,
+  onSave,
+  onBoard,
+  onBacklog,
+  onSprints,
+  onNotes,
+  onSchedules,
+  onSettings,
+  onRefresh,
+}) {
+  const incomingId = project ? project.id : null;
+  const incomingReadme = project ? project.readme || "" : "";
+  const [seenId, setSeenId] = useState(incomingId);
+  const [seenReadme, setSeenReadme] = useState(incomingReadme);
+  const [readme, setReadme] = useState(incomingReadme);
+  const [editing, setEditing] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
+  if (project && (incomingId !== seenId || incomingReadme !== seenReadme)) {
+    setSeenId(incomingId);
+    setSeenReadme(incomingReadme);
+    setReadme(incomingReadme);
+    setEditing(false);
+    setFormError("");
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.workContent}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0068B0" />
+      }
+      style={styles.work}
+    >
+      {link === "loading" || (refreshing && !project) ? <ActivityIndicator color="#0068B0" /> : null}
+      {link === "offline" ? <Text style={styles.message}>{PROJECT_OFFLINE}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {project ? (
+        <View>
+          <Text style={styles.projectCardName}>{project.name}</Text>
+          <Text style={styles.projectCardMeta}>{project.key}</Text>
+          <View style={styles.homeActions}>
+            <TextButton label="Board" onPress={onBoard} disabled={busy} />
+            <TextButton label="Backlog" onPress={onBacklog} disabled={busy} />
+            <TextButton label="Sprints" onPress={onSprints} disabled={busy} />
+            <TextButton label="Schedules" onPress={onSchedules} disabled={busy} />
+            <TextButton label="Notes" onPress={onNotes} disabled={busy} />
+            <TextButton label="Project settings" onPress={onSettings} disabled={busy} />
+          </View>
+          <Text style={styles.sectionHeading}>README</Text>
+          {editing ? (
+            <View>
+              <Field
+                label="README"
+                value={readme}
+                onChange={setReadme}
+                multiline
+                placeholder="Write a README…"
+              />
+              <Text style={styles.message}>Markdown is supported.</Text>
+              {formError ? <Text style={styles.error}>{formError}</Text> : null}
+              <PrimaryButton
+                label="Save"
+                disabled={busy}
+                onPress={async () => {
+                  setNotice("");
+                  const failure = await onSave(readme);
+                  setFormError(failure || "");
+                  if (!failure) {
+                    setEditing(false);
+                    setNotice("Saved.");
+                  }
+                }}
+              />
+              <TextButton
+                label="Cancel"
+                disabled={busy}
+                onPress={() => {
+                  setReadme(project.readme || "");
+                  setEditing(false);
+                  setFormError("");
+                }}
+              />
+            </View>
+          ) : (
+            <View>
+              <Markdown blocks={parseMarkdown(project.readme)} empty="No README yet." />
+              {notice ? <Text style={[styles.message, styles.ok]}>{notice}</Text> : null}
+              <TextButton label="Edit README" onPress={() => setEditing(true)} disabled={busy} />
+            </View>
+          )}
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function ProjectNotes({
+  project,
+  tree,
+  pageId,
+  comments,
+  link,
+  busy,
+  error,
+  refreshing,
+  onOpenPage,
+  onAddSection,
+  onAddPage,
+  onSavePage,
+  onDeletePage,
+  onDeleteSection,
+  onAddComment,
+  onDeleteComment,
+  onRefresh,
+}) {
+  const chosen = selectedPage(tree, pageId);
+  const incomingId = chosen ? chosen.page.id : null;
+  const incomingTitle = chosen ? chosen.page.title : "";
+  const incomingBody = chosen ? chosen.page.body || "" : "";
+  const [seenId, setSeenId] = useState(incomingId);
+  const [seenTitle, setSeenTitle] = useState(incomingTitle);
+  const [seenBody, setSeenBody] = useState(incomingBody);
+  const [title, setTitle] = useState(incomingTitle);
+  const [body, setBody] = useState(incomingBody);
+  const [sectionTitle, setSectionTitle] = useState("");
+  const [pageTitles, setPageTitles] = useState({});
+  const [commentBody, setCommentBody] = useState("");
+  const [foldedSections, setFoldedSections] = useState({});
+  const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
+  if (
+    incomingId !== seenId ||
+    incomingTitle !== seenTitle ||
+    incomingBody !== seenBody
+  ) {
+    setSeenId(incomingId);
+    setSeenTitle(incomingTitle);
+    setSeenBody(incomingBody);
+    setTitle(incomingTitle);
+    setBody(incomingBody);
+    setFormError("");
+    if (incomingId !== seenId) {
+      setCommentBody("");
+    }
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.workContent}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0068B0" />
+      }
+      style={styles.work}
+    >
+      {link === "loading" || (refreshing && !tree) ? <ActivityIndicator color="#0068B0" /> : null}
+      {link === "offline" ? <Text style={styles.message}>{PROJECT_OFFLINE}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {project ? <Text style={styles.projectCardMeta}>{project.key}</Text> : null}
+      {tree && !(tree.sections || []).length ? (
+        <Text style={styles.message}>No notes yet.</Text>
+      ) : null}
+      {tree
+        ? (tree.sections || []).map((section) => {
+            const folded = Boolean(foldedSections[section.id]);
+            return (
+            <View key={section.id}>
+              <Text style={styles.sectionHeading}>{section.title}</Text>
+              <TextButton
+                label={folded ? "Show section" : "Hide section"}
+                accessibilityLabel={
+                  folded ? `Show ${section.title}` : `Hide ${section.title}`
+                }
+                disabled={busy}
+                onPress={() =>
+                  setFoldedSections((current) => ({
+                    ...current,
+                    [section.id]: !current[section.id],
+                  }))
+                }
+              />
+              {folded ? null : (
+                <>
+              {(section.pages || []).map((page) => (
+                <TextButton
+                  key={page.id}
+                  label={page.title}
+                  disabled={busy}
+                  onPress={() => onOpenPage(page.id)}
+                />
+              ))}
+              <Field
+                label={`New page in ${section.title}`}
+                value={pageTitles[section.id] || ""}
+                onChange={(value) =>
+                  setPageTitles({ ...pageTitles, [section.id]: value })
+                }
+                placeholder="Page title"
+              />
+              <TextButton
+                label="Add page"
+                disabled={busy}
+                onPress={async () => {
+                  setNotice("");
+                  const failure = await onAddPage(
+                    section.id,
+                    pageTitles[section.id] || "",
+                  );
+                  setFormError(failure || "");
+                  if (!failure) {
+                    setPageTitles({ ...pageTitles, [section.id]: "" });
+                    setNotice("Page added.");
+                  }
+                }}
+              />
+              <TextButton
+                label="Delete section"
+                disabled={busy}
+                onPress={async () => {
+                  setNotice("");
+                  const failure = await onDeleteSection(section.id);
+                  setFormError(failure || "");
+                  if (!failure) {
+                    setNotice("Section deleted.");
+                  }
+                }}
+              />
+                </>
+              )}
+            </View>
+            );
+          })
+        : null}
+      <Field
+        label="New section"
+        value={sectionTitle}
+        onChange={setSectionTitle}
+        placeholder="Section title"
+      />
+      <TextButton
+        label="Add section"
+        disabled={busy}
+        onPress={async () => {
+          setNotice("");
+          const failure = await onAddSection(sectionTitle);
+          setFormError(failure || "");
+          if (!failure) {
+            setSectionTitle("");
+            setNotice("Section added.");
+          }
+        }}
+      />
+      {chosen ? (
+        <View>
+          <Text style={styles.sectionHeading}>{chosen.section.title}</Text>
+          <Field label="Title" value={title} onChange={setTitle} />
+          <Field
+            label="Page"
+            value={body}
+            onChange={setBody}
+            multiline
+            placeholder="Write a page…"
+          />
+          <Text style={styles.message}>Markdown is supported.</Text>
+          <Markdown blocks={parseMarkdown(body)} empty="This page is empty." />
+          {formError ? <Text style={styles.error}>{formError}</Text> : null}
+          {notice ? <Text style={[styles.message, styles.ok]}>{notice}</Text> : null}
+          <PrimaryButton
+            label="Save"
+            disabled={busy}
+            onPress={async () => {
+              setNotice("");
+              const failure = await onSavePage(chosen.page.id, title, body);
+              setFormError(failure || "");
+              if (!failure) {
+                setNotice("Saved.");
+              }
+            }}
+          />
+          <TextButton
+            label="Delete page"
+            disabled={busy}
+            onPress={async () => {
+              setNotice("");
+              const failure = await onDeletePage(chosen.page.id);
+              setFormError(failure || "");
+              if (!failure) {
+                setNotice("Page deleted.");
+              }
+            }}
+          />
+          <Text style={styles.sectionHeading}>Comments</Text>
+          {(comments || []).length ? (
+            (comments || []).map((comment) => (
+              <View key={comment.id}>
+                <Text style={styles.projectCardMeta}>
+                  {comment.author_name || "Someone"}
+                </Text>
+                <Text style={styles.message}>{comment.body}</Text>
+                <TextButton
+                  label="Remove"
+                  disabled={busy}
+                  onPress={async () => {
+                    setNotice("");
+                    const failure = await onDeleteComment(chosen.page.id, comment.id);
+                    setFormError(failure || "");
+                    if (!failure) {
+                      setNotice("Comment removed.");
+                    }
+                  }}
+                />
+              </View>
+            ))
+          ) : (
+            <Text style={styles.message}>No comments yet.</Text>
+          )}
+          <Field
+            label="Comment"
+            value={commentBody}
+            onChange={setCommentBody}
+            multiline
+            placeholder="Add a comment…"
+          />
+          <PrimaryButton
+            label="Add comment"
+            disabled={busy}
+            onPress={async () => {
+              setNotice("");
+              const failure = await onAddComment(chosen.page.id, commentBody);
+              setFormError(failure || "");
+              if (!failure) {
+                setCommentBody("");
+                setNotice("Comment added.");
+              }
+            }}
+          />
+        </View>
+      ) : formError ? (
+        <Text style={styles.error}>{formError}</Text>
+      ) : notice ? (
+        <Text style={[styles.message, styles.ok]}>{notice}</Text>
+      ) : null}
+    </ScrollView>
+  );
+}
+
 function ProjectSettings({ project, link, busy, error, refreshing, onSave, onDelete }) {
   const [name, setName] = useState(project ? project.name : "");
   const [description, setDescription] = useState(project ? project.description || "" : "");
@@ -9555,6 +10297,12 @@ const styles = StyleSheet.create({
     color: "#9A3412",
     fontSize: 16,
     fontWeight: "700",
+  },
+  homeActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 12,
   },
   projectCard: {
     alignItems: "center",

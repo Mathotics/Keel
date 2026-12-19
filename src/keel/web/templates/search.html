@@ -80,6 +80,33 @@
       </div>
       {% with pager=sprints_pager %}{% include "_pager.html" %}{% endwith %}
 
+      <h2>Notes</h2>
+      <div class="keel-table-scroll">
+      <table class="keel-table">
+        <thead>
+          <tr>
+            <th>Page</th>
+            <th>Section</th>
+            {% if not scoped %}<th>Project</th>{% endif %}
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for hit in results.notes %}
+          <tr>
+            <td><a href="/projects/{{ hit.project_key }}/notes?page={{ hit.id }}">{{ hit.title }}</a></td>
+            <td>{{ hit.section_title }}</td>
+            {% if not scoped %}<td>{{ hit.project_key }}</td>{% endif %}
+            <td>{% if hit.snippet %}<span class="keel-muted">{{ hit.snippet }}</span>{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td class="keel-empty" colspan="{% if scoped %}3{% else %}4{% endif %}">None.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% with pager=notes_pager %}{% include "_pager.html" %}{% endwith %}
+
       <h2>Users</h2>
       <div class="keel-table-scroll">
       <table class="keel-table">

@@ -3734,3 +3734,368 @@ summary.keel-wbs__node::-webkit-details-marker {
 .keel-links__list {
   padding-left: 1.2rem;
 }
+
+.keel-notes {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+.keel-notes__nav.keel-panel,
+.keel-notes__page.keel-panel {
+  max-width: none;
+  margin: 0;
+}
+
+.keel-notes__nav.keel-panel {
+  background: var(--keel-white);
+  border: 1px solid color-mix(in srgb, var(--keel-blue) 14%, var(--keel-white));
+  padding: 0.35rem 0.85rem 0.85rem;
+}
+
+.keel-notes__manager {
+  margin: 0 -0.85rem 0.35rem;
+  padding: 0.7rem 0.85rem 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--keel-blue) 12%, var(--keel-white));
+}
+
+.keel-notes__manager h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.keel-notes__nav .keel-pager {
+  justify-content: flex-start;
+  gap: 0.35rem 0.65rem;
+  margin: 0.35rem 0 0.45rem;
+  font-size: 0.8125rem;
+}
+
+.keel-notes__block {
+  position: relative;
+  padding: 0.35rem 0 0.15rem;
+}
+
+.keel-notes__block + .keel-notes__block {
+  border-top: 1px solid color-mix(in srgb, var(--keel-blue) 12%, var(--keel-white));
+}
+
+.keel-notes__section > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.1rem;
+  margin: 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.keel-notes__block--editable > .keel-notes__section > summary {
+  padding-right: 2rem;
+}
+
+.keel-notes__section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.keel-notes__section > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 2px solid var(--keel-blue);
+  border-bottom: 2px solid var(--keel-blue);
+  transform: rotate(-45deg);
+  translate: 0 -0.05rem;
+}
+
+.keel-notes__section[open] > summary::before {
+  transform: rotate(45deg);
+  translate: 0 -0.12rem;
+}
+
+.keel-notes__section > summary:focus-visible {
+  outline: 2px solid var(--keel-blue);
+  outline-offset: 2px;
+}
+
+.keel-notes__name {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.keel-notes__count {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--keel-blue) 10%, var(--keel-white));
+  color: var(--keel-blue);
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.keel-notes__fold {
+  margin: 0;
+}
+
+.keel-notes__fold button {
+  height: 1.6rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--keel-blue);
+  border-radius: 0.25rem;
+  background: var(--keel-white);
+  color: var(--keel-blue-deep);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+[data-keel-notes] .keel-notes__fold {
+  display: none;
+}
+
+.keel-notes__pages {
+  list-style: none;
+  margin: 0.15rem 0 0.25rem;
+  padding: 0;
+}
+
+.keel-notes__row {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin: 0;
+}
+
+.keel-notes__pages a {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.35rem;
+  color: var(--keel-blue-deep);
+  text-decoration: none;
+}
+
+.keel-notes__doc {
+  flex: 0 0 auto;
+  width: 0.9rem;
+  height: 0.9rem;
+  opacity: 0.7;
+}
+
+.keel-notes__row:has(a[aria-current="page"]) {
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--keel-blue) 12%, var(--keel-white));
+}
+
+.keel-notes__pages a:hover,
+.keel-notes__pages a:focus-visible {
+  background: color-mix(in srgb, var(--keel-blue) 8%, var(--keel-white));
+  color: var(--keel-blue-deep);
+}
+
+.keel-notes__pages a[aria-current="page"] {
+  background: transparent;
+  font-weight: 650;
+}
+
+.keel-notes__pages .keel-muted {
+  display: block;
+  padding: 0.2rem 0.55rem 0.35rem;
+  font-size: 0.875rem;
+}
+
+.keel-notes__menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.keel-notes__menu > summary {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.3rem;
+  color: var(--keel-blue);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  cursor: pointer;
+  list-style: none;
+}
+
+.keel-notes__menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.keel-notes__menu > summary:hover,
+.keel-notes__menu > summary:focus-visible,
+.keel-notes__menu[open] > summary {
+  background: color-mix(in srgb, var(--keel-blue) 10%, var(--keel-white));
+}
+
+.keel-notes__menu-body {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: calc(100% + 0.15rem);
+  width: 14rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--keel-blue) 16%, var(--keel-white));
+  border-radius: 0.4rem;
+  background: var(--keel-white);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--keel-blue) 16%, transparent);
+}
+
+.keel-notes__menu-body .keel-form {
+  margin: 0;
+}
+
+.keel-notes__menu-body .keel-form + .keel-form {
+  margin-top: 0.65rem;
+}
+
+.keel-notes__menu--section {
+  position: absolute;
+  top: 0.45rem;
+  right: 0;
+}
+
+.keel-notes__compose {
+  margin: 0.1rem 0 0.35rem;
+}
+
+.keel-notes__compose > summary {
+  width: fit-content;
+  padding: 0.3rem 0.15rem;
+  color: var(--keel-blue);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.keel-notes__compose > summary::-webkit-details-marker {
+  display: none;
+}
+
+.keel-notes__compose > summary::before {
+  content: "+ ";
+}
+
+.keel-notes__compose > summary:focus-visible {
+  outline: 2px solid var(--keel-blue);
+  outline-offset: 2px;
+}
+
+.keel-notes__compose .keel-notes__add {
+  flex-wrap: wrap;
+  margin-top: 0.35rem;
+}
+
+.keel-notes__compose .keel-notes__add input {
+  flex: 1 1 8rem;
+}
+
+.keel-notes__compose--section {
+  margin-top: 0.35rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid color-mix(in srgb, var(--keel-blue) 12%, var(--keel-white));
+}
+
+.keel-notes__nav > .keel-muted + .keel-notes__compose--section {
+  margin-top: 0.35rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.keel-notes__add {
+  margin: 0;
+}
+
+.keel-notes__add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.keel-notes__add button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.keel-notes__page {
+  min-height: 16rem;
+}
+
+.keel-notes__page .keel-title-field {
+  margin: 0 0 0.75rem;
+}
+
+.keel-notes__page .keel-title-field input {
+  max-width: none;
+}
+
+.keel-notes__page .keel-md[data-keel-md-rest]:not(.is-editing) .keel-md__face {
+  min-height: 8rem;
+  padding: 0.85rem 1rem;
+  background: var(--keel-white);
+}
+
+.keel-notes__page .keel-md[data-keel-md-rest]:not(.is-editing) .keel-md__face:hover,
+.keel-notes__page .keel-md[data-keel-md-rest]:not(.is-editing) .keel-md__face:focus-visible {
+  background: color-mix(in srgb, var(--keel-blue) 6%, var(--keel-white));
+}
+
+.keel-notes__heading {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+.keel-notes__body,
+.keel-notes__empty {
+  padding: 0.85rem 1rem;
+  border-radius: 0.3rem;
+  background: var(--keel-white);
+}
+
+.keel-notes__empty {
+  margin: 0;
+}
+
+.keel-notes__comments {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--keel-blue) 16%, var(--keel-white));
+}
+
+.keel-notes__comments > h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.keel-notes__delete {
+  justify-content: flex-end;
+  margin: 0.75rem 0 0;
+}
+
+.keel-notes__delete.keel-form--danger button {
+  border-color: transparent;
+  background: transparent;
+  font-size: 0.8125rem;
+}
+
+.keel-notes__delete.keel-form--danger button:hover,
+.keel-notes__delete.keel-form--danger button:focus-visible {
+  background: var(--keel-white);
+}
+
+@media (min-width: 52rem) {
+  .keel-notes {
+    grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+  }
+}

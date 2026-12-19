@@ -62,6 +62,21 @@ def test_renaming_leaves_the_key_alone(session: Session) -> None:
     assert (updated.key, updated.name) == ("KEEL", "Keel Tracker")
 
 
+def test_readme_is_stored_apart_from_description(session: Session) -> None:
+    project = project_service.create_project(
+        session,
+        "KEEL",
+        "Keel",
+        "Short",
+        "  # Welcome  ",
+    )
+    assert project.description == "Short"
+    assert project.readme == "# Welcome"
+    updated = project_service.update_project(session, project.id, readme="  Body  ")
+    assert updated.readme == "Body"
+    assert updated.description == "Short"
+
+
 def test_the_issue_counter_never_repeats(session: Session) -> None:
     project = project_service.create_project(session, "KEEL", "Keel")
     drawn = [project_service.next_issue_number(session, project) for _ in range(3)]

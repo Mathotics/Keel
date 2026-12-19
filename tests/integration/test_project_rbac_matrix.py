@@ -134,6 +134,21 @@ def test_guarded_project_routes_deny_outsiders_and_no_access(
         json={"body": "secret"},
     )
     assert note.status_code == 201, note.text
+    section = client.post(
+        f"/api/v1/projects/{project_id}/notes/sections",
+        json={"title": "Hidden notes"},
+    )
+    assert section.status_code == 201, section.text
+    note_page = client.post(
+        f"/api/v1/notes/sections/{section.json()['id']}/pages",
+        json={"title": "Hidden page"},
+    )
+    assert note_page.status_code == 201, note_page.text
+    note_comment = client.post(
+        f"/api/v1/notes/pages/{note_page.json()['id']}/comments",
+        json={"body": "secret note"},
+    )
+    assert note_comment.status_code == 201, note_comment.text
     sprint = client.post(
         f"/api/v1/projects/{project_id}/sprints",
         json={"name": "Hidden sprint"},
@@ -160,6 +175,7 @@ def test_guarded_project_routes_deny_outsiders_and_no_access(
         "sprint_id": sprint.json()["id"],
         "series_id": series.json()["id"],
         "comment_id": note.json()["id"],
+        "note_comment_id": note_comment.json()["id"],
         "dependency_id": link.json()["id"],
         "label_id": 0,
     }
@@ -399,6 +415,8 @@ def _call(client: TestClient, route_id: str, values: dict[str, object]) -> Any:
         name = match.group(1)
         if name == "key" and path.startswith("/issues/"):
             name = "issue_key"
+        if name == "comment_id" and "/notes/" in path:
+            name = "note_comment_id"
         return str(values[name])
 
     concrete = re.sub(r"\{([^}]+)\}", replace, path)

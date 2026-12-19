@@ -9,6 +9,7 @@ from keel.web.routes import (
     forms,
     issues,
     lookup,
+    notes,
     notifications,
     pages,
     project_access,
@@ -37,6 +38,7 @@ router.include_router(board.project_router)
 router.include_router(backlog.router)
 router.include_router(sprints.router)
 router.include_router(schedules.router)
+router.include_router(notes.router)
 router.include_router(issues.router)
 router.include_router(users.router)
 router.include_router(forms.router)

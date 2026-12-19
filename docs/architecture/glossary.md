@@ -24,7 +24,7 @@ Short definitions of the domain terms used across the Keel architecture document
 * **Issue key** — a project's key with the issue's per-project number, such as `KEEL-12`; how an issue is named in the interface and in conversation ([ADR 012](../adr/issue-realization.md)).
 * **Priority** — a required rank on every issue: *P1 — Highest* through *P5 — Trivial*, default *P4 — Minor*. A repeating series stores the same rank and copies it onto spawned issues ([ADR 030](../adr/ADR-030.md), [Series recipe priority](../adr/series-recipe-priority.md)).
 * **Owner** — the primary user of the tool.
-* **Project** — a first-class container that scopes issues, boards, sprints, and a backlog. Multiple projects coexist.
+* **Project** — a first-class container that scopes issues, boards, sprints, and a backlog. Multiple projects coexist. The project homepage shows a README, separate from the short description ([Project README homepage](../adr/project-readme.md)). Notes are sections and pages on their own project page ([Project notes](../adr/project-notes.md)).
 * **Project key** — a short uppercase identifier for a project, used to prefix its issue numbers.
 * **Relates-to** — a non-blocking association between two issues.
 * **Blocks** — a dependency asserting that one issue must progress before another; *blocks* links may not form a cycle.

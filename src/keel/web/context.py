@@ -36,6 +36,7 @@ __all__ = [
     "get_chrome",
     "get_templates",
     "page_context",
+    "public_context",
     "resolve_current_user",
 ]
 
@@ -159,6 +160,22 @@ def get_chrome(
 
 ChromeDep = Annotated[Chrome, Depends(get_chrome)]
 SessionDep = Annotated[Session, Depends(get_request_session)]
+
+
+def public_context(request: Request, **extra: Any) -> dict[str, Any]:
+    """Version, copyright, and the CSRF token for a page outside the signed-in chrome.
+
+    Sign-in and password recovery render with no chrome. A leftover session
+    cookie still makes the cross-site check run, so the form has to carry the
+    token that cookie's request was given.
+    """
+    return {
+        "request": request,
+        "version": package_version(),
+        "copyright_notice": copyright_notice(),
+        "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
+        **extra,
+    }
 
 
 def page_context(request: Request, chrome: Chrome, **extra: Any) -> dict[str, Any]:

@@ -4,11 +4,9 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from keel.domain.errors import DomainError
-from keel.paths import copyright_notice
 from keel.services import recovery as recovery_service
 from keel.services.recovery import INVALID_LINK, LOOKUP_NOTICE, RESET_NOTICE
-from keel.version import package_version
-from keel.web.context import SessionDep, get_templates
+from keel.web.context import SessionDep, get_templates, public_context
 from keel.web.routes.account import _attach_session, _query
 
 router = APIRouter()
@@ -26,12 +24,7 @@ def _page(request: Request, template: str, **context: object) -> HTMLResponse:
     return get_templates().TemplateResponse(
         request,
         template,
-        {
-            "request": request,
-            "version": package_version(),
-            "copyright_notice": copyright_notice(),
-            **context,
-        },
+        public_context(request, **context),
     )
 
 

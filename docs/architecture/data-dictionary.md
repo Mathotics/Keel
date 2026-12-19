@@ -184,7 +184,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Project key](#project-key), [Issue](#issue), [Board](#board), [Sprint](#sprint), [Backlog](#backlog), [Series](#series), [Currency](#currency).
 
-**How it works.** A project has a name, a short description, a key, and a currency (`USD` until changed). It may opt into an auto-sprint cadence. Deleting a project deletes its issues, sprints, and board, and through those issues their comments, history, and dependency links, including a link whose other end is in another project.
+**How it works.** A project has a name, a short description, a README, a key, and a currency (`USD` until changed). The README is the homepage body, rendered as Markdown, and is not the short description. `/projects/{key}` shows that README in place of an issue table ([Project README homepage](../adr/project-readme.md)). It may opt into an auto-sprint cadence. Deleting a project deletes its issues, sprints, board, and notes, and through those issues their comments, history, and dependency links, including a link whose other end is in another project. Notes are sections and pages on `/projects/{key}/notes` ([Project notes](../adr/project-notes.md)).
 
 ### Project key
 

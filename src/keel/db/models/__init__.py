@@ -17,6 +17,7 @@ from keel.db.models.issue import Issue
 from keel.db.models.issue_history import IssueHistory
 from keel.db.models.label import IssueLabel, Label, SeriesItemLabel, SeriesLabel
 from keel.db.models.login_failure import LoginFailure
+from keel.db.models.note import NoteComment, NotePage, NoteSection
 from keel.db.models.notice import Notice, NotificationPreference
 from keel.db.models.password_reset import PasswordResetToken
 from keel.db.models.phone_device import PhoneDevice, PhoneTopic
@@ -46,6 +47,9 @@ __all__ = [
     "IssueLabel",
     "Label",
     "LoginFailure",
+    "NoteComment",
+    "NotePage",
+    "NoteSection",
     "Notice",
     "NotificationPreference",
     "PasswordResetToken",

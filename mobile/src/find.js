@@ -1,10 +1,12 @@
-const NEEDS_CONNECTION = "Showing saved issues. Projects, sprints, and people need a connection.";
+const NEEDS_CONNECTION =
+  "Showing saved issues. Projects, sprints, notes, and people need a connection.";
 const ENTER_QUERY = "Enter a query.";
 const NONE = "None.";
 const MORE = {
   issues: "More issues match. Narrow the query.",
   projects: "More projects match. Narrow the query.",
   sprints: "More sprints match. Narrow the query.",
+  notes: "More notes match. Narrow the query.",
   users: "More users match. Narrow the query.",
 };
 const SNIPPET_RADIUS = 40;
@@ -119,6 +121,7 @@ function localFind(library, needle) {
       { key: "issues", label: "Issues", rows: issues, empty: issues.length ? "" : NONE, more: "" },
       { key: "projects", label: "Projects", rows: [], empty: "", more: "", needsConnection: true },
       { key: "sprints", label: "Sprints", rows: [], empty: "", more: "", needsConnection: true },
+      { key: "notes", label: "Notes", rows: [], empty: "", more: "", needsConnection: true },
       { key: "users", label: "Users", rows: [], empty: "", more: "", needsConnection: true },
     ],
   };
@@ -155,6 +158,18 @@ function rowFromSprint(hit) {
     target: "sprint",
     title: hit.name,
     detail: "",
+    meta: hit.project_key,
+    snippet: hit.snippet || "",
+  };
+}
+
+function rowFromNote(hit) {
+  return {
+    id: hit.id,
+    projectId: hit.project_id,
+    target: "note",
+    title: hit.title,
+    detail: hit.section_title,
     meta: hit.project_key,
     snippet: hit.snippet || "",
   };
@@ -226,6 +241,7 @@ function findView({ library, query, payload }) {
       section("issues", "Issues", (payload.issues || []).map(rowFromIssue), payload.issues_more),
       section("projects", "Projects", (payload.projects || []).map(rowFromProject), payload.projects_more),
       section("sprints", "Sprints", (payload.sprints || []).map(rowFromSprint), payload.sprints_more),
+      section("notes", "Notes", (payload.notes || []).map(rowFromNote), payload.notes_more),
       section("users", "Users", (payload.users || []).map(rowFromUser), payload.users_more),
     ],
   };

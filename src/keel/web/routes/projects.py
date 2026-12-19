@@ -11,7 +11,6 @@ from keel.domain.enums import sprint_cadences_in_menu_order, statuses_in_workflo
 from keel.services import access as access_service
 from keel.services import issues as issue_service
 from keel.services import projects as project_service
-from keel.services import users as user_service
 from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
 from keel.web.filters import FilterRequest, filter_request
 from keel.web.guards import require_project_key
@@ -71,30 +70,9 @@ def project_page(
     session: SessionDep,
     error: str | None = None,
     notice: str | None = None,
-    page: int = 1,
-    size: int = DEFAULT_PAGE_SIZE,
 ) -> HTMLResponse:
     project = project_service.get_project_by_key(session, key)
     counts = issue_service.count_by_status(session, project.id)
-    pager = one_pager(
-        f"/projects/{project.key}",
-        PagerRequest(
-            label="Issues per page",
-            field_id="project-issue-size",
-            aria_label="Issue pages",
-            empty="0 issues",
-            total=sum(counts.values()),
-            page=page,
-            size=size,
-        ),
-    )
-    issues = issue_service.list_issues(
-        session,
-        project.id,
-        limit=pager.window.page_size,
-        offset=pager.window.offset,
-    )
-    names = user_service.display_names(session, (issue.assignee_id for issue in issues))
     return get_templates().TemplateResponse(
         request,
         "project.html",
@@ -102,18 +80,18 @@ def project_page(
             request,
             chrome,
             project=project,
-            issues=issues,
-            names=names,
             counts=counts,
             statuses=statuses_in_workflow_order(),
             cadences=sprint_cadences_in_menu_order(),
             currencies=currency_codes(),
             max_sprint_ahead=MAX_SPRINT_AHEAD,
-            pager=pager,
             error=error,
             notice=notice,
             can_view_project_access=access_service.holds_project(
                 session, chrome.access, project.id, Permission.VIEW_PROJECT_RBAC
+            ),
+            can_view_notes=access_service.holds_project(
+                session, chrome.access, project.id, Permission.VIEW_NOTES
             ),
             can_change_settings=access_service.holds_project(
                 session,

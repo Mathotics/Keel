@@ -59,6 +59,9 @@ class Permission(StrEnum):
     VIEW_LINKS = "view_links"
     VIEW_SPRINTS = "view_sprints"
     VIEW_SCHEDULES = "view_schedules"
+    VIEW_NOTES = "view_notes"
+    EDIT_NOTES = "edit_notes"
+    COMMENT_NOTES = "comment_notes"
     CREATE_ISSUES = "create_issues"
     EDIT_ISSUES = "edit_issues"
     UPDATE_ISSUES = "update_issues"
@@ -123,6 +126,9 @@ DEPENDENCIES: dict[Permission, frozenset[Permission]] = {
     Permission.CREATE_SCHEDULES: frozenset({Permission.VIEW_SCHEDULES}),
     Permission.EDIT_SCHEDULES: frozenset({Permission.VIEW_SCHEDULES}),
     Permission.DELETE_SCHEDULES: frozenset({Permission.VIEW_SCHEDULES}),
+    Permission.VIEW_NOTES: frozenset({Permission.VIEW_ISSUES}),
+    Permission.EDIT_NOTES: frozenset({Permission.VIEW_NOTES}),
+    Permission.COMMENT_NOTES: frozenset({Permission.VIEW_NOTES}),
     Permission.CHANGE_PROJECT_SETTINGS: frozenset({Permission.VIEW_ISSUES}),
     Permission.DELETE_PROJECT: frozenset({Permission.VIEW_ISSUES}),
     Permission.VIEW_PROJECT_RBAC: frozenset({Permission.VIEW_ISSUES}),
@@ -162,6 +168,9 @@ LABELS: dict[Permission, str] = {
     Permission.VIEW_LINKS: "View dependencies",
     Permission.VIEW_SPRINTS: "View sprints",
     Permission.VIEW_SCHEDULES: "View schedules",
+    Permission.VIEW_NOTES: "View notes",
+    Permission.EDIT_NOTES: "Edit notes in a project",
+    Permission.COMMENT_NOTES: "Comment on notes",
     Permission.CREATE_ISSUES: "Create issues in a project",
     Permission.EDIT_ISSUES: "Edit issues in a project",
     Permission.UPDATE_ISSUES: "Update issues",
@@ -224,6 +233,7 @@ _VIEWS: frozenset[Permission] = frozenset(
         Permission.VIEW_LINKS,
         Permission.VIEW_SPRINTS,
         Permission.VIEW_SCHEDULES,
+        Permission.VIEW_NOTES,
     }
 )
 
@@ -246,6 +256,7 @@ NECESSARY_GLOBAL: dict[Permission, Permission] = {
     Permission.EDIT_ISSUES: Permission.MAY_EDIT_ISSUES,
     Permission.DELETE_ISSUES: Permission.MAY_DELETE_ISSUES,
     Permission.COMMENT_ISSUES: Permission.MAY_CREATE_COMMENTS,
+    Permission.COMMENT_NOTES: Permission.MAY_CREATE_COMMENTS,
     Permission.DELETE_OWN_COMMENTS: Permission.MAY_DELETE_COMMENTS,
     Permission.DELETE_ANY_COMMENTS: Permission.MAY_DELETE_COMMENTS,
     Permission.CREATE_SCHEDULES: Permission.MAY_CREATE_SCHEDULES,
@@ -287,7 +298,7 @@ ROLE_PERMISSIONS: dict[RoleCode, frozenset[Permission]] = {
     ),
     RoleCode.CUSTOM: frozenset(),
     RoleCode.NO_ACCESS: frozenset(),
-    RoleCode.VIEWER: _VIEWS,
+    RoleCode.VIEWER: _VIEWS | frozenset({Permission.COMMENT_NOTES}),
     RoleCode.CONTRIBUTOR: _VIEWS
     | frozenset(
         {
@@ -297,6 +308,8 @@ ROLE_PERMISSIONS: dict[RoleCode, frozenset[Permission]] = {
             Permission.COMMENT_ISSUES,
             Permission.DELETE_OWN_COMMENTS,
             Permission.MANAGE_DEPENDENCIES,
+            Permission.EDIT_NOTES,
+            Permission.COMMENT_NOTES,
         }
     ),
     RoleCode.PROJECT_OWNER: frozenset(PROJECT_PERMISSIONS),

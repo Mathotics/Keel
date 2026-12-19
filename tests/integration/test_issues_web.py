@@ -1125,14 +1125,15 @@ def test_parent_can_be_changed_from_the_issue_page(
     assert illegal.headers["location"].startswith("/issues/KEEL-2?error=")
 
 
-def test_the_project_list_shows_due_and_created(
+def test_the_project_homepage_shows_the_readme_instead_of_issue_dates(
     client: TestClient,
     project: Json,
 ) -> None:
     submit_issue(client, project, title="Ready")
     page = client.get("/projects/KEEL")
-    assert "Due date" in page.text
-    assert "Created on" in page.text
+    assert "README" in page.text
+    assert "Due date" not in page.text
+    assert "Created on" not in page.text
 
 
 def test_effort_round_trips_through_shorthand(

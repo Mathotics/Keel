@@ -48,6 +48,8 @@ flowchart LR
 ## Project management
 
 * Create, rename, and describe projects.
+* Keep a project README, separate from the short description, and show it on the project homepage in place of the issue table ([Project README homepage](../adr/project-readme.md)).
+* Keep project notes as sections and pages, and open them from the project page ([Project notes](../adr/project-notes.md)).
 * Keep every issue, board, sprint, and backlog scoped to exactly one project.
 * Move between multiple coexisting projects.
 
@@ -101,7 +103,7 @@ flowchart LR
 
 * Durably persist all entities so work survives restarts (realized per [ADR 007](../adr/sqlite-sqlalchemy-alembic.md); schema in the [data model](../design/data-model.md)).
 * Present the web UI within the existing shared chrome: sticky top menu bar ([ADR 001](../adr/persistent-top-menu-bar.md)) and version footer ([ADR 002](../adr/persistent-version-footer.md)), using the recorded [brand colors](../brand-colors.md). `/` is the acting user's inbox across projects ([ADR 022](../adr/personal-work-inbox.md)), including a Now panel for assigned work that has started, is due or overdue, or is In Progress ([Now on the home inbox](../adr/now-home-panel.md)), dated work due later this week and later this month ([Due this week and due this month as separate home panels](../adr/due-this-week-and-due-this-month-home-panels.md)), and assigned work that became Done today ([Completed today on the home inbox](../adr/completed-today-home-panel.md)); non-empty sections can be minimized and restored from a browser cookie ([Collapsible home inbox sections](../adr/collapsible-home-inbox-sections.md)), and this browser can remove, restore, and reorder those panels ([Customizable home panels](../adr/customizable-home-panels.md)). A phone-narrow viewport uses the same pages with a Menu control for the section links ([Phone menu](../adr/phone-menu.md)), swipeable board and tables, and the footer at the end of the page ([ADR 018](../adr/phone-layout.md)).
-* Find an issue, project, sprint, or user from the top bar by key or name ([ADR 016](../adr/find-from-the-top-bar.md)).
+* Find an issue, project, sprint, note page, or user from the top bar by key or name ([ADR 016](../adr/find-from-the-top-bar.md)).
 * Continue to expose the JSON API and the `keel` CLI as the existing platform does.
 
 ## Related documents

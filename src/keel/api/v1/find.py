@@ -8,6 +8,7 @@ from keel.domain.errors import NotFoundError
 from keel.schemas.find import (
     FindIssueHitRead,
     FindJumpRead,
+    FindNoteHitRead,
     FindProjectHitRead,
     FindResultsRead,
     FindSprintHitRead,
@@ -30,10 +31,19 @@ def read_search(
     allowed = access_service.project_ids_holding(
         session, access, Permission.VIEW_ISSUES
     )
+    notes_allowed = access_service.project_ids_holding(
+        session, access, Permission.VIEW_NOTES
+    )
     project_id = _project_id(session, project)
     if project_id is not None and allowed is not None and project_id not in allowed:
         project_id = None
-    outcome = find_service.find(session, q, project_id, allowed=allowed)
+    outcome = find_service.find(
+        session,
+        q,
+        project_id,
+        allowed=allowed,
+        notes_allowed=notes_allowed,
+    )
     if isinstance(outcome, find_service.FindJump):
         return FindJumpRead(
             target=outcome.target,
@@ -62,6 +72,11 @@ def read_search(
             for hit in outcome.sprints
         ],
         sprints_more=outcome.sprints_more,
+        notes=[
+            FindNoteHitRead.model_validate(hit, from_attributes=True)
+            for hit in outcome.notes
+        ],
+        notes_more=outcome.notes_more,
         users=[
             FindUserHitRead.model_validate(hit, from_attributes=True)
             for hit in outcome.users

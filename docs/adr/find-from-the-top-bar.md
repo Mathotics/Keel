@@ -1,7 +1,9 @@
 # ADR 016: Find from the top bar by name
 
 * **Status:** Accepted
-* **Date:** 2026-09-02
+* **Date:** 2026-12-14
+
+> **Amendment (2026-12-14).** KEEL-120. Find also lists matching note pages. A hit opens that page on the project's notes page. [Project notes](project-notes.md) is the behavior record.
 
 ## Background
 
@@ -53,7 +55,7 @@ The owner cannot jump to `TEST-2` or find work by title (or by text in a descrip
 * **Must**, when it is none of those but equals exactly one sprint name in scope, go to that sprint.
 * **Must** list rather than jump when a sprint name is shared by more than one sprint in scope.
 * **Must** otherwise open a results page that repeats the query.
-* **Must** match case-insensitively against: issue keys and titles, issue descriptions, comment bodies, project keys and names, project descriptions, sprint names and goals, user display names.
+* **Must** match case-insensitively against: issue keys and titles, issue descriptions, comment bodies, project keys and names, project descriptions, project READMEs, sprint names and goals, user display names.
 * **Must** show no-match as that results page with the query and a none message, not an error.
 * **Must** show about ten hits per kind and say when more exist.
 * **Must** open an issue for description or comment matches (the issue page, not a comment-only view).
