@@ -55,28 +55,34 @@ while ($i -lt $argv.Count) {
         "--skip-main-check" {
             $SkipMainCheck = $true
             $i++
+            break
         }
         "--stash-switch" {
             $StashSwitch = $true
             $i++
+            break
         }
         "--empty-database" {
             $EmptyDatabase = $true
             $i++
+            break
         }
         "--push-when-done" {
             $PushWhenDone = $true
             $i++
+            break
         }
         "--agent-command" {
             if ($i + 1 -ge $argv.Count) { Exit-Error "--agent-command requires a value" }
             $AgentCommand = $argv[$i + 1]
             $i += 2
+            break
         }
         "--commit-when-done" {
             if ($i + 1 -ge $argv.Count) { Exit-Error "--commit-when-done requires a value" }
             $CommitWhenDone = $argv[$i + 1]
             $i += 2
+            break
         }
         "--*" {
             Exit-Error "unknown option: $arg"
@@ -114,10 +120,8 @@ if (-not [System.IO.Path]::IsPathRooted($GitCommon)) {
     $GitCommon = (Resolve-Path -LiteralPath $GitCommon).Path
 }
 $MainRepo = (Resolve-Path -LiteralPath (Join-Path $GitCommon "..")).Path
-$TopLevel = (Resolve-Path -LiteralPath (git rev-parse --show-toplevel).Trim()).Path
-if ($TopLevel -ne $MainRepo) {
-    Exit-Error "run this script from the main repository checkout ($MainRepo), not a linked worktree"
-}
+# The main checkout owns fetch, pull, and worktree add. A linked worktree
+# may start this script; continue from the main repository either way.
 Set-Location $MainRepo
 
 $DefaultBranch = "main"

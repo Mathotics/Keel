@@ -128,14 +128,8 @@ for /f "delims=" %%I in ('git rev-parse --git-common-dir') do set "GIT_COMMON=%%
 pushd "%GIT_COMMON%\.."
 set "MAIN_REPO=%CD%"
 popd
-for /f "delims=" %%I in ('git rev-parse --show-toplevel') do set "TOP_LEVEL_RAW=%%I"
-pushd "%TOP_LEVEL_RAW%"
-set "TOP_LEVEL=%CD%"
-popd
-if /i not "%TOP_LEVEL%"=="%MAIN_REPO%" (
-    echo error: run this script from the main repository checkout ^(%MAIN_REPO%^), not a linked worktree 1>&2
-    exit /b 1
-)
+REM The main checkout owns fetch, pull, and worktree add. A linked worktree
+REM may start this script; continue from the main repository either way.
 cd /d "%MAIN_REPO%"
 
 for /f "delims=" %%I in ('git symbolic-ref refs/remotes/origin/HEAD 2^>nul') do (
