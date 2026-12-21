@@ -110,10 +110,64 @@ def test_the_inbox_is_private_to_the_signed_in_person(
         assert notification_service.list_notices(session, ada_id)[0].id == theirs_id
 
 
+def test_delete_all_clears_only_the_signed_in_inbox(
+    client: TestClient,
+    app: FastAPI,
+) -> None:
+    me = client.get("/api/v1/profile").json()
+    with app.state.session_factory() as session:
+        ada = user_service.create_user(session, "Ada")
+        mine = notification_service.add_notice(
+            session,
+            recipient_id=me["id"],
+            notice_type=NotificationType.COMMENT_ON_CREATED,
+            actor_name="Tester",
+            issue_key="KEEL-1",
+            issue_title="Hull",
+        )
+        notification_service.add_notice(
+            session,
+            recipient_id=me["id"],
+            notice_type=NotificationType.ASSIGNED,
+            actor_name="Tester",
+            issue_key="KEEL-2",
+            issue_title="Deck",
+        )
+        theirs = notification_service.add_notice(
+            session,
+            recipient_id=ada.id,
+            notice_type=NotificationType.COMMENT_ON_CREATED,
+            actor_name="Tester",
+            issue_key="KEEL-3",
+            issue_title="Mast",
+        )
+        session.commit()
+        ada_id = ada.id
+        theirs_id = theirs.id
+        mine_id = mine.id
+
+    listed = client.get("/api/v1/notifications")
+    assert mine_id in {item["id"] for item in listed.json()}
+
+    cleared = client.delete("/api/v1/notifications")
+    assert cleared.status_code == 204
+    empty = client.get("/api/v1/notifications")
+    assert empty.json() == []
+    assert empty.headers["X-Has-Unread"] == "0"
+
+    again = client.delete("/api/v1/notifications")
+    assert again.status_code == 204
+
+    with app.state.session_factory() as session:
+        remaining = notification_service.list_notices(session, ada_id)
+        assert [notice.id for notice in remaining] == [theirs_id]
+
+
 def test_anonymous_notification_routes_require_sign_in(
     anonymous_client: TestClient,
 ) -> None:
     assert anonymous_client.get("/api/v1/notifications").status_code == 401
+    assert anonymous_client.delete("/api/v1/notifications").status_code == 401
     assert anonymous_client.get("/api/v1/notifications/preferences").status_code == 401
     assert anonymous_client.get("/api/v1/notifications/phone").status_code == 401
 

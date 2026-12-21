@@ -6,6 +6,11 @@
       <p class="keel-error" role="alert">{{ error }}</p>
       {% endif %}
       {% if notices %}
+      <form class="keel-form keel-form--danger" method="post" action="/web/notifications/delete-all"
+            onsubmit="return confirm('Delete all notifications? This cannot be undone.');">
+        {% include "_csrf.html" %}
+        <p class="keel-form-actions"><button type="submit">Delete all</button></p>
+      </form>
       <div class="keel-notices">
         {% for notice in notices %}
         <article class="keel-notice{% if not notice.read_at %} keel-notice--unread{% endif %}">

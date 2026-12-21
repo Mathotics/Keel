@@ -46,6 +46,17 @@ def open_notification(
     return RedirectResponse(f"/issues/{notice.issue_key}", status_code=SEE_OTHER)
 
 
+@router.post("/web/notifications/delete-all")
+def delete_all_notifications(
+    session: SessionDep,
+    chrome: ChromeDep,
+) -> RedirectResponse:
+    user = chrome.current_user
+    assert user is not None
+    notification_service.delete_all_notices(session, user.id)
+    return RedirectResponse("/notifications", status_code=SEE_OTHER)
+
+
 @router.post("/web/notifications/{notice_id}/delete")
 def delete_notification(
     notice_id: int,

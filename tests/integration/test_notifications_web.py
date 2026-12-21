@@ -50,6 +50,7 @@ def test_an_empty_inbox_has_no_dot_and_says_so(client: TestClient) -> None:
     page = client.get("/notifications")
     assert page.status_code == 200
     assert "There are no notifications." in page.text
+    assert "Delete all" not in page.text
     assert "hidden" in _dot(page.text)
     bell = _bell(page.text)
     assert 'aria-label="Notifications"' in bell
@@ -272,7 +273,61 @@ def test_the_person_can_delete_a_notice(client: TestClient, app: FastAPI) -> Non
     assert removed.url.path == "/notifications"
     assert "There are no notifications." in removed.text
     assert "A note" not in removed.text
+    assert "Delete all" not in removed.text
     assert "hidden" in _dot(removed.text)
+
+
+def test_the_person_can_delete_every_notice(client: TestClient, app: FastAPI) -> None:
+    me = client.get("/api/v1/profile").json()
+    with app.state.session_factory() as session:
+        other = user_service.create_user(session, "Bea")
+        notification_service.add_notice(
+            session,
+            recipient_id=me["id"],
+            notice_type=NotificationType.COMMENT_ON_CREATED,
+            actor_name="Ada",
+            issue_key="KEEL-1",
+            issue_title="Hull",
+            body="First note",
+        )
+        notification_service.add_notice(
+            session,
+            recipient_id=me["id"],
+            notice_type=NotificationType.ASSIGNED,
+            actor_name="Ada",
+            issue_key="KEEL-2",
+            issue_title="Deck",
+            body="Second note",
+        )
+        theirs = notification_service.add_notice(
+            session,
+            recipient_id=other.id,
+            notice_type=NotificationType.COMMENT_ON_CREATED,
+            actor_name="Ada",
+            issue_key="KEEL-3",
+            issue_title="Mast",
+            body="Keep this",
+        )
+        session.commit()
+        other_id = other.id
+        theirs_id = theirs.id
+
+    page = client.get("/notifications")
+    assert "Delete all" in page.text
+    assert "First note" in page.text
+    assert "Second note" in page.text
+
+    cleared = client.post("/web/notifications/delete-all")
+    assert cleared.url.path == "/notifications"
+    assert "There are no notifications." in cleared.text
+    assert "First note" not in cleared.text
+    assert "Second note" not in cleared.text
+    assert "Delete all" not in cleared.text
+    assert "hidden" in _dot(cleared.text)
+
+    with app.state.session_factory() as session:
+        remaining = notification_service.list_notices(session, other_id)
+        assert [notice.id for notice in remaining] == [theirs_id]
 
 
 def test_the_profile_grid_saves_any_combination_of_channels(

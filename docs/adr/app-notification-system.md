@@ -69,6 +69,7 @@ People learn about comments, assignment, edits, and deletions only by opening th
 * **Must** read the quiet period from settings. Default 5 minutes. `KEEL_NOTIFICATION_UPDATE_QUIET_MINUTES=0` sends the update email and phone alert at the end of the request, with the fields that request changed.
 * **Must** delete a notice at the earlier of read-time plus the read retention and issued-time plus the issued retention. Defaults are 3 days and 14 days, via `KEEL_NOTIFICATION_READ_RETENTION_DAYS` and `KEEL_NOTIFICATION_ISSUED_RETENTION_DAYS`. `0` turns that one cap off.
 * **May** let the person delete a notice sooner from the page.
+* **Must** let the person delete every notice from the notifications page with one Delete all action. The empty page hides that action.
 * **Must** keep the issue key and title on the notice, so a deleted issue stays readable and has no link.
 * **Must** mark every notice read when the person views the notifications page. Deleting a notice is separate and is not required to clear the dot. The web and Android share that unread state.
 * **Must** show a dot on the bell only when any notice is unread, and no count. At zero unread, the bell has no dot.

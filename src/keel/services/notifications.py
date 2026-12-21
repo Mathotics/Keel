@@ -167,6 +167,18 @@ def delete_notice(session: Session, recipient_id: int, notice_id: int) -> None:
     session.flush()
 
 
+def delete_all_notices(session: Session, recipient_id: int) -> int:
+    """Remove every notice for this person. Other people's notices stay."""
+    user_service.get_user(session, recipient_id)
+    notices = session.scalars(
+        select(Notice).where(Notice.recipient_id == recipient_id),
+    ).all()
+    for notice in notices:
+        session.delete(notice)
+    session.flush()
+    return len(notices)
+
+
 def effective_preferences(
     session: Session,
     user_id: int,
