@@ -3097,6 +3097,37 @@ export default function App() {
     }
   }
 
+  function deleteAllNoticeItems() {
+    if (!notices.length) {
+      return;
+    }
+    Alert.alert("Delete all notifications?", "This cannot be undone.", [
+      { text: "Keep them", style: "cancel" },
+      { text: "Delete all", style: "destructive", onPress: () => removeAllNotices() },
+    ]);
+  }
+
+  async function removeAllNotices() {
+    if (knownOffline()) {
+      setNoticeError(FAILED);
+      return;
+    }
+    try {
+      await send(account.origin, account.token, "DELETE", "/api/v1/notifications");
+      setNotices([]);
+      await AsyncStorage.setItem(noticeCacheKey(account.userId), JSON.stringify([]));
+      setNoticeError("");
+    } catch (err) {
+      if (err.status === 401) {
+        await clearAccount();
+        setTone("error");
+        setMessage("Sign in.");
+        return;
+      }
+      setNoticeError(err.message || FAILED);
+    }
+  }
+
   async function savePreferences(rows) {
     if (knownOffline()) {
       return ACCOUNT_OFFLINE;
@@ -4646,6 +4677,7 @@ export default function App() {
           error={noticeError}
           notices={notices}
           onDelete={deleteNoticeItem}
+          onDeleteAll={deleteAllNoticeItems}
           onOpen={openNoticeItem}
         />
       ) : null}
@@ -8856,11 +8888,12 @@ function BellMark({ label, onPress, unread }) {
   );
 }
 
-function NotificationsScreen({ notices, error, onOpen, onDelete }) {
+function NotificationsScreen({ notices, error, onOpen, onDelete, onDeleteAll }) {
   const list = noticeList(notices);
   return (
     <ScrollView contentContainerStyle={styles.workContent} style={styles.work}>
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {list.rows.length ? <TextButton label="Delete all" onPress={onDeleteAll} /> : null}
       {list.empty ? <Text style={styles.message}>{list.empty}</Text> : null}
       {list.rows.map((row) => (
         <View key={row.id} style={[styles.issue, row.unread ? styles.noticeUnread : null]}>

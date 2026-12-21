@@ -93,8 +93,8 @@ git rev-parse --git-dir >/dev/null 2>&1 || die "deploy-worktree must run inside 
 GIT_COMMON="$(git rev-parse --git-common-dir)"
 GIT_COMMON="$(cd "${GIT_COMMON}" && pwd)"
 MAIN_REPO="$(cd "${GIT_COMMON}/.." && pwd)"
-TOP_LEVEL="$(cd "$(git rev-parse --show-toplevel)" && pwd)"
-[[ "${TOP_LEVEL}" == "${MAIN_REPO}" ]] || die "run this script from the main repository checkout (${MAIN_REPO}), not a linked worktree"
+# The main checkout owns fetch, pull, and worktree add. A linked worktree
+# may start this script; continue from the main repository either way.
 cd "${MAIN_REPO}"
 
 DEFAULT_BRANCH="main"

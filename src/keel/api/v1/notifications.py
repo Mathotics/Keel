@@ -142,6 +142,15 @@ def mark_notification_read(
     return _notice(notice)
 
 
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+def delete_all_notifications(
+    session: SessionDep,
+    acting: ActingUserDep,
+) -> Response:
+    notification_service.delete_all_notices(session, _user(acting))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.delete("/{notice_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_notification(
     notice_id: int,

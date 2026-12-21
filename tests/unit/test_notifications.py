@@ -252,6 +252,20 @@ def test_notices_list_newest_first_for_the_recipient(session: Session) -> None:
     assert [notice.id for notice in remaining] == [older.id]
 
 
+def test_delete_all_notices_clears_only_that_person(session: Session) -> None:
+    ada = _person(session, "Ada")
+    bea = _person(session, "Bea")
+    _notice(session, ada)
+    _notice(session, ada, notice_type=NotificationType.ASSIGNED)
+    theirs = _notice(session, bea, notice_type=NotificationType.DELETE_ON_ASSIGNED)
+    removed = notification_service.delete_all_notices(session, ada)
+    assert removed == 2
+    assert notification_service.list_notices(session, ada) == []
+    remaining = notification_service.list_notices(session, bea)
+    assert [notice.id for notice in remaining] == [theirs.id]
+    assert notification_service.delete_all_notices(session, ada) == 0
+
+
 def test_a_restart_applies_stored_times(
     settings: KeelSettings,
     engine: Engine,

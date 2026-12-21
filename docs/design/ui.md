@@ -54,6 +54,7 @@ The same URLs and pages serve a phone. A wide window keeps the desktop layout wi
 | `/projects/{key}/issues/new` | — | Redirects to `/create?project={key}` |
 | `/issues/{key}-{number}` | `issue_detail.html` | Full issue view; repeating recipe in an overlay (`?repeat=1`); history above comments. A key that does not exist shows Not found |
 | `/search` | `search.html` | Find results grouped by issues, projects, sprints, notes, and users; exact keys and unique names jump instead |
+| `/notifications` | `notifications.html` | The signed-in person's notices, newest first. Delete removes one. Delete all, behind a confirmation, removes every notice on that page |
 | `/users` | `users.html` | Add, rename, and remove users |
 | `/license` | `license.html` | Existing license page |
 

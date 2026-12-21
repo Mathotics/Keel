@@ -215,6 +215,20 @@ Source and target may belong to different projects; each entry carries its issue
 | `POST` | `/api/v1/issues/{issue_id}/comments` | Create — `{body}`; author defaults to the acting user |
 | `DELETE` | `/api/v1/comments/{comment_id}` | Remove a comment |
 
+## Notifications
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/notifications` | List the signed-in person's notices, newest first. Paged. `X-Has-Unread` is `1` or `0` |
+| `DELETE` | `/api/v1/notifications` | Delete every notice for the signed-in person |
+| `POST` | `/api/v1/notifications/{notice_id}/read` | Mark one notice read |
+| `DELETE` | `/api/v1/notifications/{notice_id}` | Delete one notice |
+| `GET` | `/api/v1/notifications/preferences` | The signed-in person's channel grid |
+| `PUT` | `/api/v1/notifications/preferences` | Replace the channel grid |
+| `GET` | `/api/v1/notifications/phone` | Phone provider and subscribe URL |
+| `PUT` | `/api/v1/notifications/phone/token` | Register a phone token |
+| `DELETE` | `/api/v1/notifications/phone/token` | Forget a phone token |
+
 ## Errors
 
 Missing resources return 404 and request-shape failures return FastAPI's standard 422. Domain rule violations return 409 with a coded body ([ADR 010](../adr/versioned-json-api.md)):
@@ -325,6 +339,8 @@ Non-JavaScript fallbacks post to `/web` routes that redirect rather than returni
 | `POST` | `/web/issues/{issue_id}/actual-cost` | The issue page's actual cost |
 | `POST` | `/web/issues/{issue_id}/comments` | Add a comment |
 | `POST` | `/web/comments/{comment_id}/delete` | Remove a comment |
+| `POST` | `/web/notifications/delete-all` | Delete every notice for the signed-in person |
+| `POST` | `/web/notifications/{notice_id}/delete` | Delete one notice |
 
 Ordinary creation and editing forms post to the resource's own web route and are listed in the [UI design](ui.md).
 

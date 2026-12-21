@@ -80,6 +80,8 @@ test("viewing the list marks every unread notice read and delete removes one", (
   ];
   assert.deepEqual(viewedNotices(notices), [1, 3]);
   assert.deepEqual(withoutNotice(notices, 1).map((notice) => notice.id), [2, 3]);
+  assert.equal(noticeList(notices).rows.length, 3);
+  assert.equal(noticeList([]).empty, EMPTY);
 });
 
 test("the preference grid keeps any combination and names each event", () => {
