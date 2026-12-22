@@ -3,7 +3,7 @@
 * **Status:** Accepted
 * **Date:** 2026-11-18
 
-> **Amendment (2026-12-22).** KEEL-253. While Preview is open, an edit that completes Markdown syntax replaces that text with the formatted element. Typing `# ` starts a heading, and typing `> ` starts a quote. A closed code span or a closed italic span, marked with a single asterisk or an underscore, displays as the formatted text. A heading, quote, or list on its own line becomes that block, including a line after a line break. The caret sits just after a completed code span, bold, italic, or link, so the next character is plain text. The rest of Preview stays in place. Enter still follows the Enter rows, and Preview does not become a second source field. Write still does not live-preview.
+> **Amendment (2026-12-22).** KEEL-253. While Preview is open, an edit that completes Markdown syntax replaces that text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, typing `- ` or `* ` starts a bullet, and typing `1. ` starts a numbered item. A closed code span or a closed italic span, marked with a single asterisk or an underscore, displays as the formatted text. A heading, quote, or list on its own line becomes that block, including a line after a line break. The caret sits just after a completed code span, bold, italic, or link, so the next character is plain text. The rest of Preview stays in place. Enter still follows the Enter rows, and Preview does not become a second source field. Write still does not live-preview.
 
 ## Background
 
@@ -70,7 +70,7 @@ KEEL-222 asks for a quieter idle state on the fields that save with Check and Ca
 * **Must** show the Markdown source in Write.
 * **Must** show that source rendered in Preview, through the same sanitizer as ADR 017, and **Must** accept edits there.
 * **Must** write Preview edits back into the Markdown source.
-* **Must** replace completed Markdown in the current Preview text with the formatted element. Typing `# ` starts a heading, and typing `> ` starts a quote. Closing a code span with a second backtick becomes code. Closing an italic span with a second asterisk or a second underscore becomes italic. Incomplete syntax stays raw until it is complete.
+* **Must** replace completed Markdown in the current Preview text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, typing `- ` or `* ` starts a bullet, and typing `1. ` starts a numbered item. Closing a code span with a second backtick becomes code. Closing an italic span with a second asterisk or a second underscore becomes italic. Incomplete syntax stays raw until it is complete.
 * **Must** treat a heading, quote, or list on its own line as that block, including a line that follows a line break inside a paragraph.
 * **Must** leave the rest of Preview in place when that replacement runs. Enter still follows the Enter rows. Preview does not become a second source field, and a keystroke does not reload the whole field.
 * **Must** keep the caret in the edited text after a heading, quote, or list replacement, and **Must** put the caret just after a completed code span, bold, italic, or link so the next character is plain text.
@@ -95,6 +95,7 @@ Each row is the requirement for that action in that situation. Button states nam
 | Preview | Enter pressed | On a numbered item, with no text between the caret and the number | Numbered list | The number is removed. | `1. ^There is no text to the left of the caret` → `There is no text to the left of the caret` |
 | Preview | Enter pressed | Inside a bullet item, with text between the caret and the bullet | Bullet | Text to the left of the caret stays on the current item. Text to the right of the caret goes to a new line with a bullet. | `- Hello ^World` → `- Hello/n- World` |
 | Preview | Enter pressed | On a bullet item, with no text between the caret and the bullet | Bullet | The bullet is removed. | `- ^There is no text to the left of the caret` → `There is no text to the left of the caret` |
+| Preview | Enter pressed | On an empty bullet or numbered item, with a list item before it | Bullet or numbered list | The empty item is removed. The caret goes to a new line below the list, and that line is not a list item. | `- Hello World/n- ^` → `- Hello World/n/n^` |
 | Preview | Enter pressed | On a quoted line, with no text between the caret and the start of the quote | Quote | The quote is removed. | `> ^There is no text to the left of the caret` → `There is no text to the left of the caret` |
 | Preview | Enter pressed | At the end or middle of a quoted line that has text | Quote | Text to the left of the caret stays quoted. Text to the right goes to a new quoted line. At the end of the line, that new line is an empty quote. | `> I am a quote^` → `> I am a quote/n> ^` |
 | Preview | Enter pressed | On an empty quoted line, with quoted text before it | Quote | The empty quote is removed. The caret goes to a new line that is not a quote. | `> I am a quote/n> ^` → `> I am a quote/n/n^` |
@@ -157,7 +158,7 @@ Each row is the requirement for that action in that situation. Button states nam
 | Preview | Number button pressed | Inside a numbered item | Number | Removes the number from that item. | `1. Paint the ^door` → `Paint the ^door` |
 | Preview | Number button pressed | Inside a bullet item | Bullet | Converts that list to numbers. Numbers show. | `- Paint the door` → `1. Paint the door` |
 
-A highlight that covers several lines uses the same rule on each line. Several highlighted blocks in Preview become one list, one item per block. Enter in Preview inserts a line break, except inside a heading, a quote, a list item, or a code block. Inside a heading, or inside a list item that already has text before the caret, the Enter rows apply. Inside a quote, Enter starts another quoted line when the current line has text, and the next Enter on that empty quoted line leaves the quote. At the start of a quote or list item, Enter removes that marker. Inside a code block, Enter keeps the block.
+A highlight that covers several lines uses the same rule on each line. Several highlighted blocks in Preview become one list, one item per block. Enter in Preview inserts a line break, except inside a heading, a quote, a list item, or a code block. Inside a heading, or inside a list item that already has text before the caret, the Enter rows apply. Inside a quote, Enter starts another quoted line when the current line has text, and the next Enter on that empty quoted line leaves the quote. Enter on an empty list item leaves the list and puts the caret on a new line below it. At the start of a quote or list item, Enter removes that marker. Inside a code block, Enter keeps the block.
 
 ### Mistakes that must not return
 

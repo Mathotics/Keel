@@ -450,12 +450,12 @@
       element.appendChild(paragraph);
       return { element, caret: paragraph };
     }
-    const bullet = raw.match(/^[-*][ \t]+(\S.*)$/);
+    const bullet = raw.match(/^[-*][ \t]+(.*)$/);
     if (bullet) {
       const list = listBlock(preview, "ul", bullet[1].trim());
       return { element: list, caret: list.querySelector("li") };
     }
-    const numbered = raw.match(/^\d+\.[ \t]+(\S.*)$/);
+    const numbered = raw.match(/^\d+\.[ \t]+(.*)$/);
     if (numbered) {
       const list = listBlock(preview, "ol", numbered[1].trim());
       return { element: list, caret: list.querySelector("li") };
@@ -536,7 +536,7 @@
   function listBlock(preview, tag, text) {
     const list = preview.ownerDocument.createElement(tag);
     const item = preview.ownerDocument.createElement("li");
-    item.textContent = text;
+    setBlockText(item, text);
     list.appendChild(item);
     return list;
   }
@@ -1583,25 +1583,30 @@
     while (item.firstChild) {
       paragraph.appendChild(item.firstChild);
     }
-    if (!paragraph.childNodes.length) {
-      paragraph.appendChild(document.createElement("br"));
+    if (!paragraph.childNodes.length || !paragraph.textContent.replace(/\u200b/g, "").trim()) {
+      paragraph.replaceChildren(document.createElement("br"));
     }
     const after = document.createElement(list.tagName.toLowerCase());
     let sibling = item.nextSibling;
     while (sibling) {
       const next = sibling.nextSibling;
-      after.appendChild(sibling);
+      if (sibling.nodeType === Node.ELEMENT_NODE && sibling.tagName === "LI") {
+        after.appendChild(sibling);
+      } else {
+        sibling.remove();
+      }
       sibling = next;
     }
     const parent = list.parentNode;
     item.remove();
     parent.insertBefore(paragraph, list.nextSibling);
-    if (after.childNodes.length) {
+    if (after.querySelector("li")) {
       parent.insertBefore(after, paragraph.nextSibling);
     }
-    if (!list.childNodes.length) {
+    if (!list.querySelector("li")) {
       list.remove();
     }
+    placeCaretAtStart(paragraph);
     return paragraph;
   }
 

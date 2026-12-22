@@ -163,6 +163,27 @@ test("preview enter continues a numbered list and a bullet list", () => {
   assert.equal(bullets.textarea.value, "- Hello\n- World");
 });
 
+test("preview enter on an empty bullet leaves the list and keeps the caret below it", () => {
+  const box = previewFrom("- Hello World", "<ul>\n<li>Hello World</li>\n</ul>");
+  const item = box.preview.querySelector("li");
+  const range = box.preview.ownerDocument.createRange();
+  range.selectNodeContents(item);
+  range.collapse(false);
+  const selection = box.window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  enter(box.preview);
+  assert.equal(box.preview.querySelectorAll("li").length, 2);
+  enter(box.preview);
+  assert.equal(box.textarea.value, "- Hello World");
+  assert.equal(box.preview.querySelectorAll("li").length, 1);
+  assert.equal(box.preview.querySelectorAll("ul").length, 1);
+  const caret = box.window.getSelection().anchorNode;
+  const paragraph = box.preview.querySelector("p");
+  assert.equal(Boolean(paragraph && caret && paragraph.contains(caret)), true);
+  assert.equal(box.preview.querySelector("li").contains(caret), false);
+});
+
 test("preview heading is not bold, and clicking it again keeps bold text", () => {
   const box = previewFrom("## Paint the **door**", "<h2>Paint the <strong>door</strong></h2>");
   caretIn(box.preview, 1);
@@ -342,6 +363,42 @@ test("preview starts a quote when the space after the marker is typed", () => {
   caretIn(box.preview, "I am a quote".length);
   box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
   assert.equal(box.textarea.value, "> I am a quote");
+});
+
+test("preview starts a bullet when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "-";
+  caretIn(box.preview, 1);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("ul"), null);
+  box.preview.textContent = "- ";
+  caretIn(box.preview, "- ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("ul li")), true);
+  assert.equal(box.textarea.value, "-");
+  box.preview.querySelector("li").textContent = "Hello World";
+  caretIn(box.preview, "Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("li").textContent, "Hello World");
+  assert.equal(box.textarea.value, "- Hello World");
+});
+
+test("preview starts a numbered item when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "1.";
+  caretIn(box.preview, 2);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("ol"), null);
+  box.preview.textContent = "1. ";
+  caretIn(box.preview, "1. ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("ol li")), true);
+  assert.equal(box.textarea.value, "1.");
+  box.preview.querySelector("li").textContent = "Hello World";
+  caretIn(box.preview, "Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("li").textContent, "Hello World");
+  assert.equal(box.textarea.value, "1. Hello World");
 });
 
 test("preview renders italic from a single asterisk or an underscore", () => {
