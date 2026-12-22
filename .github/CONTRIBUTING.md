@@ -75,7 +75,7 @@ poe check
 
 That runs every pre-commit hook over all files — Ruff, isort, mypy, Import Linter, the three code scans, and the unit tests — then the full pytest run, which must hold **90%** coverage of `keel`. `git commit` runs the hooks without the full suite, so a green commit is not yet a green `poe check`.
 
-Import Linter runs on commit when the commit includes a Python file under `src/keel` or `pyproject.toml`. It checks that layers import only downward, as [module layout](../docs/design/module-layout.md) describes. `poe lint-imports` runs that check on its own. CI runs it in the test job before `poe check`.
+Import Linter runs on commit when the commit includes a Python file under `src/keel` or `pyproject.toml`. It checks that layers import only downward, as [module layout](../docs/design/module-layout.md) describes. `poe lint-imports` runs that check on its own. CI runs it in the test job before the full suite.
 
 Each code scan runs on commit only when that commit includes a file the scan covers, and is skipped otherwise. The Python scan covers `src/keel` and `scan/python.json`. The browser scan covers `assets/js` and `scan/browser.json`. The phone scan covers the phone app's shipping JavaScript and `scan/phone.json`, and a phone test does not count. A change to `scripts/code_scan.py` runs all three. A change to `scan/package.json` or its lockfile runs the browser and phone scans. `deploy-worktree` runs `npm ci --prefix scan` after onboard. The browser and phone scans install those same tools from `scan/package-lock.json` the first time they run if `scan/node_modules` is still missing. That directory is not in git. `poe scan-python`, `poe scan-browser`, and `poe scan-phone` run one scan on their own.
 
@@ -115,7 +115,7 @@ KEEL-45 Add a contribution guide and pull request template so a change has one c
 
 Push the branch and open a pull request against `main`. [The template](PULL_REQUEST_TEMPLATE.md) fills itself in; keep the sections that apply and delete the rest.
 
-CI ([`.github/workflows/ci.yml`](workflows/ci.yml)) runs `poe check`, `poe audit`, and the three code scans on every pull request. All of them have to pass before merge.
+CI ([`.github/workflows/ci.yml`](workflows/ci.yml)) runs what `poe check` runs as two parallel jobs, the hooks in `pre-commit` and the full suite at 90% coverage in `test`, plus `poe audit` and the three code scans, on every pull request. Each check runs once: the `pre-commit` job skips the unit-test and scan hooks, because `test` and the scan jobs run them. All of them have to pass before merge. A new push to a pull request cancels the run for the push before it.
 
 **Merging to `main` deploys.** Every push to `main` that passes CI updates the production Raspberry Pi with no further step ([ADR 026](../docs/adr/ADR-026.md)). Treat a merge as a release: the schema migration has to be safe against the live database, and nothing half-finished should land.
 

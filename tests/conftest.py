@@ -29,15 +29,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
                 break
 
 
-@pytest.fixture
-def settings() -> KeelSettings:
-    """Settings pointed at a throwaway in-memory database.
-
-    A file database spends about a second creating the schema on this machine,
-    and nearly every test pays that cost. A named shared-cache database is
-    still empty per test, and a second engine (the app opens its own) sees the
-    same schema for as long as one connection stays open.
-    """
+def _memory_settings() -> KeelSettings:
     name = uuid.uuid4().hex
     url = f"sqlite+pysqlite:///file:{name}?mode=memory&cache=shared&uri=true"
     return KeelSettings(
@@ -46,6 +38,18 @@ def settings() -> KeelSettings:
         default_user="Tester",
         public_url="http://keel.test",
     )
+
+
+@pytest.fixture
+def settings() -> KeelSettings:
+    """Settings pointed at a throwaway in-memory database.
+
+    A file database spends about a second creating the schema on this machine,
+    and nearly every test pays that cost. A named shared-cache database is
+    still empty per test, and a second engine sees the same schema for as long
+    as one connection stays open.
+    """
+    return _memory_settings()
 
 
 @pytest.fixture
@@ -70,7 +74,27 @@ def session(engine: Engine) -> Iterator[Session]:
         yield session
 
 
+@pytest.fixture(scope="session")
+def shared_app() -> Iterator[FastAPI]:
+    """One application for the whole run.
+
+    FastAPI analyzes every route's dependencies on an application's first
+    request, which costs about half a second. Building one per test would pay
+    that in every test.
+    """
+    application = create_app(_memory_settings())
+    original_engine: Engine = application.state.engine
+    yield application
+    original_engine.dispose()
+
+
 @pytest.fixture
-def app(settings: KeelSettings, engine: Engine) -> FastAPI:
-    """An application whose schema already exists, built on the temp database."""
-    return create_app(settings)
+def app(settings: KeelSettings, engine: Engine, shared_app: FastAPI) -> FastAPI:
+    """An application whose schema already exists, on this test's database."""
+    if settings.trusted_host_names():
+        # The trusted-host middleware is fixed when the application is built.
+        return create_app(settings)
+    shared_app.state.settings = settings
+    shared_app.state.engine = engine
+    shared_app.state.session_factory = create_session_factory(engine)
+    return shared_app
