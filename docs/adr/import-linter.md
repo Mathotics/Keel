@@ -81,7 +81,7 @@ The contract is one exhaustive layers list. Higher layers may import lower layer
 6. `keel.settings`. Configuration. The database may read it. Settings do not import the database.
 7. `keel.paths`, `keel.version`, `keel.domain`, and `keel.serve_lock`. Leaves. The domain imports only the standard library, which the unit tests check, because the layers contract does not see third-party libraries. The serve lock is a leaf too: the CLI may take it, and it imports only the standard library.
 
-`poe check` runs the hook with every file, so it runs the contracts even when the change is outside `src/keel`. The CI test job also runs `poe lint-imports` on its own, then `poe check`. The pre-commit workflow runs the hook with the others.
+`poe check` runs the hook with every file, so it runs the contracts even when the change is outside `src/keel`. The CI test job also runs `poe lint-imports` on its own, then the full suite. The CI pre-commit job runs the hook with the others.
 
 ### UML Diagrams
 

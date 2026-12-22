@@ -56,24 +56,25 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
         settings = get_settings()
 
     engine = create_db_engine(settings.resolved_database_url())
-    session_factory = create_session_factory(engine)
-    default_user = settings.default_user
 
     @asynccontextmanager
-    async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(started: FastAPI) -> AsyncIterator[None]:
+        # Tests reuse one application and swap its database between tests.
+        current: KeelSettings = started.state.settings
+        session_factory = started.state.session_factory
         with session_factory() as session:
             seed_catalog(session)
             ensure_default_user(
                 session,
-                default_user,
-                seed_sign_in=settings.seed_sign_in,
+                current.default_user,
+                seed_sign_in=current.seed_sign_in,
             )
             ensure_global_roles(session)
             auto_sprint.advance_all(session)
             notification_service.dispatch_due_email(session)
             notification_service.dispatch_due_phone(session)
-            notification_service.purge_expired(session, settings)
-            request_log_service.enforce_retention(session, settings)
+            notification_service.purge_expired(session, current)
+            request_log_service.enforce_retention(session, current)
             session.commit()
 
         def poll_once() -> None:
@@ -81,8 +82,8 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
                 auto_sprint.advance_all(session)
                 notification_service.dispatch_due_email(session)
                 notification_service.dispatch_due_phone(session)
-                notification_service.purge_expired(session, settings)
-                request_log_service.enforce_retention(session, settings)
+                notification_service.purge_expired(session, current)
+                request_log_service.enforce_retention(session, current)
                 session.commit()
 
         async def poll() -> None:
@@ -114,7 +115,7 @@ def create_app(settings: KeelSettings | None = None) -> FastAPI:
     )
     application.state.settings = settings
     application.state.engine = engine
-    application.state.session_factory = session_factory
+    application.state.session_factory = create_session_factory(engine)
     application.include_router(health.router)
     application.include_router(api_v1.router)
     application.include_router(web_routes.router)

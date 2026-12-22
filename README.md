@@ -459,7 +459,7 @@ Keel is proprietary. The [license](#license) requires prior written permission f
 poe check
 ```
 
-That runs pre-commit (including isort, mypy, Import Linter, and the code scans) and the full pytest suite with 90% coverage. `git commit` runs the hooks and the unit tests, runs Import Linter when that commit changes `src/keel` or `pyproject.toml`, and runs each code scan only when that commit includes a file the scan covers. `poe hooks` reinstalls the hooks. `poe lint-imports` checks that layers import only downward. `poe audit` checks the application dependencies for known vulnerabilities. `poe scan-python`, `poe scan-browser`, and `poe scan-phone` run one scan on their own. CI runs all of those beside `poe check`.
+That runs pre-commit (including isort, mypy, Import Linter, and the code scans) and the full pytest suite with 90% coverage. `git commit` runs the hooks and the unit tests, runs Import Linter when that commit changes `src/keel` or `pyproject.toml`, and runs each code scan only when that commit includes a file the scan covers. `poe hooks` reinstalls the hooks. Run onboard and `poe hooks` from a normal shell: on Windows, hook caches made from an administrator shell cannot be opened later without one. `poe hooks` works around such caches and prints the command that deletes them. `poe lint-imports` checks that layers import only downward. `poe audit` checks the application dependencies for known vulnerabilities. `poe scan-python`, `poe scan-browser`, and `poe scan-phone` run one scan on their own. CI runs all of those, with the hooks and the full suite as two parallel jobs.
 
 | Suite | Directory | Poe task |
 | --- | --- | --- |
