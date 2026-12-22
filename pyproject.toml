@@ -171,7 +171,7 @@ cmd = "pytest tests/system -m system"
 
 [tool.poe.tasks.hooks]
 help = "Install git pre-commit hooks and download hook environments"
-cmd = "pre-commit install --install-hooks"
+cmd = "python scripts/install_hooks.py"
 
 [tool.poe.tasks.pre-commit]
 help = "Run pre-commit on all files"
