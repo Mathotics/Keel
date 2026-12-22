@@ -32,6 +32,7 @@ function boot(value) {
   );
   const { window } = dom;
   window.document.execCommand = () => false;
+  window.fetch = () => Promise.reject(new Error("preview is not mocked"));
   const dialogs = window.HTMLDialogElement.prototype;
   dialogs.showModal = function showModal() {
     this.open = true;
@@ -41,7 +42,7 @@ function boot(value) {
     this.open = false;
     this.dispatchEvent(new window.Event("close"));
   };
-  for (const file of ["assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
+  for (const file of ["assets/js/csrf.js", "assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
     const script = window.document.createElement("script");
     script.textContent = fs.readFileSync(path.join(root, file), "utf8");
     window.document.body.appendChild(script);
@@ -282,7 +283,7 @@ test("a resting field opens the editor on the text and closes it from cancel", a
     { url: "http://127.0.0.1/", pretendToBeVisual: true, runScripts: "dangerously" },
   );
   const { window } = dom;
-  for (const file of ["assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
+  for (const file of ["assets/js/csrf.js", "assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
     const script = window.document.createElement("script");
     script.textContent = fs.readFileSync(path.join(root, file), "utf8");
     window.document.body.appendChild(script);
@@ -299,6 +300,138 @@ test("a resting field opens the editor on the text and closes it from cancel", a
   assert.equal(editor.classList.contains("is-editing"), false);
   face.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   assert.equal(editor.classList.contains("is-editing"), true);
+});
+
+function editingPreview(html) {
+  const box = previewFrom("", html);
+  box.preview.contentEditable = "true";
+  return box;
+}
+
+test("preview renders a heading as soon as the typed Markdown is a heading", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "# Hello World";
+  caretIn(box.preview, "# Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "# Hello World");
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.preview.querySelector("p"), null);
+});
+
+test("preview starts a heading when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "# ";
+  caretIn(box.preview, "# ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("h1")), true);
+  assert.equal(box.textarea.value, "#");
+  box.preview.querySelector("h1").textContent = "Hello World";
+  caretIn(box.preview, "Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.textarea.value, "# Hello World");
+});
+
+test("preview starts a quote when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "> ";
+  caretIn(box.preview, "> ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("blockquote")), true);
+  box.preview.querySelector("blockquote p").textContent = "I am a quote";
+  caretIn(box.preview, "I am a quote".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "> I am a quote");
+});
+
+test("preview renders italic from a single asterisk or an underscore", () => {
+  const starred = editingPreview("<p>*hello*</p>");
+  caretIn(starred.preview, "*hello*".length);
+  starred.preview.dispatchEvent(new starred.window.Event("input", { bubbles: true }));
+  assert.equal(starred.preview.querySelector("em").textContent, "hello");
+  assert.equal(starred.textarea.value, "*hello*");
+
+  const box = editingPreview("<p>_hello_</p>");
+  caretIn(box.preview, "_hello_".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("em").textContent, "hello");
+  assert.equal(box.textarea.value, "*hello*");
+});
+
+test("preview renders a code span when the closing backtick completes it", () => {
+  const box = editingPreview("<p>`code</p>");
+  caretIn(box.preview, "`code".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("code"), null);
+  box.preview.querySelector("p").textContent = "`code`";
+  caretIn(box.preview, "`code`".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "`code`");
+  assert.equal(box.preview.querySelector("code").textContent, "code");
+});
+
+test("preview keeps the code mark in the source when the span is typed on its own", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "`code`";
+  caretIn(box.preview, "`code`".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "`code`");
+  assert.equal(box.preview.querySelector("code").textContent, "code");
+});
+
+test("preview keeps text after a closed code span outside the code", () => {
+  const box = editingPreview("<p>`code`</p>");
+  caretIn(box.preview, "`code`".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  const code = box.preview.querySelector("code");
+  const selection = box.window.getSelection();
+  assert.equal(code.contains(selection.anchorNode), false);
+  const after = code.nextSibling;
+  assert.equal(after.nodeType, box.window.Node.TEXT_NODE);
+  after.textContent = " more";
+  caretIn(box.preview, "code more".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("code").textContent, "code");
+  assert.equal(box.textarea.value, "`code` more");
+});
+
+test("preview renders a heading typed on its own line after a paragraph", () => {
+  const box = editingPreview("<p>faweff<br># Hello World</p>");
+  caretIn(box.preview, "faweff# Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.preview.querySelector("p").textContent, "faweff");
+  assert.equal(box.textarea.value, "faweff\n\n# Hello World");
+});
+
+test("preview renders a heading when the space after the marker is a non-breaking space", () => {
+  const box = editingPreview("<p>faweff<br>#\u00a0Hello World</p>");
+  caretIn(box.preview, "faweff#\u00a0Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.textarea.value, "faweff\n\n# Hello World");
+});
+
+test("preview enter still splits a heading after typed Markdown becomes one", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "# Hello World";
+  caretIn(box.preview, "# Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  caretIn(box.preview, "Hello ".length);
+  enter(box.preview);
+  assert.equal(box.textarea.value, "# Hello\nWorld");
+  assert.equal(box.preview.querySelector("h1").textContent.trim(), "Hello");
+  assert.equal(box.preview.querySelector("p").textContent, "World");
+});
+
+test("preview leaves ordinary typing in the current paragraph", () => {
+  const box = editingPreview("<p>Hello</p>");
+  box.preview.querySelector("p").textContent = "Hello there";
+  caretIn(box.preview, "Hello there".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "Hello there");
+  assert.equal(box.preview.querySelectorAll("p").length, 1);
+  assert.equal(box.preview.querySelector("h1"), null);
 });
 
 test("check stays inactive until the text differs from what was loaded", () => {

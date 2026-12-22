@@ -1,6 +1,9 @@
 // Write / Preview for the Markdown fields. Write keeps the source. Preview
 // shows that source rendered and still accepts edits, which are written back
-// into the source. The toolbar toggles the same syntax the server renders,
+// into the source. After a Preview edit, completed Markdown is replaced with
+// the formatted element. Typing "# " starts a heading, typing "> " starts a
+// quote, and "*italic*" or "_italic_" becomes italic. The rest of Preview stays in place.
+// The toolbar toggles the same syntax the server renders,
 // and a button stays highlighted while the caret is in that formatting.
 // A field with Check and Cancel rests on the rendered text. Clicking that
 // text opens this editor, and Check or Cancel closes it. The rendered text
@@ -91,7 +94,19 @@
     textarea.addEventListener("input", () => refreshSave(editor, textarea));
     writeTab.addEventListener("click", () => showWrite(editor, textarea));
     previewTab.addEventListener("click", () => showPreview(editor, textarea, preview));
+    preview.addEventListener("compositionstart", () => {
+      editor.dataset.keelMdCompose = "on";
+    });
+    preview.addEventListener("compositionend", () => {
+      editor.dataset.keelMdCompose = "";
+      promoteCompletedSyntax(preview);
+      syncPreview(textarea, preview);
+      refreshState(editor);
+    });
     preview.addEventListener("input", () => {
+      if (editor.dataset.keelMdCompose !== "on") {
+        promoteCompletedSyntax(preview);
+      }
       syncPreview(textarea, preview);
       refreshState(editor);
     });
@@ -180,6 +195,7 @@
   }
 
   function showWrite(editor, textarea) {
+    editor.dataset.keelMdRender = String(Number(editor.dataset.keelMdRender || "0") + 1);
     editor.classList.remove("is-preview");
     const preview = editor.querySelector(".keel-md__preview");
     if (preview) {
@@ -193,48 +209,360 @@
 
   function showPreview(editor, textarea, preview) {
     editor.dataset.keelMdHold = "on";
+    editor.dataset.keelMdRender = String(Number(editor.dataset.keelMdRender || "0") + 1);
     editor.classList.add("is-preview");
     markTabs(editor, "preview");
     preview.hidden = false;
     preview.contentEditable = "true";
     preview.classList.remove("is-blank");
     preview.textContent = "Preview…";
-    const body = new FormData();
-    body.set("body", textarea.value);
-    fetch("/web/markdown/preview", {
-      method: "POST",
-      body,
-      credentials: "same-origin",
-      headers: keelCsrfHeaders(),
-    })
-      .then((response) => {
-        if (!response.ok || response.headers.get("X-Keel-Markdown") !== "preview") {
-          preview.textContent = "Preview is unavailable.";
-          preview.contentEditable = "false";
-          return null;
-        }
-        return response.text();
-      })
+    const seq = editor.dataset.keelMdRender;
+    requestPreview(textarea.value)
       .then((html) => {
-        if (html === null || !editor.classList.contains("is-preview")) {
+        if (html === null || seq !== editor.dataset.keelMdRender || !editor.classList.contains("is-preview")) {
+          if (html === null && seq === editor.dataset.keelMdRender) {
+            preview.textContent = "Preview is unavailable.";
+            preview.contentEditable = "false";
+          }
           return;
         }
-        if (!textarea.value.trim()) {
-          preview.innerHTML = "";
-        } else {
-          preview.innerHTML = html;
-        }
-        markBlank(preview);
+        paintPreview(preview, textarea.value, html);
         preview.focus();
       })
       .catch(() => {
+        if (seq !== editor.dataset.keelMdRender) {
+          return;
+        }
         preview.textContent = "Preview is unavailable.";
         preview.contentEditable = "false";
       })
       .finally(() => {
-        editor.dataset.keelMdHold = "";
-        refreshState(editor);
+        if (seq === editor.dataset.keelMdRender) {
+          editor.dataset.keelMdHold = "";
+          refreshState(editor);
+        }
       });
+  }
+
+  function requestPreview(source) {
+    if (typeof fetch !== "function") {
+      return Promise.resolve(null);
+    }
+    const body = new FormData();
+    body.set("body", source);
+    return fetch("/web/markdown/preview", {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: keelCsrfHeaders(),
+    }).then((response) => {
+      if (!response.ok || response.headers.get("X-Keel-Markdown") !== "preview") {
+        return null;
+      }
+      return response.text();
+    });
+  }
+
+  function paintPreview(preview, source, html) {
+    if (!source.trim()) {
+      preview.innerHTML = "";
+    } else {
+      preview.innerHTML = html;
+    }
+    markBlank(preview);
+  }
+
+  // Completed Markdown in the current text becomes the formatted element.
+  // The rest of Preview stays as it is, so Enter and ordinary typing stay
+  // inside the rendered field instead of reloading it as a second source box.
+  function promoteCompletedSyntax(preview) {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount || !selection.isCollapsed || !selection.anchorNode) {
+      return;
+    }
+    const node = selection.anchorNode;
+    if (!preview.contains(node) || node.nodeType !== Node.TEXT_NODE) {
+      return;
+    }
+    normalizeCaretText(node);
+    if (closestTag(node, "code, pre, a")) {
+      return;
+    }
+    if (promoteInline(node, selection.anchorOffset)) {
+      return;
+    }
+    promoteBlock(node, preview);
+  }
+
+  function normalizeCaretText(node) {
+    if (!node.textContent.includes("\u200b")) {
+      return;
+    }
+    const selection = node.ownerDocument.defaultView.getSelection();
+    const offset = selection.anchorNode === node ? selection.anchorOffset : node.textContent.length;
+    const removed = (node.textContent.slice(0, offset).match(/\u200b/g) || []).length;
+    node.textContent = node.textContent.replace(/\u200b/g, "");
+    if (selection.anchorNode !== node) {
+      return;
+    }
+    const range = node.ownerDocument.createRange();
+    range.setStart(node, Math.max(0, Math.min(node.textContent.length, offset - removed)));
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function promoteInline(node, caret) {
+    const text = node.textContent.replace(/\u200b/g, "");
+    const patterns = [
+      { re: /`([^`\n]+)`/g, tag: "code" },
+      { re: /\*\*([^*\n]+)\*\*/g, tag: "strong" },
+      { re: /(^|[^*])\*([^*\n]+)\*(?!\*)/g, tag: "em", group: 2 },
+      { re: /(^|[^_])_([^_\n]+)_(?!_)/g, tag: "em", group: 2 },
+      { re: /\[([^\]\n]+)\]\(([^)\n]+)\)/g, tag: "a" },
+    ];
+    for (const pattern of patterns) {
+      const match = matchAtCaret(text, caret, pattern.re);
+      if (!match) {
+        continue;
+      }
+      const start = match.index + (pattern.group ? match[1].length : 0);
+      const end = match.index + match[0].length;
+      const inner = pattern.group ? match[pattern.group] : match[1];
+      const element = node.ownerDocument.createElement(pattern.tag);
+      if (pattern.tag === "a") {
+        element.setAttribute("href", match[2]);
+        element.textContent = match[1];
+      } else {
+        element.textContent = inner;
+      }
+      replaceTextRange(node, start, end, element);
+      return true;
+    }
+    return false;
+  }
+
+  function matchAtCaret(text, caret, pattern) {
+    pattern.lastIndex = 0;
+    let match = pattern.exec(text);
+    while (match) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (caret >= start && caret <= end) {
+        return match;
+      }
+      if (pattern.lastIndex === match.index) {
+        pattern.lastIndex += 1;
+      }
+      match = pattern.exec(text);
+    }
+    return null;
+  }
+
+  function replaceTextRange(node, start, end, element) {
+    const before = node.textContent.slice(0, start);
+    const after = node.textContent.slice(end);
+    const parent = node.parentNode;
+    const fragment = node.ownerDocument.createDocumentFragment();
+    if (before) {
+      fragment.appendChild(node.ownerDocument.createTextNode(before));
+    }
+    fragment.appendChild(element);
+    if (after) {
+      fragment.appendChild(node.ownerDocument.createTextNode(after));
+    }
+    if (parent.classList && parent.classList.contains("keel-md__preview")) {
+      const paragraph = node.ownerDocument.createElement("p");
+      paragraph.appendChild(fragment);
+      parent.replaceChild(paragraph, node);
+    } else {
+      parent.replaceChild(fragment, node);
+    }
+    placeCaretAfter(element);
+  }
+
+  function promoteBlock(node, preview) {
+    if (closestTag(node, "h1,h2,h3,h4,h5,h6,blockquote,li,pre")) {
+      return;
+    }
+    const parent = node.parentNode;
+    if (!parent || (parent !== preview && !/^(P|DIV)$/.test(parent.tagName))) {
+      return;
+    }
+    const bounds = lineBounds(node);
+    if (lineHasMarkup(bounds.start, bounds.end)) {
+      return;
+    }
+    const raw = lineText(bounds.start, bounds.end);
+    const built = blockFromLine(preview, raw);
+    if (!built) {
+      return;
+    }
+    replaceLine(preview, bounds, built.element);
+    placeCaretAtEnd(built.caret);
+  }
+
+  function lineBounds(node) {
+    let start = node;
+    while (start.previousSibling && start.previousSibling.nodeName !== "BR") {
+      start = start.previousSibling;
+    }
+    let end = node.nextSibling;
+    while (end && end.nodeName !== "BR") {
+      end = end.nextSibling;
+    }
+    return { start, end };
+  }
+
+  function lineHasMarkup(start, end) {
+    let node = start;
+    while (node && node !== end) {
+      if (node.nodeType === Node.ELEMENT_NODE && node.nodeName !== "BR") {
+        return true;
+      }
+      node = node.nextSibling;
+    }
+    return false;
+  }
+
+  function lineText(start, end) {
+    let text = "";
+    let node = start;
+    while (node && node !== end) {
+      text += node.textContent || "";
+      node = node.nextSibling;
+    }
+    return text.replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+  }
+
+  function blockFromLine(preview, raw) {
+    const heading = raw.match(/^(#{1,6})[ \t]+(.*)$/);
+    if (heading) {
+      const element = preview.ownerDocument.createElement("h" + heading[1].length);
+      setBlockText(element, heading[2]);
+      return { element, caret: element };
+    }
+    const quote = raw.match(/^>[ \t]+(.*)$/);
+    if (quote) {
+      const element = preview.ownerDocument.createElement("blockquote");
+      const paragraph = preview.ownerDocument.createElement("p");
+      setBlockText(paragraph, quote[1]);
+      element.appendChild(paragraph);
+      return { element, caret: paragraph };
+    }
+    const bullet = raw.match(/^[-*][ \t]+(\S.*)$/);
+    if (bullet) {
+      const list = listBlock(preview, "ul", bullet[1].trim());
+      return { element: list, caret: list.querySelector("li") };
+    }
+    const numbered = raw.match(/^\d+\.[ \t]+(\S.*)$/);
+    if (numbered) {
+      const list = listBlock(preview, "ol", numbered[1].trim());
+      return { element: list, caret: list.querySelector("li") };
+    }
+    return null;
+  }
+
+  function replaceLine(preview, bounds, element) {
+    const parent = bounds.start.parentNode;
+    const doc = preview.ownerDocument;
+    const leadBreak = bounds.start.previousSibling && bounds.start.previousSibling.nodeName === "BR" ? bounds.start.previousSibling : null;
+    const trailBreak = bounds.end && bounds.end.nodeName === "BR" ? bounds.end : null;
+    const before = doc.createDocumentFragment();
+    let cursor = parent.firstChild;
+    const beforeStop = leadBreak || bounds.start;
+    while (cursor && cursor !== beforeStop) {
+      const next = cursor.nextSibling;
+      before.appendChild(cursor);
+      cursor = next;
+    }
+    const after = doc.createDocumentFragment();
+    cursor = trailBreak ? trailBreak.nextSibling : bounds.end;
+    while (cursor) {
+      const next = cursor.nextSibling;
+      after.appendChild(cursor);
+      cursor = next;
+    }
+    while (parent.firstChild) {
+      parent.firstChild.remove();
+    }
+    const beforeHas = fragmentHasContent(before);
+    const afterHas = fragmentHasContent(after);
+    if (parent === preview) {
+      parent.appendChild(before);
+      if (leadBreak && beforeHas) {
+        parent.appendChild(doc.createElement("br"));
+      }
+      parent.appendChild(element);
+      if (trailBreak && afterHas) {
+        parent.appendChild(doc.createElement("br"));
+      }
+      parent.appendChild(after);
+      return;
+    }
+    const tag = parent.tagName.toLowerCase();
+    if (!beforeHas && !afterHas) {
+      parent.replaceWith(element);
+      return;
+    }
+    if (beforeHas) {
+      parent.appendChild(before);
+      parent.after(element);
+    } else {
+      parent.replaceWith(element);
+    }
+    if (afterHas) {
+      const rest = doc.createElement(tag);
+      rest.appendChild(after);
+      element.after(rest);
+    }
+  }
+
+  function fragmentHasContent(fragment) {
+    const probe = fragment.ownerDocument.createElement("div");
+    probe.appendChild(fragment.cloneNode(true));
+    return !!probe.textContent.replace(/\u200b/g, "").trim() || !!probe.querySelector("br, img, ul, ol, blockquote, pre, hr, table");
+  }
+
+  function setBlockText(element, text) {
+    const value = text.replace(/\s+$/, "");
+    if (value) {
+      element.textContent = value;
+      return;
+    }
+    element.appendChild(element.ownerDocument.createTextNode("\u200b"));
+  }
+
+  function listBlock(preview, tag, text) {
+    const list = preview.ownerDocument.createElement(tag);
+    const item = preview.ownerDocument.createElement("li");
+    item.textContent = text;
+    list.appendChild(item);
+    return list;
+  }
+
+  function placeCaretAfter(node) {
+    let holder = node.nextSibling;
+    if (!holder || holder.nodeType !== Node.TEXT_NODE) {
+      holder = node.ownerDocument.createTextNode("\u200b");
+      node.parentNode.insertBefore(holder, node.nextSibling);
+    }
+    const range = node.ownerDocument.createRange();
+    const offset = holder.textContent.startsWith("\u200b") ? 1 : 0;
+    range.setStart(holder, Math.min(offset, holder.textContent.length));
+    range.collapse(true);
+    const selection = node.ownerDocument.defaultView.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function placeCaretAtEnd(element) {
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = element.ownerDocument.defaultView.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
   }
 
   function markTabs(editor, mode) {
@@ -884,7 +1212,7 @@
 
   function markBlank(preview) {
     const text = preview.textContent.replace(/\u200b/g, "").trim();
-    const structure = preview.querySelector("ul, ol, blockquote, pre, hr, table");
+    const structure = preview.querySelector("ul, ol, blockquote, pre, hr, table, h1, h2, h3, h4, h5, h6");
     preview.classList.toggle("is-blank", !text && !structure);
   }
 
@@ -979,6 +1307,18 @@
     }
     if (tag === "TABLE") {
       return tableToMarkdown(node);
+    }
+    if (tag === "CODE") {
+      return "`" + node.textContent.replace(/\u200b/g, "") + "`";
+    }
+    if (tag === "STRONG" || tag === "B") {
+      return "**" + inlineMarkdown(node) + "**";
+    }
+    if (tag === "EM" || tag === "I") {
+      return "*" + inlineMarkdown(node) + "*";
+    }
+    if (tag === "A") {
+      return "[" + inlineMarkdown(node) + "](" + (node.getAttribute("href") || "") + ")";
     }
     return inlineMarkdown(node).trim() || null;
   }

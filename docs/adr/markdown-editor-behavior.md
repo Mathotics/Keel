@@ -3,6 +3,8 @@
 * **Status:** Accepted
 * **Date:** 2026-11-18
 
+> **Amendment (2026-12-22).** KEEL-253. While Preview is open, an edit that completes Markdown syntax replaces that text with the formatted element. Typing `# ` starts a heading, and typing `> ` starts a quote. A closed code span or a closed italic span, marked with a single asterisk or an underscore, displays as the formatted text. A heading, quote, or list on its own line becomes that block, including a line after a line break. The caret sits just after a completed code span, bold, italic, or link, so the next character is plain text. The rest of Preview stays in place. Enter still follows the Enter rows, and Preview does not become a second source field. Write still does not live-preview.
+
 ## Background
 
 [ADR 017](markdown-descriptions-and-comments.md) renders description, definition of done, and comment bodies as sanitized Markdown. KEEL-216 added one Write / Preview editor for those fields. The behavior was discovered while fixing the editor, and the short amendment on ADR 017 does not record the cases that broke: a heading that looked bold, inline marks forced onto their own lines, a check that saved on blur, a caret click that erased formatting already written, and list buttons that did nothing in Preview.
@@ -68,6 +70,10 @@ KEEL-222 asks for a quieter idle state on the fields that save with Check and Ca
 * **Must** show the Markdown source in Write.
 * **Must** show that source rendered in Preview, through the same sanitizer as ADR 017, and **Must** accept edits there.
 * **Must** write Preview edits back into the Markdown source.
+* **Must** replace completed Markdown in the current Preview text with the formatted element. Typing `# ` starts a heading, and typing `> ` starts a quote. Closing a code span with a second backtick becomes code. Closing an italic span with a second asterisk or a second underscore becomes italic. Incomplete syntax stays raw until it is complete.
+* **Must** treat a heading, quote, or list on its own line as that block, including a line that follows a line break inside a paragraph.
+* **Must** leave the rest of Preview in place when that replacement runs. Enter still follows the Enter rows. Preview does not become a second source field, and a keystroke does not reload the whole field.
+* **Must** keep the caret in the edited text after a heading, quote, or list replacement, and **Must** put the caret just after a completed code span, bold, italic, or link so the next character is plain text.
 * **Must** keep Preview and the source one to one. Switching Write, then Preview, then Write shows the same source.
 * **Must** keep two quotes apart when a blank line stands between them. `> I am a quote`, a blank line, then `> I am a quote too` is two quotes. A following line that still starts with `>` stays in the same quote.
 * **Must Not** load a preview from another origin, or from a response that is not this app's preview.

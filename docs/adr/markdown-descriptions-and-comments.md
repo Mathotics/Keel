@@ -7,6 +7,8 @@
 
 > **Amendment (2026-12-14).** KEEL-121. A project README is Markdown on the project homepage, edited with this same renderer and the shared Write / Preview editor. The short project description stays plain text. [Project README homepage](project-readme.md) is the behavior record.
 
+> **Amendment (2026-12-22).** KEEL-253. While Preview is open, completing Markdown syntax replaces that text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, and `*italic*` or `_italic_` becomes italic. Text typed after a closed code span stays plain. Preview does not become a second source field. Write still does not live-preview. [Markdown editor behavior](markdown-editor-behavior.md) is the behavior record.
+
 > **Amendment (2026-12-14).** KEEL-120. A project note page is Markdown, edited with this same renderer and the shared Write / Preview editor. [Project notes](project-notes.md) is the behavior record.
 
 > **Amendment (2026-11-18).** KEEL-222. On the issue page, description, definition of done, and the new-comment box rest on the rendered text. Clicking that text opens the Write / Preview editor. Check and Cancel close it. A link in the text still opens. The rendered text does not sit above the open editor, and the Edit and Add disclosures stay retired. Create leaves description and definition of done in the editor, because they post with the rest of the form. Without JavaScript the textarea remains the field. Behavior is catalogued in [Markdown editor behavior](markdown-editor-behavior.md).
