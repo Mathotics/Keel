@@ -205,6 +205,7 @@ Indexes and constraints:
 | `remaining_minutes` | INTEGER | nullable, `CHECK` not negative |
 | `spent_minutes` | INTEGER | nullable, `CHECK` not negative |
 | `story_points` | INTEGER | nullable, `CHECK` not negative |
+| `business_value` | INTEGER | nullable, `CHECK` not negative |
 | `planned_value_cents` | INTEGER | nullable, `CHECK` not negative |
 | `earned_value_cents` | INTEGER | nullable, `CHECK` not negative |
 | `actual_cost_cents` | INTEGER | nullable, `CHECK` not negative |
@@ -310,7 +311,7 @@ Index: `ix_comments_issue_created` on (`issue_id`, `created_at`).
 | `id` | INTEGER | primary key |
 | `issue_id` | INTEGER | not null, references `issues(id)` `ON DELETE CASCADE` |
 | `actor_name` | TEXT | not null |
-| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
+| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `business value`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
 | `from_value` | TEXT | not null |
 | `to_value` | TEXT | not null |
 | `created_at` | TIMESTAMP | not null |
@@ -420,6 +421,7 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0045` | `note_sections` and `note_pages` |
 | `0046` | `note_comments` |
 | `0047` | `issues.target_release` and `target release` on `issue_history.field` |
+| `0048` | `issues.business_value` and `business value` on `issue_history.field` |
 
 ## Related documents
 

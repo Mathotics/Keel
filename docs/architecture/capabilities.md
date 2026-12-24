@@ -65,8 +65,9 @@ flowchart LR
 * Write an issue's definition of done — the criteria for calling it *Done* — in its own panel beneath Description ([Issue definition of done](../adr/issue-definition-of-done.md)).
 * Record where an issue will happen in an optional location, blank until set ([Issue location](../adr/issue-location.md)).
 * Record the release an issue is aimed at in an optional target release, blank until set ([Issue target release](../adr/issue-target-release.md)).
+* Record the worth of an issue in an optional business value, unset until set ([Issue business value](../adr/issue-business-value.md)).
 * Add and remove labels on an issue, and filter the board and issue list by one label ([ADR 031](../adr/ADR-031.md)).
-* Read a short per-issue changelog of status, assignee, sprint, estimate, remaining, time spent, story points, due date, parent, type, title, description, definition of done, priority, labels, location, target release, planned value, earned value, and actual cost ([ADR 025](../adr/ADR-025.md), [ADR 030](../adr/ADR-030.md), [ADR 031](../adr/ADR-031.md), [Issue definition of done](../adr/issue-definition-of-done.md), [Issue location](../adr/issue-location.md), [Issue target release](../adr/issue-target-release.md), [Cost estimation](../adr/cost-estimation.md)).
+* Read a short per-issue changelog of status, assignee, sprint, estimate, remaining, time spent, story points, business value, due date, parent, type, title, description, definition of done, priority, labels, location, target release, planned value, earned value, and actual cost ([ADR 025](../adr/ADR-025.md), [ADR 030](../adr/ADR-030.md), [ADR 031](../adr/ADR-031.md), [Issue definition of done](../adr/issue-definition-of-done.md), [Issue location](../adr/issue-location.md), [Issue target release](../adr/issue-target-release.md), [Issue business value](../adr/issue-business-value.md), [Cost estimation](../adr/cost-estimation.md)).
 
 ## Planning
 

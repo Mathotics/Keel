@@ -16,7 +16,7 @@ class IssueHistory(Base):
             "'type', 'title', "
             "'description', 'definition of done', 'priority', 'labels', "
             "'location', 'planned value', 'earned value', 'actual cost', "
-            "'target release')",
+            "'target release', 'business value')",
             name="ck_issue_history_field",
         ),
         Index("ix_issue_history_issue_created", "issue_id", "created_at"),

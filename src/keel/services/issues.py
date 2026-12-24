@@ -212,6 +212,7 @@ def create_issue(
     remaining_minutes: int | None = None,
     spent_minutes: int | None = None,
     story_points: int | None = None,
+    business_value: int | None = None,
     planned_value_cents: int | None = None,
     earned_value_cents: int | None = None,
     actual_cost_cents: int | None = None,
@@ -231,6 +232,7 @@ def create_issue(
     _check_minutes(remaining_minutes)
     _check_minutes(spent_minutes)
     _check_points(story_points)
+    _check_business_value(business_value)
     _check_cents(planned_value_cents)
     _check_cents(earned_value_cents)
     _check_cents(actual_cost_cents)
@@ -257,6 +259,7 @@ def create_issue(
         remaining_minutes=remaining_minutes,
         spent_minutes=spent_minutes,
         story_points=story_points,
+        business_value=business_value,
         planned_value_cents=planned_value_cents,
         earned_value_cents=earned_value_cents,
         actual_cost_cents=actual_cost_cents,
@@ -314,6 +317,7 @@ def update_issue(
     remaining_minutes: int | None | object = UNSET,
     spent_minutes: int | None | object = UNSET,
     story_points: int | None | object = UNSET,
+    business_value: int | None | object = UNSET,
     planned_value_cents: int | None | object = UNSET,
     earned_value_cents: int | None | object = UNSET,
     actual_cost_cents: int | None | object = UNSET,
@@ -472,6 +476,15 @@ def update_issue(
                 history_service.points_label(story_points),  # type: ignore[arg-type]
             )
             issue.story_points = story_points  # type: ignore[assignment]
+    if business_value is not UNSET:
+        _check_business_value(business_value)  # type: ignore[arg-type]
+        if business_value != issue.business_value:
+            _note(
+                history_service.FIELD_BUSINESS_VALUE,
+                history_service.points_label(issue.business_value),
+                history_service.points_label(business_value),  # type: ignore[arg-type]
+            )
+            issue.business_value = business_value  # type: ignore[assignment]
     cost_currency = project_service.get_project(session, issue.project_id).currency
     if planned_value_cents is not UNSET:
         _check_cents(planned_value_cents)  # type: ignore[arg-type]
@@ -907,9 +920,24 @@ def parse_story_points(raw: str) -> int | None:
     return int(text)
 
 
+def parse_business_value(raw: str) -> int | None:
+    """A blank box is unset. Anything other than a whole number is refused."""
+    text = raw.strip()
+    if not text:
+        return None
+    if not text.isdigit():
+        raise InvalidIssueError("Business value must be a whole number.")
+    return int(text)
+
+
 def _check_points(value: int | None) -> None:
     if value is not None and value < 0:
         raise InvalidIssueError("Story points cannot be negative.")
+
+
+def _check_business_value(value: int | None) -> None:
+    if value is not None and value < 0:
+        raise InvalidIssueError("Business value cannot be negative.")
 
 
 def _check_minutes(value: int | None) -> None:

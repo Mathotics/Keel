@@ -178,6 +178,35 @@ def test_target_release_defaults_to_blank_and_round_trips(
     assert too_long.status_code == 422
 
 
+def test_business_value_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["business_value"] is None
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"business_value": 13},
+    ).json()
+    assert updated["business_value"] == 13
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"business_value": None},
+    ).json()
+    assert cleared["business_value"] is None
+
+    seeded = create_issue(client, project_id, title="Valued", business_value=8)
+    assert seeded["business_value"] == 8
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"business_value": -1},
+    )
+    assert refused.status_code == 422
+
+
 def test_the_reporter_defaults_to_the_acting_user(
     client: TestClient,
     project_id: int,
@@ -428,6 +457,7 @@ def test_effort_round_trips_as_minutes(client: TestClient, project_id: int) -> N
     assert issue["remaining_minutes"] == 90
     assert issue["spent_minutes"] is None
     assert issue["story_points"] is None
+    assert issue["business_value"] is None
     assert issue["rollup"]["estimate_minutes"] == 90
     assert issue["rollup"]["descendants"] == 0
 

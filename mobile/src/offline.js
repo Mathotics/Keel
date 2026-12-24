@@ -42,6 +42,7 @@ function issueCreateBody(raw, clientKey) {
     remaining_minutes: raw.remaining_minutes ?? null,
     spent_minutes: raw.spent_minutes ?? null,
     story_points: raw.story_points ?? null,
+    business_value: raw.business_value ?? null,
     planned_value_cents: raw.planned_value_cents ?? null,
     earned_value_cents: raw.earned_value_cents ?? null,
     actual_cost_cents: raw.actual_cost_cents ?? null,
@@ -624,6 +625,7 @@ function reuseQueuedCreate(store, pending, draft, clientKey) {
     remaining_minutes: draft.remaining_minutes ?? null,
     spent_minutes: draft.spent_minutes ?? null,
     story_points: draft.story_points ?? null,
+    business_value: draft.business_value ?? null,
     planned_value_cents: draft.planned_value_cents ?? null,
     earned_value_cents: draft.earned_value_cents ?? null,
     actual_cost_cents: draft.actual_cost_cents ?? null,
@@ -689,6 +691,7 @@ function queueCreate(store, draft) {
     remaining_minutes: draft.remaining_minutes ?? null,
     spent_minutes: draft.spent_minutes ?? null,
     story_points: draft.story_points ?? null,
+    business_value: draft.business_value ?? null,
     planned_value_cents: draft.planned_value_cents ?? null,
     earned_value_cents: draft.earned_value_cents ?? null,
     actual_cost_cents: draft.actual_cost_cents ?? null,
@@ -1193,6 +1196,7 @@ const QUEUE_FIELD = {
   remaining_minutes: "Remaining",
   spent_minutes: "Time spent",
   story_points: "Story points",
+  business_value: "Business value",
   planned_value_cents: "Planned value",
   earned_value_cents: "Earned value",
   actual_cost_cents: "Actual cost",
@@ -1260,7 +1264,7 @@ function queueValue(store, key, value, currency) {
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return value == null ? "None" : `${value}m`;
   }
-  if (key === "story_points") {
+  if (key === "story_points" || key === "business_value") {
     return value == null ? "None" : String(value);
   }
   if (key === "planned_value_cents" || key === "earned_value_cents" || key === "actual_cost_cents") {
@@ -1323,6 +1327,7 @@ const CONFLICT_FIELDS = [
   ["remaining_minutes", "Remaining"],
   ["spent_minutes", "Time spent"],
   ["story_points", "Story points"],
+  ["business_value", "Business value"],
   ["planned_value_cents", "Planned value"],
   ["earned_value_cents", "Earned value"],
   ["actual_cost_cents", "Actual cost"],
@@ -1341,7 +1346,7 @@ function conflictFieldValue(store, issue, key, value) {
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return formatMinutes(value);
   }
-  if (key === "story_points") {
+  if (key === "story_points" || key === "business_value") {
     return value == null ? "None" : String(value);
   }
   if (key === "planned_value_cents" || key === "earned_value_cents" || key === "actual_cost_cents") {

@@ -277,6 +277,17 @@
             </form>
           </dd>
         </div>
+        <div class="keel-fact">
+          <dt>Business value</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/business-value" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-business-value">Business value</label>
+              <input id="issue-business-value" name="business_value" type="number" min="0" step="1" value="{{ issue.business_value if issue.business_value is not none else '' }}"/>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
       </dl>
       <div class="keel-fact-group keel-fact-group--cost">
         <dl class="keel-facts">

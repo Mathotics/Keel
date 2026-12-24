@@ -212,6 +212,16 @@ test("a story points change is the only field sent", () => {
   );
 });
 
+test("a business value change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ businessValue: "13" }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { business_value: 13 });
+  assert.match(
+    prepareUpdate(updateInput({ businessValue: "1.5" })).error,
+    /Business value must be a whole number/,
+  );
+});
+
 test("a time spent change is the only field sent", () => {
   const prepared = prepareUpdate(updateInput({ spent: "45m" }));
   assert.equal(prepared.error, null);

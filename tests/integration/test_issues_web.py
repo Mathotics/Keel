@@ -67,6 +67,7 @@ def test_the_new_issue_form_renders(client: TestClient, project: Json) -> None:
     assert 'name="definition_of_done"' in page.text
     assert 'name="location"' in page.text
     assert 'name="target_release"' in page.text
+    assert 'name="business_value"' in page.text
     assert 'name="status"' in page.text
     assert ">Cancelled<" in page.text
     assert 'name="priority"' in page.text
@@ -1226,6 +1227,23 @@ def test_effort_round_trips_through_shorthand(
     )
     assert points_refused.headers["location"].startswith("/issues/KEEL-1?error=")
     assert client.get(f"/api/v1/issues/{issue_id}").json()["story_points"] == 5
+
+    valued = client.post(
+        f"/web/issues/{issue_id}/business-value",
+        data={"business_value": "13"},
+        follow_redirects=False,
+    )
+    assert valued.headers["location"] == "/issues/KEEL-1"
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["business_value"] == 13
+    assert 'value="13"' in client.get("/issues/KEEL-1").text
+
+    value_refused = client.post(
+        f"/web/issues/{issue_id}/business-value",
+        data={"business_value": "1.5"},
+        follow_redirects=False,
+    )
+    assert value_refused.headers["location"].startswith("/issues/KEEL-1?error=")
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["business_value"] == 13
 
     spent_refused = client.post(
         f"/web/issues/{issue_id}/spent",

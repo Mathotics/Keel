@@ -4926,6 +4926,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   const [remaining, setRemaining] = useState("");
   const [spent, setSpent] = useState("");
   const [points, setPoints] = useState("");
+  const [businessValue, setBusinessValue] = useState("");
   const [plannedValue, setPlannedValue] = useState(formatMoney(0, currency, "edit"));
   const [earnedValue, setEarnedValue] = useState(formatMoney(0, currency, "edit"));
   const [actualCost, setActualCost] = useState(formatMoney(0, currency, "edit"));
@@ -5067,6 +5068,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         remaining,
         spent,
         points,
+        businessValue,
         plannedValue,
         earnedValue,
         actualCost,
@@ -5160,6 +5162,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
       <Dropdown label="Sprint" value={sprintId} options={assignableSprints(sprints)} onChange={setSprintId} />
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
+      <Field label="Business value" value={businessValue} onChange={setBusinessValue} placeholder="8" keyboardType="number-pad" />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -5391,6 +5394,11 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       ? ""
       : String(issue.story_points),
   );
+  const [businessValue, setBusinessValue] = useState(
+    issue.business_value === null || issue.business_value === undefined
+      ? ""
+      : String(issue.business_value),
+  );
   const currency = projectCurrency(project);
   const [plannedValue, setPlannedValue] = useState(
     formatMoney(issue.planned_value_cents ?? 0, currency, "edit"),
@@ -5567,6 +5575,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       remaining,
       spent,
       points,
+      businessValue,
       plannedValue,
       earnedValue,
       actualCost,
@@ -5672,6 +5681,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       ))}
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
+      <Field label="Business value" value={businessValue} onChange={setBusinessValue} placeholder="8" keyboardType="number-pad" />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -8522,6 +8532,7 @@ function IssueDetail({
           <DetailLine label="Reporter" value={page.reporter} />
           <DetailLine label="Labels" value={page.labels} />
           <DetailLine label="Story points" value={page.points} />
+          <DetailLine label="Business value" value={page.businessValue} />
           <DetailLine label="Sprint" value={page.sprintName || "None"} />
           <DetailLine label="Start" value={page.start} />
           <DetailLine label="Due" value={page.due} />

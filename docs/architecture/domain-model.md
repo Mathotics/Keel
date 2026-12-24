@@ -61,6 +61,7 @@ The single work entity. Its **type** distinguishes an Epic, a Story, or a Subtas
 * Optional target release — the release the work is aimed at, blank until set, at most 300 characters ([Issue target release](../adr/issue-target-release.md)).
 * Estimated time; time spent; time remaining — time-based effort tracking for the issue.
 * Story points — a whole-number size on the issue, unset until someone sets it.
+* Business value — a whole-number worth on the issue, unset until someone sets it ([Issue business value](../adr/issue-business-value.md)).
 * Relationships: belongs to one project; optionally has one parent issue and many child issues; optionally scheduled in one sprint; optionally belongs to one repeating series as an occurrence; classified by one status; reported by one user; optionally assigned to one user; tagged by many labels; carries many comments; records many history lines; participates in many dependencies as source and as target.
 
 ### Label

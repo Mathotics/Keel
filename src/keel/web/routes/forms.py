@@ -674,6 +674,7 @@ def create_issue_from_page(
     remaining: Annotated[str, Form()] = "",
     spent: Annotated[str, Form()] = "",
     points: Annotated[str, Form()] = "",
+    business_value: Annotated[str, Form()] = "",
     planned_value: Annotated[str, Form()] = "",
     earned_value: Annotated[str, Form()] = "",
     actual_cost: Annotated[str, Form()] = "",
@@ -734,6 +735,7 @@ def create_issue_from_page(
                 remaining=remaining,
                 spent=spent,
                 points=points,
+                business_value=business_value,
                 planned_value=planned_value,
                 earned_value=earned_value,
                 actual_cost=actual_cost,
@@ -788,6 +790,7 @@ def create_issue_from_page(
             remaining_minutes=parse_duration(remaining),
             spent_minutes=parse_duration(spent),
             story_points=issue_service.parse_story_points(points),
+            business_value=issue_service.parse_business_value(business_value),
             planned_value_cents=parse_cost(planned_value, project.currency),
             earned_value_cents=parse_cost(earned_value, project.currency),
             actual_cost_cents=parse_cost(actual_cost, project.currency),
@@ -831,6 +834,7 @@ def create_issue(
     remaining: Annotated[str, Form()] = "",
     spent: Annotated[str, Form()] = "",
     points: Annotated[str, Form()] = "",
+    business_value: Annotated[str, Form()] = "",
     planned_value: Annotated[str, Form()] = "",
     earned_value: Annotated[str, Form()] = "",
     actual_cost: Annotated[str, Form()] = "",
@@ -885,6 +889,7 @@ def create_issue(
             remaining_minutes=parse_duration(remaining),
             spent_minutes=parse_duration(spent),
             story_points=issue_service.parse_story_points(points),
+            business_value=issue_service.parse_business_value(business_value),
             planned_value_cents=parse_cost(planned_value, project.currency),
             earned_value_cents=parse_cost(earned_value, project.currency),
             actual_cost_cents=parse_cost(actual_cost, project.currency),
@@ -1240,6 +1245,30 @@ def update_issue_points(
             session,
             issue_id,
             story_points=issue_service.parse_story_points(points),
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/business-value",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_business_value(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    business_value: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            business_value=issue_service.parse_business_value(business_value),
             actor_name=_actor_name(chrome),
         )
     except DomainError as exc:

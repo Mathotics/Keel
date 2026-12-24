@@ -90,6 +90,7 @@ Create body:
   "estimate_minutes": 180,
   "spent_minutes": null,
   "story_points": null,
+  "business_value": null,
   "start_at": "2026-09-14T09:00:00Z",
   "due_at": "2026-09-15T17:00:00Z",
   "labels": ["onboarding"]
@@ -122,6 +123,7 @@ Response body, with the fields the interface needs added:
   "remaining_minutes": 180,
   "spent_minutes": null,
   "story_points": null,
+  "business_value": null,
   "planned_value_cents": 10000,
   "earned_value_cents": null,
   "actual_cost_cents": null,
@@ -337,6 +339,7 @@ Non-JavaScript fallbacks post to `/web` routes that redirect rather than returni
 | `POST` | `/web/issues/{issue_id}/remaining` | The issue page's remaining time |
 | `POST` | `/web/issues/{issue_id}/spent` | The issue page's time spent |
 | `POST` | `/web/issues/{issue_id}/points` | The issue page's story points |
+| `POST` | `/web/issues/{issue_id}/business-value` | The issue page's business value |
 | `POST` | `/web/issues/{issue_id}/planned-value` | The issue page's planned value |
 | `POST` | `/web/issues/{issue_id}/earned-value` | The issue page's earned value |
 | `POST` | `/web/issues/{issue_id}/actual-cost` | The issue page's actual cost |

@@ -564,6 +564,26 @@ def test_story_points_are_a_whole_number_on_the_issue(
         issue_service.update_issue(session, issue.id, story_points=-1)
 
 
+def test_business_value_is_a_whole_number_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.business_value is None
+    issue = issue_service.get_issue(
+        session, make(session, project, title="Valued", business_value=13)
+    )
+    assert issue.business_value == 13
+    cleared = issue_service.update_issue(session, issue.id, business_value=None)
+    assert cleared.business_value is None
+    with pytest.raises(InvalidIssueError):
+        issue_service.update_issue(session, issue.id, business_value=-1)
+    assert issue_service.parse_business_value("") is None
+    assert issue_service.parse_business_value(" 8 ") == 8
+    with pytest.raises(InvalidIssueError):
+        issue_service.parse_business_value("1.5")
+
+
 def test_time_spent_rolls_up_including_cancelled_descendants(
     session: Session,
     project: Project,

@@ -355,6 +355,21 @@ def test_story_points_are_recorded(
     ]
 
 
+def test_business_value_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(session, issue_id, business_value=13, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, business_value=13, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, business_value=None, actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("business value", "none", "13"),
+        ("business value", "13", "none"),
+    ]
+
+
 def test_cost_changes_use_dollar_labels(
     session: Session,
     project: Project,

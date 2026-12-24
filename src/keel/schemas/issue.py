@@ -30,6 +30,7 @@ class IssueCreate(BaseModel):
     remaining_minutes: int | None = Field(default=None, ge=0)
     spent_minutes: int | None = Field(default=None, ge=0)
     story_points: int | None = Field(default=None, ge=0)
+    business_value: int | None = Field(default=None, ge=0)
     planned_value_cents: int | None = Field(default=None, ge=0)
     earned_value_cents: int | None = Field(default=None, ge=0)
     actual_cost_cents: int | None = Field(default=None, ge=0)
@@ -62,6 +63,7 @@ class IssueUpdate(BaseModel):
     remaining_minutes: int | None = Field(default=None, ge=0)
     spent_minutes: int | None = Field(default=None, ge=0)
     story_points: int | None = Field(default=None, ge=0)
+    business_value: int | None = Field(default=None, ge=0)
     planned_value_cents: int | None = Field(default=None, ge=0)
     earned_value_cents: int | None = Field(default=None, ge=0)
     actual_cost_cents: int | None = Field(default=None, ge=0)
@@ -127,6 +129,7 @@ class IssueRead(BaseModel):
     remaining_minutes: int | None
     spent_minutes: int | None
     story_points: int | None
+    business_value: int | None
     planned_value_cents: int | None
     earned_value_cents: int | None
     actual_cost_cents: int | None
@@ -175,6 +178,7 @@ class IssueRead(BaseModel):
             remaining_minutes=issue.remaining_minutes,
             spent_minutes=issue.spent_minutes,
             story_points=issue.story_points,
+            business_value=issue.business_value,
             planned_value_cents=issue.planned_value_cents,
             earned_value_cents=issue.earned_value_cents,
             actual_cost_cents=issue.actual_cost_cents,
