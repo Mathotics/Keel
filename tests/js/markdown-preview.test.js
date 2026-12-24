@@ -584,6 +584,41 @@ test("preview renders a table when the delimiter row is finished", () => {
   assert.equal(box.textarea.value, "| a | b |\n| --- | --- |");
 });
 
+test("preview keeps task markers and toggles the checkbox into the source", () => {
+  const box = previewFrom(
+    "- [ ] Paint\n- [x] Sand",
+    '<ul><li class="task-list-item"><input type="checkbox"> Paint</li><li class="task-list-item"><input type="checkbox" checked> Sand</li></ul>',
+  );
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "- [ ] Paint\n- [x] Sand");
+  const first = box.preview.querySelector("input");
+  first.checked = true;
+  first.dispatchEvent(new box.window.Event("change", { bubbles: true }));
+  assert.equal(box.textarea.value, "- [x] Paint\n- [x] Sand");
+});
+
+test("preview keeps a nested task under its parent item", () => {
+  const box = previewFrom(
+    "- parent\n    - [ ] child",
+    '<ul><li>parent<ul><li class="task-list-item"><input type="checkbox"> child</li></ul></li></ul>',
+  );
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "- parent\n    - [ ] child");
+});
+
+test("preview turns a finished task marker into a checkbox", () => {
+  const box = editingPreview("<ul><li>[ ] Paint</li></ul>");
+  caretIn(box.preview, "[ ] Paint".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("input").checked, false);
+  assert.equal(box.textarea.value, "- [ ] Paint");
+  const tight = editingPreview("<ul><li>[ ]Paint</li></ul>");
+  caretIn(tight.preview, "[ ]Paint".length);
+  tight.preview.dispatchEvent(new tight.window.Event("input", { bubbles: true }));
+  assert.equal(tight.preview.querySelector("input"), null);
+  assert.equal(tight.textarea.value, "- [ ]Paint");
+});
+
 test("check stays inactive until the text differs from what was loaded", () => {
   const { editor, textarea } = boot("Saved coats");
   const save = editor.querySelector(".keel-md__save");

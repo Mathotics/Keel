@@ -17,6 +17,8 @@ _ALIGN_STYLE = re.compile(
     r'\sstyle="text-align:\s*(left|center|right);?"',
     re.IGNORECASE,
 )
+_TASK_ITEM = re.compile(r"<li>(\s*(?:<p>)?\s*)\[([ xX])\][ \t]+")
+_INPUT_TAG = re.compile(r"<input\b[^>]*>", re.IGNORECASE)
 
 _EXTENSIONS = ("fenced_code", "tables", "nl2br", "sane_lists")
 _ALLOWED_TAGS = frozenset(
@@ -46,12 +48,15 @@ _ALLOWED_TAGS = frozenset(
         "th",
         "td",
         "del",
+        "input",
     },
 )
 _ALLOWED_ATTRIBUTES: dict[str, list[str]] = {
     "a": ["href", "title"],
     "th": ["align"],
     "td": ["align"],
+    "li": ["class"],
+    "input": ["type", "checked", "disabled"],
 }
 _ALLOWED_PROTOCOLS = frozenset({"http", "https", "mailto"})
 
@@ -257,17 +262,41 @@ def _keep_table_alignment(html: str) -> str:
     return _ALIGN_STYLE.sub(replace, html)
 
 
-def render_markdown(text: str) -> Markup:
+def _render_task_lists(html: str, *, interactive: bool) -> str:
+    """Turn GFM task markers at the start of a list item into checkboxes."""
+
+    def replace(match: re.Match[str]) -> str:
+        checked = " checked" if match.group(2) in "xX" else ""
+        disabled = "" if interactive else " disabled"
+        box = f'<input type="checkbox"{checked}{disabled}> '
+        return f'<li class="task-list-item">{match.group(1)}{box}'
+
+    return _TASK_ITEM.sub(replace, html)
+
+
+def _only_task_checkboxes(html: str) -> str:
+    """Keep task checkboxes and drop any other input the sanitizer left."""
+
+    def keep(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        if re.search(r'\btype\s*=\s*["\']?checkbox["\']?', tag, re.IGNORECASE):
+            return tag
+        return ""
+
+    return _INPUT_TAG.sub(keep, html)
+
+
+def render_markdown(text: str, *, interactive: bool = False) -> Markup:
     """HTML for an issue description or comment; empty source stays empty."""
     if not text.strip():
         return Markup("")
     source = _separate_blockquote_gaps(_prepare_tables(text))
     html = markdown.markdown(source, extensions=_EXTENSIONS)
     cleaned = bleach.clean(
-        _keep_table_alignment(html),
+        _render_task_lists(_keep_table_alignment(html), interactive=interactive),
         tags=_ALLOWED_TAGS,
         attributes=_ALLOWED_ATTRIBUTES,
         protocols=_ALLOWED_PROTOCOLS,
         strip=True,
     )
-    return Markup(bleach.linkify(cleaned))
+    return Markup(bleach.linkify(_only_task_checkboxes(cleaned)))

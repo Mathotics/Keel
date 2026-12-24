@@ -163,6 +163,14 @@
         event.preventDefault();
       }
     });
+    preview.addEventListener("change", (event) => {
+      const box = event.target;
+      if (!box || box.tagName !== "INPUT" || box.type !== "checkbox" || !preview.contains(box)) {
+        return;
+      }
+      syncPreview(textarea, preview);
+      refreshState(editor);
+    });
     for (const button of editor.querySelectorAll("[data-keel-md]")) {
       button.addEventListener("click", () => {
         const action = button.getAttribute("data-keel-md");
@@ -273,6 +281,7 @@
     } else {
       preview.innerHTML = html;
     }
+    armTaskBoxes(preview);
     markBlank(preview);
   }
 
@@ -299,6 +308,9 @@
       return;
     }
     if (promoteTable(preview, selection) || appendTableRow(preview, selection)) {
+      return;
+    }
+    if (promoteTaskItem(preview, selection)) {
       return;
     }
     if (promoteInline(node, selection.anchorOffset)) {
@@ -549,9 +561,49 @@
   function listBlock(preview, tag, text) {
     const list = preview.ownerDocument.createElement(tag);
     const item = preview.ownerDocument.createElement("li");
-    setBlockText(item, text);
+    fillListItem(item, text);
     list.appendChild(item);
     return list;
+  }
+
+  function fillListItem(item, text) {
+    const task = text.match(/^\[([ xX])\][ \t]+(.*)$/);
+    if (!task) {
+      setBlockText(item, text);
+      return;
+    }
+    item.classList.add("task-list-item");
+    item.replaceChildren();
+    const box = item.ownerDocument.createElement("input");
+    box.type = "checkbox";
+    box.checked = task[1] !== " ";
+    box.contentEditable = "false";
+    item.appendChild(box);
+    if (task[2]) {
+      item.appendChild(item.ownerDocument.createTextNode(task[2]));
+    } else {
+      item.appendChild(item.ownerDocument.createTextNode("\u200b"));
+    }
+  }
+
+  function promoteTaskItem(preview, selection) {
+    const item = closestTag(selection.anchorNode, "li");
+    if (!item || !preview.contains(item) || item.querySelector("input[type=checkbox], ul, ol, pre, blockquote")) {
+      return false;
+    }
+    const text = (item.textContent || "").replace(/\u200b/g, "").replace(/\u00a0/g, " ");
+    if (!/^\[([ xX])\][ \t]+/.test(text)) {
+      return false;
+    }
+    fillListItem(item, text);
+    placeCaretAtEnd(item);
+    return true;
+  }
+
+  function armTaskBoxes(root) {
+    for (const box of root.querySelectorAll("input[type=checkbox]")) {
+      box.contentEditable = "false";
+    }
   }
 
   function leaveTrailingFence(preview, event) {
@@ -1987,10 +2039,37 @@
   }
 
   function itemMarkdown(item) {
-    if (hasBlock(item)) {
-      return htmlToMarkdown(item).replace(/\n/g, "\n  ");
+    const mark = taskMark(item);
+    const parts = [];
+    let inline = "";
+    function flush() {
+      const text = inline.replace(/\u200b/g, "").replace(/[ \t]+\n/g, "\n").trim();
+      if (text) {
+        parts.push(text);
+      }
+      inline = "";
     }
-    return inlineMarkdown(item).trim();
+    for (const child of item.childNodes) {
+      if (child.nodeType === Node.ELEMENT_NODE && (child.tagName === "UL" || child.tagName === "OL")) {
+        flush();
+        const nested = blockToMarkdown(child);
+        if (nested) {
+          parts.push(nested.replace(/^/gm, "    "));
+        }
+        continue;
+      }
+      inline += inlineNode(child);
+    }
+    flush();
+    return mark + parts.join("\n");
+  }
+
+  function taskMark(item) {
+    const box = item.querySelector(":scope > input[type='checkbox'], :scope > p > input[type='checkbox']");
+    if (!box) {
+      return "";
+    }
+    return box.checked ? "[x] " : "[ ] ";
   }
 
   function hasBlock(node) {
@@ -2030,6 +2109,9 @@
     }
     if (tag === "UL" || tag === "OL" || tag === "PRE" || tag === "BLOCKQUOTE" || tag === "TABLE") {
       return blockToMarkdown(node) || "";
+    }
+    if (tag === "INPUT") {
+      return "";
     }
     return inlineMarkdown(node);
   }

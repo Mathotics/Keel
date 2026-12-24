@@ -115,6 +115,53 @@ def test_a_table_needs_three_hyphens_and_stays_apart_from_neighbors() -> None:
     assert "<li>item</li>" in listed
 
 
+def test_task_lists_become_checkboxes() -> None:
+    html = str(
+        render_markdown(
+            "- [ ] open\n"
+            "- [x] done\n"
+            "- [X] also\n"
+            "* [ ] star\n"
+            "+ [ ] plus\n"
+            "- [ ] **bold** *i* `c` [a](https://example.com)\n",
+        ),
+    )
+    assert html.count('type="checkbox"') == 6
+    assert html.count(" disabled") == 6
+    assert html.count(" checked") == 2
+    assert 'class="task-list-item"' in html
+    assert "<strong>bold</strong>" in html
+    assert "<em>i</em>" in html
+    assert "<code>c</code>" in html
+    assert 'href="https://example.com"' in html
+    nested = str(
+        render_markdown("- parent\n    - [ ] child\n    - [x] done\n- regular")
+    )
+    assert nested.count('type="checkbox"') == 2
+    assert "<li>regular</li>" in nested
+    assert "<li>parent<ul>" in nested.replace("\n", "")
+    numbered = str(render_markdown("1. [ ] first\n2. [X] second"))
+    assert numbered.count('type="checkbox"') == 2
+    assert numbered.count(" checked") == 1
+
+
+def test_task_markers_need_a_list_and_a_space() -> None:
+    html = str(
+        render_markdown("- [ ]Task\n- [x]Done\n\n[ ] standalone text\n- item [ ] later")
+    )
+    assert "checkbox" not in html
+    assert "[ ]Task" in html
+    assert "[ ] standalone text" in html
+    fenced = str(render_markdown("```\n- [ ] not a task\n```"))
+    assert "checkbox" not in fenced
+    interactive = str(render_markdown("- [x] done", interactive=True))
+    assert 'type="checkbox"' in interactive
+    assert " checked" in interactive
+    assert "disabled" not in interactive
+    pasted = str(render_markdown('<input type="text" name="secret">'))
+    assert "<input" not in pasted
+
+
 def test_event_handlers_are_stripped() -> None:
     html = str(
         render_markdown('<p onclick="alert(1)">ok</p><img src="x" onerror="alert(1)">'),

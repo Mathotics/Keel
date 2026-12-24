@@ -7,6 +7,8 @@
 
 > **Amendment (2026-12-24).** KEEL-253. The editor and the renderer accept GitHub Flavored Markdown tables. A header row followed by a delimiter row of at least three hyphens per column becomes a table. Outer pipes may be present or omitted. A blank line keeps the table apart from a paragraph or list before it, and a following paragraph or list stays outside the table. `:---`, `:---:`, and `---:` set left, center, and right alignment. The toolbar Table button inserts a starter table in Write and in Preview.
 
+> **Amendment (2026-12-24).** KEEL-253. A list item that starts with `[ ] `, `[x] `, or `[X] ` is a task. The marker needs the space after the brackets, and it has to follow the bullet or number. Preview shows a checkbox in place of the bullet. Clicking that checkbox writes `[ ]` or `[x]` back into the source. A rendered note that is not being edited shows the same checkbox disabled.
+
 ## Background
 
 [ADR 017](markdown-descriptions-and-comments.md) renders description, definition of done, and comment bodies as sanitized Markdown. KEEL-216 added one Write / Preview editor for those fields. The behavior was discovered while fixing the editor, and the short amendment on ADR 017 does not record the cases that broke: a heading that looked bold, inline marks forced onto their own lines, a check that saved on blur, a caret click that erased formatting already written, and list buttons that did nothing in Preview.
@@ -36,7 +38,7 @@ KEEL-222 asks for a quieter idle state on the fields that save with Check and Ca
 * Titles and the other plain fields.
 * A preview that updates on every keystroke while typing in Write.
 * Changing the stored text format, the JSON API, or the sanitizer's allowed tags.
-* Syntax highlighting, math, diagrams, task lists, or strikethrough. ADR 017's renderer does not provide them.
+* Syntax highlighting, math, diagrams, or strikethrough. ADR 017's renderer does not provide them.
 
 ### Deliverables
 
@@ -72,7 +74,8 @@ KEEL-222 asks for a quieter idle state on the fields that save with Check and Ca
 * **Must** show the Markdown source in Write.
 * **Must** show that source rendered in Preview, through the same sanitizer as ADR 017, and **Must** accept edits there.
 * **Must** write Preview edits back into the Markdown source.
-* **Must** replace completed Markdown in the current Preview text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, typing `- ` or `* ` starts a bullet, and typing `1. ` starts a numbered item. Closing a code span with a second backtick becomes code. Closing an italic span with a second asterisk or a second underscore becomes italic. Closing a fence of three backticks becomes a multiline code block. A header row followed by a delimiter row of at least three hyphens becomes a table. Incomplete syntax stays raw until it is complete.
+* **Must** replace completed Markdown in the current Preview text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, typing `- ` or `* ` starts a bullet, and typing `1. ` starts a numbered item. Closing a code span with a second backtick becomes code. Closing an italic span with a second asterisk or a second underscore becomes italic. Closing a fence of three backticks becomes a multiline code block. A header row followed by a delimiter row of at least three hyphens becomes a table. A list item that starts with `[ ] `, `[x] `, or `[X] ` becomes a task checkbox. Incomplete syntax stays raw until it is complete.
+* **Must** write a Preview checkbox click back into that item as `[ ]` or `[x]`. A rendered note that is not being edited shows the checkbox disabled.
 * **Must** leave `#`, `-`, `*`, and newlines unchanged while the caret is inside an open fence. Those marks become a heading, list, or italic only after the fence is closed or the caret is outside it.
 * **Must** treat a heading, quote, or list on its own line as that block, including a line that follows a line break inside a paragraph.
 * **Must** leave the rest of Preview in place when that replacement runs. Enter still follows the Enter rows. Preview does not become a second source field, and a keystroke does not reload the whole field.

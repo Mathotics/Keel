@@ -2074,6 +2074,18 @@ button.keel-button {
   list-style: decimal;
 }
 
+.keel-markdown li.task-list-item {
+  list-style: none;
+}
+
+.keel-markdown li.task-list-item input[type="checkbox"] {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin: 0 0.4rem 0 -0.15rem;
+  vertical-align: -0.1rem;
+  accent-color: var(--keel-blue);
+}
+
 .keel-markdown blockquote {
   margin: 0.5rem 0;
   padding: 0 0.75rem;
