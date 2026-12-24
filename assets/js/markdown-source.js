@@ -27,6 +27,9 @@
     if (action === "table") {
       return editTable(value, start, end);
     }
+    if (action === "checkbox") {
+      return editCheckbox(value, start, end);
+    }
     return { value: value, start: start, end: end };
   }
 
@@ -43,7 +46,23 @@
       bullet: block.lines.some((line) => lineKind(line) === "bullet"),
       number: block.lines.some((line) => lineKind(line) === "number"),
       table: tableAt(value, start),
+      checkbox: checkboxAt(value, start, end),
     };
+  }
+
+  function editCheckbox(value, start, end) {
+    const mark = "[ ] ";
+    return {
+      value: value.slice(0, start) + mark + value.slice(end),
+      start: start + mark.length,
+      end: start + mark.length,
+    };
+  }
+
+  function checkboxAt(value, start, end) {
+    const from = Math.max(0, start - 4);
+    const around = value.slice(from, Math.max(end, start) + 4);
+    return /\[[ xX]\][ \t]/.test(around);
   }
 
   function editTable(value, start, end) {

@@ -1759,13 +1759,15 @@ button.keel-button {
   background: var(--keel-white);
 }
 
-.keel-md__tools button[data-keel-md="table"] {
+.keel-md__tools button[data-keel-md="table"],
+.keel-md__tools button[data-keel-md="checkbox"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.keel-md__tools button[data-keel-md="table"] svg {
+.keel-md__tools button[data-keel-md="table"] svg,
+.keel-md__tools button[data-keel-md="checkbox"] svg {
   width: 0.95rem;
   height: 0.95rem;
   fill: none;
@@ -2074,14 +2076,10 @@ button.keel-button {
   list-style: decimal;
 }
 
-.keel-markdown li.task-list-item {
-  list-style: none;
-}
-
-.keel-markdown li.task-list-item input[type="checkbox"] {
+.keel-markdown input[type="checkbox"] {
   width: 0.95rem;
   height: 0.95rem;
-  margin: 0 0.4rem 0 -0.15rem;
+  margin: 0 0.35rem 0 0;
   vertical-align: -0.1rem;
   accent-color: var(--keel-blue);
 }

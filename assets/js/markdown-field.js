@@ -310,7 +310,7 @@
     if (promoteTable(preview, selection) || appendTableRow(preview, selection)) {
       return;
     }
-    if (promoteTaskItem(preview, selection)) {
+    if (promoteCheckbox(node, selection.anchorOffset)) {
       return;
     }
     if (promoteInline(node, selection.anchorOffset)) {
@@ -561,43 +561,29 @@
   function listBlock(preview, tag, text) {
     const list = preview.ownerDocument.createElement(tag);
     const item = preview.ownerDocument.createElement("li");
-    fillListItem(item, text);
+    setBlockText(item, text);
     list.appendChild(item);
     return list;
   }
 
-  function fillListItem(item, text) {
-    const task = text.match(/^\[([ xX])\][ \t]+(.*)$/);
-    if (!task) {
-      setBlockText(item, text);
-      return;
+  function promoteCheckbox(node, caret) {
+    const text = (node.textContent || "").replace(/\u200b/g, "").replace(/\u00a0/g, " ");
+    const pattern = /\[([ xX])\][ \t]+/g;
+    let match = pattern.exec(text);
+    while (match) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (caret >= start && caret <= end) {
+        const box = node.ownerDocument.createElement("input");
+        box.type = "checkbox";
+        box.checked = match[1] !== " ";
+        box.contentEditable = "false";
+        replaceTextRange(node, start, end, box);
+        return true;
+      }
+      match = pattern.exec(text);
     }
-    item.classList.add("task-list-item");
-    item.replaceChildren();
-    const box = item.ownerDocument.createElement("input");
-    box.type = "checkbox";
-    box.checked = task[1] !== " ";
-    box.contentEditable = "false";
-    item.appendChild(box);
-    if (task[2]) {
-      item.appendChild(item.ownerDocument.createTextNode(task[2]));
-    } else {
-      item.appendChild(item.ownerDocument.createTextNode("\u200b"));
-    }
-  }
-
-  function promoteTaskItem(preview, selection) {
-    const item = closestTag(selection.anchorNode, "li");
-    if (!item || !preview.contains(item) || item.querySelector("input[type=checkbox], ul, ol, pre, blockquote")) {
-      return false;
-    }
-    const text = (item.textContent || "").replace(/\u200b/g, "").replace(/\u00a0/g, " ");
-    if (!/^\[([ xX])\][ \t]+/.test(text)) {
-      return false;
-    }
-    fillListItem(item, text);
-    placeCaretAtEnd(item);
-    return true;
+    return false;
   }
 
   function armTaskBoxes(root) {
@@ -714,6 +700,7 @@
       bullet: !!closestTag(node, "ul"),
       number: !!closestTag(node, "ol"),
       table: !!closestTag(node, "table"),
+      checkbox: !!(node.parentElement && node.parentElement.querySelector("input[type=checkbox]")),
     };
   }
 
@@ -761,6 +748,8 @@
       return opened ? "dialog" : undefined;
     } else if (action === "table") {
       insertPreviewTable(preview);
+    } else if (action === "checkbox") {
+      insertPreviewCheckbox(preview);
     }
     markBlank(preview);
   }
@@ -1314,6 +1303,47 @@
       selection.removeAllRanges();
       selection.addRange(range);
     }
+  }
+
+  function insertPreviewCheckbox(preview) {
+    const selection = window.getSelection();
+    const box = preview.ownerDocument.createElement("input");
+    box.type = "checkbox";
+    box.contentEditable = "false";
+    let range = null;
+    if (selection && selection.rangeCount && preview.contains(selection.anchorNode)) {
+      range = selection.getRangeAt(0);
+      range.deleteContents();
+    }
+    const host = checkboxHost(preview, range);
+    if (range && host.contains(range.startContainer) && range.startContainer !== preview) {
+      range.insertNode(box);
+    } else {
+      host.appendChild(box);
+    }
+    placeCaretAfter(box);
+  }
+
+  function checkboxHost(preview, range) {
+    const node = range ? range.startContainer : preview;
+    const block = closestTag(node, "p,div,li,h1,h2,h3,h4,h5,h6,td,th");
+    if (block && preview.contains(block) && block !== preview) {
+      return block;
+    }
+    if (node && node.parentNode === preview && node.nodeType === Node.TEXT_NODE) {
+      const paragraph = preview.ownerDocument.createElement("p");
+      node.parentNode.insertBefore(paragraph, node);
+      paragraph.appendChild(node);
+      return paragraph;
+    }
+    const blank = !preview.textContent.replace(/\u200b/g, "").trim()
+      && !preview.querySelector("ul, ol, pre, blockquote, table, h1, h2, h3, h4, h5, h6, input[type=checkbox]");
+    if (blank) {
+      preview.replaceChildren();
+    }
+    const paragraph = preview.ownerDocument.createElement("p");
+    preview.appendChild(paragraph);
+    return paragraph;
   }
 
   function tableCells(line) {
@@ -1879,18 +1909,34 @@
 
   function markBlank(preview) {
     const text = preview.textContent.replace(/\u200b/g, "").trim();
-    const structure = preview.querySelector("ul, ol, blockquote, pre, hr, table, h1, h2, h3, h4, h5, h6");
+    const structure = preview.querySelector(
+      "ul, ol, blockquote, pre, hr, table, h1, h2, h3, h4, h5, h6, input[type=checkbox]",
+    );
     preview.classList.toggle("is-blank", !text && !structure);
   }
 
   function htmlToMarkdown(root) {
     const parts = [];
+    let inline = "";
+    const flushInline = () => {
+      const text = inline.replace(/[ \t]+\n/g, "\n").trim();
+      if (text) {
+        parts.push(text);
+      }
+      inline = "";
+    };
     for (const node of root.childNodes) {
+      if (isInlineMarkdownNode(node)) {
+        inline += inlineNode(node);
+        continue;
+      }
+      flushInline();
       const block = blockToMarkdown(node);
       if (block) {
         parts.push(block);
       }
     }
+    flushInline();
     let result = "";
     for (const part of parts) {
       if (!result) {
@@ -1987,7 +2033,20 @@
     if (tag === "A") {
       return "[" + inlineMarkdown(node) + "](" + (node.getAttribute("href") || "") + ")";
     }
+    if (tag === "INPUT" && node.type === "checkbox") {
+      return node.checked ? "[x] " : "[ ] ";
+    }
     return inlineMarkdown(node).trim() || null;
+  }
+
+  function isInlineMarkdownNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return true;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return false;
+    }
+    return /^(INPUT|BR|STRONG|B|EM|I|CODE|A|SPAN)$/.test(node.tagName);
   }
 
   function quoteInner(node) {
@@ -2039,7 +2098,6 @@
   }
 
   function itemMarkdown(item) {
-    const mark = taskMark(item);
     const parts = [];
     let inline = "";
     function flush() {
@@ -2061,15 +2119,7 @@
       inline += inlineNode(child);
     }
     flush();
-    return mark + parts.join("\n");
-  }
-
-  function taskMark(item) {
-    const box = item.querySelector(":scope > input[type='checkbox'], :scope > p > input[type='checkbox']");
-    if (!box) {
-      return "";
-    }
-    return box.checked ? "[x] " : "[ ] ";
+    return parts.join("\n");
   }
 
   function hasBlock(node) {
@@ -2111,6 +2161,9 @@
       return blockToMarkdown(node) || "";
     }
     if (tag === "INPUT") {
+      if (node.type === "checkbox") {
+        return node.checked ? "[x] " : "[ ] ";
+      }
       return "";
     }
     return inlineMarkdown(node);

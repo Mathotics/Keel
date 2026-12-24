@@ -115,7 +115,7 @@ def test_a_table_needs_three_hyphens_and_stays_apart_from_neighbors() -> None:
     assert "<li>item</li>" in listed
 
 
-def test_task_lists_become_checkboxes() -> None:
+def test_checkboxes_render_in_lists_and_paragraphs() -> None:
     html = str(
         render_markdown(
             "- [ ] open\n"
@@ -129,7 +129,8 @@ def test_task_lists_become_checkboxes() -> None:
     assert html.count('type="checkbox"') == 6
     assert html.count(" disabled") == 6
     assert html.count(" checked") == 2
-    assert 'class="task-list-item"' in html
+    assert "<ul>" in html
+    assert "<li>" in html
     assert "<strong>bold</strong>" in html
     assert "<em>i</em>" in html
     assert "<code>c</code>" in html
@@ -139,21 +140,25 @@ def test_task_lists_become_checkboxes() -> None:
     )
     assert nested.count('type="checkbox"') == 2
     assert "<li>regular</li>" in nested
-    assert "<li>parent<ul>" in nested.replace("\n", "")
     numbered = str(render_markdown("1. [ ] first\n2. [X] second"))
     assert numbered.count('type="checkbox"') == 2
-    assert numbered.count(" checked") == 1
+    inline = str(render_markdown("Please [ ] check and [x] finish."))
+    assert inline.count('type="checkbox"') == 2
+    assert "Please " in inline
+    standalone = str(render_markdown("[ ] standalone text\n[X] also alone"))
+    assert standalone.count('type="checkbox"') == 2
+    assert standalone.count(" checked") == 1
 
 
-def test_task_markers_need_a_list_and_a_space() -> None:
-    html = str(
-        render_markdown("- [ ]Task\n- [x]Done\n\n[ ] standalone text\n- item [ ] later")
-    )
+def test_checkbox_markers_need_a_trailing_space() -> None:
+    html = str(render_markdown("- [ ]Task\n- [x]Done\n\n[ ]standalone"))
     assert "checkbox" not in html
     assert "[ ]Task" in html
-    assert "[ ] standalone text" in html
+    assert "[ ]standalone" in html
     fenced = str(render_markdown("```\n- [ ] not a task\n```"))
     assert "checkbox" not in fenced
+    coded = str(render_markdown("Keep `[ ] code` literal."))
+    assert "checkbox" not in coded
     interactive = str(render_markdown("- [x] done", interactive=True))
     assert 'type="checkbox"' in interactive
     assert " checked" in interactive

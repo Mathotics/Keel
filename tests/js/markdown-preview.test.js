@@ -21,6 +21,7 @@ function boot(value) {
           <button type="button" data-keel-md="link">Link</button>
           <button type="button" data-keel-md="bullet">•</button>
           <button type="button" data-keel-md="number">1.</button>
+          <button type="button" data-keel-md="checkbox" aria-label="Checkbox"></button>
           <button type="button" data-keel-md="table" aria-label="Table"></button>
         </span>
         <textarea>${value}</textarea>
@@ -587,7 +588,7 @@ test("preview renders a table when the delimiter row is finished", () => {
 test("preview keeps task markers and toggles the checkbox into the source", () => {
   const box = previewFrom(
     "- [ ] Paint\n- [x] Sand",
-    '<ul><li class="task-list-item"><input type="checkbox"> Paint</li><li class="task-list-item"><input type="checkbox" checked> Sand</li></ul>',
+    '<ul><li><input type="checkbox">Paint</li><li><input type="checkbox" checked>Sand</li></ul>',
   );
   box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
   assert.equal(box.textarea.value, "- [ ] Paint\n- [x] Sand");
@@ -600,23 +601,42 @@ test("preview keeps task markers and toggles the checkbox into the source", () =
 test("preview keeps a nested task under its parent item", () => {
   const box = previewFrom(
     "- parent\n    - [ ] child",
-    '<ul><li>parent<ul><li class="task-list-item"><input type="checkbox"> child</li></ul></li></ul>',
+    '<ul><li>parent<ul><li><input type="checkbox">child</li></ul></li></ul>',
   );
   box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
   assert.equal(box.textarea.value, "- parent\n    - [ ] child");
 });
 
-test("preview turns a finished task marker into a checkbox", () => {
-  const box = editingPreview("<ul><li>[ ] Paint</li></ul>");
-  caretIn(box.preview, "[ ] Paint".length);
+test("preview turns a finished checkbox marker into a checkbox", () => {
+  const box = editingPreview("<p>Please [ ] Paint</p>");
+  caretIn(box.preview, "Please [ ] ".length);
   box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
   assert.equal(box.preview.querySelector("input").checked, false);
-  assert.equal(box.textarea.value, "- [ ] Paint");
-  const tight = editingPreview("<ul><li>[ ]Paint</li></ul>");
+  assert.equal(box.textarea.value, "Please [ ] Paint");
+  const tight = editingPreview("<p>[ ]Paint</p>");
   caretIn(tight.preview, "[ ]Paint".length);
   tight.preview.dispatchEvent(new tight.window.Event("input", { bubbles: true }));
   assert.equal(tight.preview.querySelector("input"), null);
-  assert.equal(tight.textarea.value, "- [ ]Paint");
+  assert.equal(tight.textarea.value, "[ ]Paint");
+});
+
+test("preview checkbox button inserts an unchecked marker", () => {
+  const box = previewFrom("", "<p><br></p>");
+  box.preview.contentEditable = "true";
+  press(box.editor, "checkbox");
+  assert.equal(box.preview.querySelector("input").checked, false);
+  assert.match(box.textarea.value, /\[ \]/);
+});
+
+test("preview checkbox button writes the marker from an empty preview", () => {
+  const box = previewFrom("", "");
+  box.preview.contentEditable = "true";
+  press(box.editor, "checkbox");
+  assert.equal(box.preview.querySelector("p input").checked, false);
+  assert.equal(box.textarea.value, "[ ]");
+  box.preview.querySelector("p").appendChild(box.window.document.createTextNode("Paint"));
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "[ ] Paint");
 });
 
 test("check stays inactive until the text differs from what was loaded", () => {
