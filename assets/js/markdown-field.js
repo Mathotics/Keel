@@ -111,6 +111,10 @@
       refreshState(editor);
     });
     preview.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        leaveTrailingFence(preview, event);
+        return;
+      }
       if (event.key !== "Enter" || event.shiftKey) {
         return;
       }
@@ -286,6 +290,12 @@
     }
     normalizeCaretText(node);
     if (closestTag(node, "code, pre, a")) {
+      return;
+    }
+    if (promoteFence(preview, selection)) {
+      return;
+    }
+    if (insideOpenFence(preview, selection) || (node.textContent || "").includes("```")) {
       return;
     }
     if (promoteInline(node, selection.anchorOffset)) {
@@ -541,6 +551,38 @@
     return list;
   }
 
+  function leaveTrailingFence(preview, event) {
+    const selection = window.getSelection();
+    const node = selection && selection.anchorNode;
+    if (!selection || !selection.isCollapsed || !node || !preview.contains(node)) {
+      return;
+    }
+    const pre = closestTag(node, "pre");
+    if (!pre || !preview.contains(pre) || !caretAtEndOfPre(pre, selection) || contentAfter(preview, pre)) {
+      return;
+    }
+    event.preventDefault();
+    placeCaretAfter(pre);
+  }
+
+  function caretAtEndOfPre(pre, selection) {
+    const range = selection.getRangeAt(0);
+    const rest = pre.ownerDocument.createRange();
+    rest.selectNodeContents(pre);
+    rest.setStart(range.endContainer, range.endOffset);
+    const leftover = rest.toString().replace(/\u200b/g, "");
+    return leftover === "" || leftover === "\n";
+  }
+
+  function contentAfter(preview, element) {
+    const range = preview.ownerDocument.createRange();
+    range.setStartAfter(element);
+    range.setEnd(preview, preview.childNodes.length);
+    const holder = preview.ownerDocument.createElement("div");
+    holder.appendChild(range.cloneContents());
+    return !!holder.textContent.replace(/\u200b/g, "").trim() || !!holder.querySelector("br, img, ul, ol, pre, blockquote, hr, table, h1, h2, h3, h4, h5, h6");
+  }
+
   function placeCaretAfter(node) {
     let holder = node.nextSibling;
     if (!holder || holder.nodeType !== Node.TEXT_NODE) {
@@ -734,12 +776,272 @@
       insertEmptyMark("code");
       return;
     }
-    const text = selection.toString();
-    if (text.indexOf("\n") !== -1) {
-      document.execCommand("insertHTML", false, "<pre><code>" + escapeHtml(text) + "</code></pre>");
+    const text = selectedPreviewText(selection);
+    if (selectionHasLineBreak(selection, text)) {
+      replaceSelectionWithFence(preview, selection, text);
       return;
     }
     document.execCommand("insertHTML", false, "<code>" + escapeHtml(text) + "</code>");
+  }
+
+  function selectedPreviewText(selection) {
+    const range = selection.getRangeAt(0);
+    return plainTextFromNode(range.cloneContents(), null, 0).replace(/\n$/, "");
+  }
+
+  function selectionHasLineBreak(selection, text) {
+    if (text.indexOf("\n") !== -1) {
+      return true;
+    }
+    const holder = selection.anchorNode.ownerDocument.createElement("div");
+    holder.appendChild(selection.getRangeAt(0).cloneContents());
+    return !!holder.querySelector("br, p, div, li, pre, blockquote, h1, h2, h3, h4, h5, h6");
+  }
+
+  function replaceSelectionWithFence(preview, selection, text) {
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const pre = fenceElement(preview, text);
+    range.insertNode(pre);
+    liftFence(preview, pre);
+    placeCaretAfter(pre);
+  }
+
+  function fenceElement(preview, text) {
+    const pre = preview.ownerDocument.createElement("pre");
+    const code = preview.ownerDocument.createElement("code");
+    if (text) {
+      code.textContent = text;
+    } else {
+      code.appendChild(preview.ownerDocument.createTextNode("\u200b"));
+    }
+    pre.appendChild(code);
+    return pre;
+  }
+
+  function liftFence(preview, pre) {
+    const parent = pre.parentNode;
+    if (!parent || parent === preview) {
+      return;
+    }
+    const leftover = parent.textContent.replace(pre.textContent, "").replace(/\u200b/g, "").trim();
+    if (!leftover) {
+      parent.replaceWith(pre);
+    }
+  }
+
+  function isFenceOpen(text) {
+    return /^```[^`]*$/.test(String(text || "").trim());
+  }
+
+  function isFenceClose(text) {
+    return String(text || "").trim() === "```";
+  }
+
+  function fenceScan(lines, until) {
+    let open = false;
+    let openIndex = -1;
+    for (let index = 0; index < until; index += 1) {
+      const line = lines[index];
+      if (line === "\u0000") {
+        open = false;
+        openIndex = -1;
+        continue;
+      }
+      if (!open && isFenceOpen(line)) {
+        open = true;
+        openIndex = index;
+      } else if (open && isFenceClose(line)) {
+        open = false;
+        openIndex = -1;
+      }
+    }
+    return { open, openIndex };
+  }
+
+  function insideOpenFence(preview, selection) {
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = before.split("\n");
+    return fenceScan(lines, Math.max(0, lines.length - 1)).open;
+  }
+
+  function promoteFence(preview, selection) {
+    const full = plainTextFromNode(preview, null, 0);
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = full.split("\n");
+    const caretLine = before.split("\n").length - 1;
+    if (caretLine < 0 || caretLine >= lines.length || !isFenceClose(lines[caretLine])) {
+      return false;
+    }
+    const scan = fenceScan(lines, caretLine);
+    if (!scan.open || scan.openIndex < 0) {
+      return false;
+    }
+    const body = lines.slice(scan.openIndex + 1, caretLine).join("\n").replace(/\u0000/g, "");
+    const start = plainOffsetOfLine(full, scan.openIndex);
+    const end = plainOffsetOfLine(full, caretLine) + lines[caretLine].length;
+    const startPoint = pointAtPlainOffset(preview, start);
+    const endPoint = pointAtPlainOffset(preview, end);
+    if (!startPoint || !endPoint) {
+      return false;
+    }
+    const range = preview.ownerDocument.createRange();
+    range.setStart(startPoint.node, startPoint.offset);
+    range.setEnd(endPoint.node, endPoint.offset);
+    range.deleteContents();
+    const pre = fenceElement(preview, body);
+    range.insertNode(pre);
+    liftFence(preview, pre);
+    placeCaretAfter(pre);
+    return true;
+  }
+
+  function plainOffsetOfLine(text, lineIndex) {
+    const lines = text.split("\n");
+    let offset = 0;
+    for (let index = 0; index < lineIndex; index += 1) {
+      offset += lines[index].length + 1;
+    }
+    return offset;
+  }
+
+  function plainTextFromNode(root, stopNode, stopOffset) {
+    let text = "";
+    let stopped = false;
+    function emitBreak() {
+      if (!stopped) {
+        text += "\n";
+      }
+    }
+    function walk(node, isRoot) {
+      if (stopped || !node) {
+        return;
+      }
+      if (node.nodeType === Node.TEXT_NODE) {
+        const raw = node.nodeValue || "";
+        if (stopNode === node) {
+          text += raw.slice(0, stopOffset).replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+          stopped = true;
+          return;
+        }
+        text += raw.replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) {
+        return;
+      }
+      if (stopNode === node) {
+        const children = [...node.childNodes];
+        for (let index = 0; index < stopOffset && index < children.length; index += 1) {
+          walk(children[index], false);
+        }
+        stopped = true;
+        return;
+      }
+      if (node.nodeName === "BR") {
+        emitBreak();
+        return;
+      }
+      if (node.nodeName === "PRE") {
+        if (text && !text.endsWith("\n")) {
+          emitBreak();
+        }
+        text += "\u0000";
+        emitBreak();
+        return;
+      }
+      const block = !isRoot && /^(P|DIV|LI|H[1-6]|BLOCKQUOTE|UL|OL)$/.test(node.nodeName);
+      if (block && text && !text.endsWith("\n")) {
+        emitBreak();
+      }
+      for (const child of node.childNodes) {
+        walk(child, false);
+      }
+      if (block) {
+        emitBreak();
+      }
+    }
+    walk(root, true);
+    return text;
+  }
+
+  function pointAtPlainOffset(root, target) {
+    let seen = 0;
+    let found = null;
+    function walk(node, isRoot) {
+      if (found || !node) {
+        return;
+      }
+      if (node.nodeType === Node.TEXT_NODE) {
+        const raw = node.nodeValue || "";
+        const clean = raw.replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+        if (seen + clean.length >= target) {
+          let cleanSeen = 0;
+          let rawOffset = 0;
+          while (rawOffset < raw.length && seen + cleanSeen < target) {
+            if (raw.charAt(rawOffset) !== "\u200b" && raw.charAt(rawOffset) !== "\n") {
+              cleanSeen += 1;
+            }
+            rawOffset += 1;
+          }
+          found = { node, offset: rawOffset };
+          return;
+        }
+        seen += clean.length;
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        return;
+      }
+      if (node.nodeName === "BR") {
+        if (seen + 1 >= target && target > seen) {
+          found = { node: node.parentNode, offset: [...node.parentNode.childNodes].indexOf(node) + 1 };
+          seen += 1;
+          return;
+        }
+        seen += 1;
+        return;
+      }
+      if (node.nodeName === "PRE") {
+        if (textWouldBreak(seen)) {
+          seen += 1;
+        }
+        seen += 1;
+        if (seen >= target) {
+          found = { node: node.parentNode, offset: [...node.parentNode.childNodes].indexOf(node) + 1 };
+          return;
+        }
+        seen += 1;
+        return;
+      }
+      const block = !isRoot && /^(P|DIV|LI|H[1-6]|BLOCKQUOTE|UL|OL)$/.test(node.nodeName);
+      if (block && seen && !endsWithBreak(root, seen)) {
+        seen += 1;
+      }
+      for (const child of node.childNodes) {
+        walk(child, false);
+      }
+      if (block) {
+        if (seen >= target && !found) {
+          found = { node, offset: node.childNodes.length };
+        }
+        seen += 1;
+      }
+    }
+    walk(root, true);
+    if (found) {
+      return found;
+    }
+    return { node: root, offset: root.childNodes.length };
+  }
+
+  function textWouldBreak(seen) {
+    return seen > 0;
+  }
+
+  function endsWithBreak(root, seen) {
+    const text = plainTextFromNode(root, null, 0);
+    return text.charAt(seen - 1) === "\n";
   }
 
   function togglePreviewLink(preview) {

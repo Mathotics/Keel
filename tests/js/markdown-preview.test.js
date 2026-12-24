@@ -98,6 +98,11 @@ function enter(preview) {
   preview.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 }
 
+function arrowRight(preview) {
+  const window = preview.ownerDocument.defaultView;
+  preview.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+}
+
 function previewFrom(value, html) {
   const box = boot(value);
   box.editor.classList.add("is-preview");
@@ -479,6 +484,64 @@ test("preview enter still splits a heading after typed Markdown becomes one", ()
   assert.equal(box.textarea.value, "# Hello\nWorld");
   assert.equal(box.preview.querySelector("h1").textContent.trim(), "Hello");
   assert.equal(box.preview.querySelector("p").textContent, "World");
+});
+
+test("preview renders a fenced code block when the closing fence is typed", () => {
+  const box = editingPreview("<p>```<br># Hello<br>- item<br>```</p>");
+  caretIn(box.preview, "```# Hello- item```".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("pre code")), true);
+  assert.equal(box.preview.querySelector("pre code").textContent, "# Hello\n- item");
+  assert.equal(box.preview.querySelector("h1"), null);
+  assert.equal(box.preview.querySelector("ul"), null);
+  assert.equal(box.textarea.value, "```\n# Hello\n- item\n```");
+});
+
+test("preview leaves heading and list markers alone inside an open fence", () => {
+  const box = editingPreview("<p>```<br># Hello</p>");
+  caretIn(box.preview, "```# Hello".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1"), null);
+  assert.equal(box.preview.querySelector("pre"), null);
+  assert.match(box.preview.textContent, /# Hello/);
+});
+
+test("preview right arrow leaves a trailing code block from its end", () => {
+  const box = previewFrom("```\none\ntwo\n```", "<pre><code>one\ntwo\n</code></pre>");
+  const text = box.preview.querySelector("code").firstChild;
+  const range = box.preview.ownerDocument.createRange();
+  range.setStart(text, text.textContent.length);
+  range.collapse(true);
+  const selection = box.window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  arrowRight(box.preview);
+  const caret = box.window.getSelection().anchorNode;
+  assert.equal(box.preview.querySelector("pre").contains(caret), false);
+  assert.equal(box.preview.contains(caret), true);
+});
+
+test("preview right arrow stays in a code block when the caret is not at the end", () => {
+  const box = previewFrom("```\none\ntwo\n```", "<pre><code>one\ntwo\n</code></pre>");
+  const text = box.preview.querySelector("code").firstChild;
+  const range = box.preview.ownerDocument.createRange();
+  range.setStart(text, 1);
+  range.collapse(true);
+  const selection = box.window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  arrowRight(box.preview);
+  const caret = box.window.getSelection().anchorNode;
+  assert.equal(box.preview.querySelector("pre").contains(caret), true);
+});
+
+test("preview code fences a highlight that covers more than one line", () => {
+  const box = previewFrom("one\ntwo", "<p>one<br>\ntwo</p>");
+  selectContents(box.preview);
+  press(box.editor, "code");
+  assert.equal(box.preview.querySelector("pre code").textContent, "one\ntwo");
+  assert.equal(box.preview.querySelectorAll("code").length, 1);
+  assert.equal(box.textarea.value, "```\none\ntwo\n```");
 });
 
 test("preview leaves ordinary typing in the current paragraph", () => {
