@@ -71,6 +71,7 @@ class IssueDraft:
     impact: str = ""
     parent_label: str = ""
     assignee_label: str = ""
+    approver_label: str = ""
     sprint_id: str = ""
     start_at: str = ""
     due_at: str = ""

@@ -135,6 +135,19 @@
           </dd>
         </div>
         <div class="keel-fact">
+          <dt>Approver</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/approver" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-approver">Approver</label>
+              {% with field_id="issue-approver", query_name="approver_query", value=approver_label, kind="users", project_key="", exclude_id="", id_name="approver_id", submit=true, placeholder="None", empty="none" %}
+              {% include "_lookup.html" %}
+              {% endwith %}
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+        <div class="keel-fact">
           <dt>Parent</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/parent" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>

@@ -207,6 +207,7 @@ def create_issue(
     parent_id: int | None = None,
     reporter_id: int | None = None,
     assignee_id: int | None = None,
+    approver_id: int | None = None,
     start_at: datetime | None = None,
     due_at: datetime | None = None,
     sprint_id: int | None = None,
@@ -238,6 +239,7 @@ def create_issue(
     _check_cents(planned_value_cents)
     _check_cents(earned_value_cents)
     _check_cents(actual_cost_cents)
+    _require_user(session, approver_id)
     wanted_labels = parse_label_names(labels) if labels else ()
     check_start_due_window(start_at, due_at)
     if remaining_minutes is None:
@@ -256,6 +258,7 @@ def create_issue(
         impact=impact,
         reporter_id=reporter_id,
         assignee_id=assignee_id,
+        approver_id=approver_id,
         start_at=start_at,
         due_at=due_at,
         estimate_minutes=estimate_minutes,
@@ -314,6 +317,7 @@ def update_issue(
     impact: IssueImpact | None | object = UNSET,
     parent_id: int | None | object = UNSET,
     assignee_id: int | None | object = UNSET,
+    approver_id: int | None | object = UNSET,
     start_at: datetime | None | object = UNSET,
     due_at: datetime | None | object = UNSET,
     sprint_id: int | None | object = UNSET,
@@ -436,6 +440,17 @@ def update_issue(
         issue.assignee_id = assignee_id  # type: ignore[assignment]
         if isinstance(assignee_id, int):
             assigned_to = assignee_id
+    if approver_id is not UNSET and approver_id != issue.approver_id:
+        _require_user(session, approver_id)  # type: ignore[arg-type]
+        history_service.record(
+            session,
+            issue.id,
+            field=history_service.FIELD_APPROVER,
+            from_value=history_service.approver_label(session, issue.approver_id),
+            to_value=history_service.approver_label(session, approver_id),  # type: ignore[arg-type]
+            actor_name=who,
+        )
+        issue.approver_id = approver_id  # type: ignore[assignment]
     if start_at is not UNSET:
         issue.start_at = start_at  # type: ignore[assignment]
     if due_at is not UNSET and due_at != issue.due_at:
@@ -652,6 +667,14 @@ def ancestor_ids(session: Session, issue_id: int) -> list[int]:
         seen.append(current.parent_id)
         current = session.get(Issue, current.parent_id)
     return seen
+
+
+def _require_user(session: Session, user_id: int | None) -> None:
+    if user_id is None:
+        return
+    from keel.services.users import get_user
+
+    get_user(session, user_id)
 
 
 def _assign_parent(session: Session, issue: Issue, parent_id: int | None) -> None:

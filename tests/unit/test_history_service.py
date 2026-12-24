@@ -356,6 +356,23 @@ def test_story_points_are_recorded(
     ]
 
 
+def test_approver_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    ada = user_service.create_user(session, "Ada")
+    issue_id = _story(session, project)
+    issue_service.update_issue(session, issue_id, approver_id=ada.id, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, approver_id=ada.id, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, approver_id=None, actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("approver", "none", "Ada"),
+        ("approver", "Ada", "none"),
+    ]
+    assert history_service.approver_label(session, 999) == "none"
+
+
 def test_impact_is_recorded(
     session: Session,
     project: Project,

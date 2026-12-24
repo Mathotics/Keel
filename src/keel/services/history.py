@@ -22,6 +22,7 @@ SYSTEM_ACTOR = "Keel"
 
 FIELD_STATUS = "status"
 FIELD_ASSIGNEE = "assignee"
+FIELD_APPROVER = "approver"
 FIELD_SPRINT = "sprint"
 FIELD_ESTIMATE = "estimate"
 FIELD_REMAINING = "remaining"
@@ -216,6 +217,15 @@ def assignee_label(session: Session, user_id: int | None) -> str:
     person = session.get(User, user_id)
     if person is None:
         return UNASSIGNED
+    return person.display_name
+
+
+def approver_label(session: Session, user_id: int | None) -> str:
+    if user_id is None:
+        return NONE
+    person = session.get(User, user_id)
+    if person is None:
+        return NONE
     return person.display_name
 
 

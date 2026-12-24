@@ -28,6 +28,7 @@ class IssueCreate(BaseModel):
     parent_id: int | None = None
     sprint_id: int | None = None
     assignee_id: int | None = None
+    approver_id: int | None = None
     estimate_minutes: int | None = Field(default=None, ge=0)
     remaining_minutes: int | None = Field(default=None, ge=0)
     spent_minutes: int | None = Field(default=None, ge=0)
@@ -62,6 +63,7 @@ class IssueUpdate(BaseModel):
     parent_id: int | None = None
     sprint_id: int | None = None
     assignee_id: int | None = None
+    approver_id: int | None = None
     estimate_minutes: int | None = Field(default=None, ge=0)
     remaining_minutes: int | None = Field(default=None, ge=0)
     spent_minutes: int | None = Field(default=None, ge=0)
@@ -129,6 +131,7 @@ class IssueRead(BaseModel):
     sprint_id: int | None
     reporter_id: int | None
     assignee_id: int | None
+    approver_id: int | None
     estimate_minutes: int | None
     remaining_minutes: int | None
     spent_minutes: int | None
@@ -179,6 +182,7 @@ class IssueRead(BaseModel):
             sprint_id=issue.sprint_id,
             reporter_id=issue.reporter_id,
             assignee_id=issue.assignee_id,
+            approver_id=issue.approver_id,
             estimate_minutes=issue.estimate_minutes,
             remaining_minutes=issue.remaining_minutes,
             spent_minutes=issue.spent_minutes,

@@ -184,6 +184,7 @@ def create_issue(
         sprint_id=payload.sprint_id,
         reporter_id=None if acting_user is None else acting_user.id,
         assignee_id=payload.assignee_id,
+        approver_id=payload.approver_id,
         start_at=payload.start_at,
         due_at=payload.due_at,
         estimate_minutes=payload.estimate_minutes,
@@ -282,6 +283,9 @@ def update_issue(
         sprint_id=payload.sprint_id if "sprint_id" in supplied else issue_service.UNSET,
         assignee_id=(
             payload.assignee_id if "assignee_id" in supplied else issue_service.UNSET
+        ),
+        approver_id=(
+            payload.approver_id if "approver_id" in supplied else issue_service.UNSET
         ),
         due_at=payload.due_at if "due_at" in supplied else issue_service.UNSET,
         start_at=payload.start_at if "start_at" in supplied else issue_service.UNSET,

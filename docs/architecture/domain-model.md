@@ -55,6 +55,7 @@ The single work entity. Its **type** distinguishes an Epic, a Story, or a Subtas
 * Type — one of *Epic*, *Story*, *Subtask*.
 * Priority — one of *P1 — Highest*, *P2 — Critical*, *P3 — Major*, *P4 — Minor*, *P5 — Trivial*; every issue has one, defaulting to *P4 — Minor* ([ADR 030](../adr/ADR-030.md)).
 * Optional impact — one of *Critical*, *High*, *Medium*, *Low*, unset until someone sets it ([Issue impact](../adr/issue-impact.md)).
+* Optional approver — a user named on the issue, unset until someone sets it. The field stores the person and does not start an approval ([Issue approver](../adr/issue-approver.md)).
 * Number — a per-project sequence which, with the project's key, names the issue (see [ADR 012](../adr/issue-realization.md)).
 * Status — one of the shared workflow statuses (see Status).
 * Optional start date/time; optional due date/time — when both are set, start must not be after due (see [ADR 029](../adr/ADR-029.md)).
@@ -63,7 +64,7 @@ The single work entity. Its **type** distinguishes an Epic, a Story, or a Subtas
 * Estimated time; time spent; time remaining — time-based effort tracking for the issue.
 * Story points — a whole-number size on the issue, unset until someone sets it.
 * Business value — a whole-number worth on the issue, unset until someone sets it ([Issue business value](../adr/issue-business-value.md)).
-* Relationships: belongs to one project; optionally has one parent issue and many child issues; optionally scheduled in one sprint; optionally belongs to one repeating series as an occurrence; classified by one status; reported by one user; optionally assigned to one user; tagged by many labels; carries many comments; records many history lines; participates in many dependencies as source and as target.
+* Relationships: belongs to one project; optionally has one parent issue and many child issues; optionally scheduled in one sprint; optionally belongs to one repeating series as an occurrence; classified by one status; reported by one user; optionally assigned to one user; optionally names one approver; tagged by many labels; carries many comments; records many history lines; participates in many dependencies as source and as target.
 
 ### Label
 A reusable free-form tag on an issue ([ADR 031](../adr/ADR-031.md)). The catalog is global, not per-project.

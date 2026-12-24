@@ -266,7 +266,9 @@ def _reject_while_referenced(session: Session, user: User) -> None:
     """A tool with no undo must not quietly orphan an issue's reporter."""
     issues = session.scalars(
         select(Issue).where(
-            (Issue.reporter_id == user.id) | (Issue.assignee_id == user.id),
+            (Issue.reporter_id == user.id)
+            | (Issue.assignee_id == user.id)
+            | (Issue.approver_id == user.id),
         ),
     ).all()
     comments = session.scalars(

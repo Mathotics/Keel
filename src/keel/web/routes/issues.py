@@ -137,6 +137,10 @@ def issue_page(
                 session,
                 issue.assignee_id,
             ),
+            approver_label=lookup_service.user_field_value(
+                session,
+                issue.approver_id,
+            ),
             reporter=_named(session, issue.reporter_id, empty="None"),
             statuses=statuses_in_workflow_order(),
             priorities=priorities_in_rank_order(),

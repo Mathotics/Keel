@@ -96,6 +96,7 @@ test("assembles a read-only issue page", () => {
     ],
   });
   assert.equal(page.assignee, "Jacob Hootman");
+  assert.equal(page.approver, "None");
   assert.equal(page.reporter, "None");
   assert.equal(page.priorityLabel, "P3 — Major");
   assert.equal(page.impactLabel, "None");

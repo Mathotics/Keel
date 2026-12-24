@@ -220,6 +220,7 @@ function prepareCreate(input) {
       priority: input.priority || "p4",
       impact: impact.value,
       assignee_id: input.assigneeId || null,
+      approver_id: input.approverId || null,
       parent_id: parent ? parent.id : null,
       sprint_id: input.sprintId || null,
       estimate_minutes: estimate.value,
@@ -251,6 +252,7 @@ function prepareUpdate(input) {
     priority: input.priority,
     impact: input.impact,
     assigneeId: input.assigneeId,
+    approverId: input.approverId,
     parent: input.parent,
     sprintId: input.sprintId,
     estimate: input.estimate,
@@ -313,6 +315,9 @@ function prepareUpdate(input) {
   }
   if ((draft.assignee_id ?? null) !== (issue.assignee_id ?? null)) {
     changes.assignee_id = draft.assignee_id;
+  }
+  if ((draft.approver_id ?? null) !== (issue.approver_id ?? null)) {
+    changes.approver_id = draft.approver_id;
   }
   if ((draft.parent_id ?? null) !== (issue.parent_id ?? null)) {
     changes.parent_id = draft.parent_id;

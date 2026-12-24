@@ -276,6 +276,11 @@ def test_capture_describes_records_without_secrets(session: Session) -> None:
     assert impacted == "KEEL-1 impact none → High"
 
     token = begin_capture()
+    issue_service.update_issue(session, issue.id, approver_id=user.id)
+    approved = finish_capture(token)
+    assert approved == "KEEL-1 approver none → Ada Lovelace"
+
+    token = begin_capture()
     issue_service.update_issue(session, issue.id, title="x" * 400)
     long_note = finish_capture(token)
     assert long_note is not None
@@ -309,6 +314,7 @@ def test_capture_describes_records_without_secrets(session: Session) -> None:
 
     comment = session.scalars(select(Comment)).one()
     comment.author_id = None
+    issue.approver_id = None
     session.flush()
     token = begin_capture()
     session.delete(user)

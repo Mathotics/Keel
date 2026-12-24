@@ -434,6 +434,7 @@ function issuePage({
     priorityLabel: priorityLabel(issue.priority),
     impactLabel: issue.impact ? impactLabel(issue.impact) : "None",
     assignee: personName(users, issue.assignee_id, "Unassigned"),
+    approver: personName(users, issue.approver_id, "None"),
     reporter: personName(users, issue.reporter_id, "None"),
     labels: issue.labels && issue.labels.length ? issue.labels.join(", ") : "None",
     start: formatWhen(issue.start_at),

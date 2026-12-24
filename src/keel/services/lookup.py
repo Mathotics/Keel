@@ -240,7 +240,7 @@ def resolve_posted_user(session: Session, raw_id: str, raw_query: str) -> int | 
     if chosen.isdigit():
         return int(chosen)
     text = raw_query.strip()
-    if not text or _is_unassigned_text(text):
+    if not text or _is_unassigned_text(text) or _is_none_text(text):
         return None
     user = _user_named(session, text)
     if user is None:
@@ -359,6 +359,10 @@ def _project_named(session: Session, text: str) -> Project | None:
 
 def _is_unassigned_text(text: str) -> bool:
     return text.casefold() == UNASSIGNED
+
+
+def _is_none_text(text: str) -> bool:
+    return text.casefold() == "none"
 
 
 def _user_named(session: Session, text: str) -> User | None:

@@ -565,6 +565,35 @@ def test_story_points_are_a_whole_number_on_the_issue(
         issue_service.update_issue(session, issue.id, story_points=-1)
 
 
+def test_approver_is_an_optional_user_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.approver_id is None
+    ada = user_service.create_user(session, "Ada")
+    issue = issue_service.get_issue(
+        session,
+        make(session, project, title="Needs a nod", approver_id=ada.id),
+    )
+    assert issue.approver_id == ada.id
+    cleared = issue_service.update_issue(session, issue.id, approver_id=None)
+    assert cleared.approver_id is None
+    with pytest.raises(NotFoundError):
+        issue_service.update_issue(session, issue.id, approver_id=999)
+
+
+def test_an_approver_cannot_be_deleted(
+    session: Session,
+    project: Project,
+) -> None:
+    ada = user_service.create_user(session, "Ada")
+    make(session, project, approver_id=ada.id)
+    with pytest.raises(UserInUseError) as caught:
+        user_service.delete_user(session, ada.id)
+    assert caught.value.code == "user.in_use"
+
+
 def test_impact_is_an_optional_rank_on_the_issue(
     session: Session,
     project: Project,

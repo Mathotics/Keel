@@ -98,6 +98,12 @@
                   {% endif %}
                 </span>
               </div>
+              <div class="keel-field keel-fields__full">
+                <label for="issue-approver">Approver</label>
+                {% with field_id="issue-approver", query_name="approver_query", value=draft.approver_label, kind="users", project_key="", exclude_id="", id_name="approver_id", submit=false, placeholder="None", empty="none" %}
+                {% include "_lookup.html" %}
+                {% endwith %}
+              </div>
               <div class="keel-field">
                 <label for="issue-parent">Parent</label>
                 {% with field_id="issue-parent", query_name="parent_query", value=draft.parent_label, kind="issues", project_key=project.key, exclude_id="", id_name="parent_id", submit=false, placeholder="No parent" %}

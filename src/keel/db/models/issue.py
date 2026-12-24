@@ -158,6 +158,10 @@ class Issue(Base):
         ForeignKey("users.id", ondelete="RESTRICT"),
         default=None,
     )
+    approver_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        default=None,
+    )
     estimate_minutes: Mapped[int | None] = mapped_column(Integer, default=None)
     remaining_minutes: Mapped[int | None] = mapped_column(Integer, default=None)
     spent_minutes: Mapped[int | None] = mapped_column(Integer, default=None)

@@ -10,6 +10,7 @@ All tables live in one SQLite file. Every connection sets `PRAGMA foreign_keys=O
 erDiagram
   users ||--o{ issues : "reports"
   users ||--o{ issues : "is assigned"
+  users ||--o{ issues : "approves"
   users ||--o{ comments : "authors"
   users ||--o{ auth_sessions : "signs in"
   users ||--o{ api_tokens : "issues"
@@ -202,6 +203,7 @@ Indexes and constraints:
 | `sprint_id` | INTEGER | nullable, references `sprints(id)` `ON DELETE SET NULL` |
 | `reporter_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
 | `assignee_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
+| `approver_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
 | `estimate_minutes` | INTEGER | nullable, `CHECK` not negative |
 | `remaining_minutes` | INTEGER | nullable, `CHECK` not negative |
 | `spent_minutes` | INTEGER | nullable, `CHECK` not negative |
@@ -312,7 +314,7 @@ Index: `ix_comments_issue_created` on (`issue_id`, `created_at`).
 | `id` | INTEGER | primary key |
 | `issue_id` | INTEGER | not null, references `issues(id)` `ON DELETE CASCADE` |
 | `actor_name` | TEXT | not null |
-| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `business value`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `impact`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
+| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `approver`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `business value`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `impact`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
 | `from_value` | TEXT | not null |
 | `to_value` | TEXT | not null |
 | `created_at` | TIMESTAMP | not null |
@@ -424,6 +426,7 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0047` | `issues.target_release` and `target release` on `issue_history.field` |
 | `0048` | `issues.business_value` and `business value` on `issue_history.field` |
 | `0049` | `issues.impact` and `impact` on `issue_history.field` |
+| `0050` | `issues.approver_id` and `approver` on `issue_history.field` |
 
 ## Related documents
 

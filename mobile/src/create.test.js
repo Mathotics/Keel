@@ -212,6 +212,12 @@ test("a story points change is the only field sent", () => {
   );
 });
 
+test("an approver change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ approverId: 2 }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { approver_id: 2 });
+});
+
 test("an impact change is the only field sent", () => {
   const prepared = prepareUpdate(updateInput({ impact: "high" }));
   assert.equal(prepared.error, null);

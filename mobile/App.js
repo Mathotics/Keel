@@ -4925,6 +4925,9 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   const [assigneeId, setAssigneeId] = useState("");
   const [assigneeQuery, setAssigneeQuery] = useState("");
   const [assigneeCommitted, setAssigneeCommitted] = useState("");
+  const [approverId, setApproverId] = useState("");
+  const [approverQuery, setApproverQuery] = useState("");
+  const [approverCommitted, setApproverCommitted] = useState("");
   const [parentIssue, setParentIssue] = useState(null);
   const [parentQuery, setParentQuery] = useState("");
   const [parentCommitted, setParentCommitted] = useState("");
@@ -5029,6 +5032,13 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
     setAssigneeCommitted(shown);
   }
 
+  function chooseApprover(option) {
+    setApproverId(option.id == null ? "" : String(option.id));
+    const shown = option.id == null ? "" : option.label;
+    setApproverQuery(shown);
+    setApproverCommitted(shown);
+  }
+
   function chooseParent(option) {
     setParentIssue({
       id: option.id,
@@ -5055,6 +5065,10 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         setError(LOOKUP_PERSON);
         return;
       }
+      if (lookupDirty(approverCommitted, approverQuery)) {
+        setError(LOOKUP_PERSON);
+        return;
+      }
       if (lookupDirty(parentCommitted, parentQuery)) {
         setError(LOOKUP_ISSUE);
         return;
@@ -5071,6 +5085,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         priority,
         impact,
         assigneeId: assigneeId ? Number(assigneeId) : null,
+        approverId: approverId ? Number(approverId) : null,
         parent: parentIssue,
         sprintId: sprintId ? Number(sprintId) : null,
         estimate,
@@ -5156,6 +5171,20 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         onPick={chooseAssignee}
       />
       <LookupField
+        label="Approver"
+        placeholder="None"
+        query={approverQuery}
+        options={suggestPeople(library.people || [], approverQuery, "None")}
+        onChangeText={(text) => {
+          setApproverQuery(text);
+          if (!text.trim()) {
+            setApproverId("");
+            setApproverCommitted("");
+          }
+        }}
+        onPick={chooseApprover}
+      />
+      <LookupField
         label="Parent"
         placeholder="No parent"
         query={parentQuery}
@@ -5209,6 +5238,20 @@ function assigneeOpening(issue, library, page) {
   }
   if (page && page.assignee && page.assignee !== "Unassigned") {
     return page.assignee;
+  }
+  return "";
+}
+
+function approverOpening(issue, library, page) {
+  if (!issue.approver_id) {
+    return "";
+  }
+  const person = (library.people || []).find((item) => item.id === issue.approver_id);
+  if (person && person.display_name) {
+    return person.display_name;
+  }
+  if (page && page.approver && page.approver !== "None") {
+    return page.approver;
   }
   return "";
 }
@@ -5372,6 +5415,10 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
   const [assigneeId, setAssigneeId] = useState(issue.assignee_id ? String(issue.assignee_id) : "");
   const [assigneeQuery, setAssigneeQuery] = useState(openedAssignee);
   const [assigneeCommitted, setAssigneeCommitted] = useState(openedAssignee);
+  const openedApprover = approverOpening(issue, library, page);
+  const [approverId, setApproverId] = useState(issue.approver_id ? String(issue.approver_id) : "");
+  const [approverQuery, setApproverQuery] = useState(openedApprover);
+  const [approverCommitted, setApproverCommitted] = useState(openedApprover);
   const openedParent = openingParent(issue, page, project);
   const [parentIssue, setParentIssue] = useState(openedParent.record);
   const [parentQuery, setParentQuery] = useState(openedParent.label);
@@ -5547,8 +5594,19 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     setAssigneeCommitted(shown);
   }
 
+  function chooseApprover(option) {
+    setApproverId(option.id == null ? "" : String(option.id));
+    const shown = option.id == null ? "" : option.label;
+    setApproverQuery(shown);
+    setApproverCommitted(shown);
+  }
+
   async function save() {
     if (lookupDirty(assigneeCommitted, assigneeQuery)) {
+      setError(LOOKUP_PERSON);
+      return;
+    }
+    if (lookupDirty(approverCommitted, approverQuery)) {
       setError(LOOKUP_PERSON);
       return;
     }
@@ -5575,6 +5633,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       priority,
       impact,
       assigneeId: assigneeId ? Number(assigneeId) : null,
+      approverId: approverId ? Number(approverId) : null,
       parent: parent
         ? { id: parent.id, type: parent.type, projectId: issue.project_id }
         : null,
@@ -5668,6 +5727,20 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
           }
         }}
         onPick={chooseAssignee}
+      />
+      <LookupField
+        label="Approver"
+        placeholder="None"
+        query={approverQuery}
+        options={suggestPeople(people, approverQuery, "None")}
+        onChangeText={(text) => {
+          setApproverQuery(text);
+          if (!text.trim()) {
+            setApproverId("");
+            setApproverCommitted("");
+          }
+        }}
+        onPick={chooseApprover}
       />
       <LookupField
         label="Parent"
@@ -8546,6 +8619,7 @@ function IssueDetail({
           <DetailLine label="Priority" value={page.priorityLabel} />
           <DetailLine label="Impact" value={page.impactLabel} />
           <DetailLine label="Assignee" value={page.assignee} />
+          <DetailLine label="Approver" value={page.approver} />
           <DetailLine label="Reporter" value={page.reporter} />
           <DetailLine label="Labels" value={page.labels} />
           <DetailLine label="Story points" value={page.points} />

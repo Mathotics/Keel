@@ -178,6 +178,38 @@ def test_target_release_defaults_to_blank_and_round_trips(
     assert too_long.status_code == 422
 
 
+def test_approver_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["approver_id"] is None
+    tester = client.get("/api/v1/users").json()[0]
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"approver_id": tester["id"]},
+    ).json()
+    assert updated["approver_id"] == tester["id"]
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"approver_id": None},
+    ).json()
+    assert cleared["approver_id"] is None
+
+    seeded = create_issue(
+        client, project_id, title="Needs a nod", approver_id=tester["id"]
+    )
+    assert seeded["approver_id"] == tester["id"]
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"approver_id": 999},
+    )
+    assert refused.status_code == 404
+
+
 def test_impact_defaults_to_unset_and_round_trips(
     client: TestClient,
     project_id: int,
@@ -435,6 +467,19 @@ def test_a_referenced_user_cannot_be_deleted(
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "user.in_use"
 
+    grace = client.post(
+        "/api/v1/users",
+        json={
+            "display_name": "Grace",
+            "password": TEST_PASSWORD,
+            "email": "grace@example.com",
+        },
+    ).json()
+    create_issue(client, project_id, title="Needs Grace", approver_id=grace["id"])
+    refused = client.delete(f"/api/v1/users/{grace['id']}")
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "user.in_use"
+
 
 def test_a_due_date_round_trips_over_json(
     client: TestClient,
@@ -488,6 +533,7 @@ def test_effort_round_trips_as_minutes(client: TestClient, project_id: int) -> N
     assert issue["story_points"] is None
     assert issue["business_value"] is None
     assert issue["impact"] is None
+    assert issue["approver_id"] is None
     assert issue["rollup"]["estimate_minutes"] == 90
     assert issue["rollup"]["descendants"] == 0
 

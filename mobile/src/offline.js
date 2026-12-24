@@ -39,6 +39,7 @@ function issueCreateBody(raw, clientKey) {
     parent_id: raw.parent_id || null,
     sprint_id: raw.sprint_id || null,
     assignee_id: raw.assignee_id || null,
+    approver_id: raw.approver_id || null,
     estimate_minutes: raw.estimate_minutes ?? null,
     remaining_minutes: raw.remaining_minutes ?? null,
     spent_minutes: raw.spent_minutes ?? null,
@@ -623,6 +624,7 @@ function reuseQueuedCreate(store, pending, draft, clientKey) {
     parent_id: draft.parent_id || null,
     sprint_id: draft.sprint_id || null,
     assignee_id: draft.assignee_id || null,
+    approver_id: draft.approver_id || null,
     estimate_minutes: draft.estimate_minutes ?? null,
     remaining_minutes: draft.remaining_minutes ?? null,
     spent_minutes: draft.spent_minutes ?? null,
@@ -690,6 +692,7 @@ function queueCreate(store, draft) {
     sprint_id: draft.sprint_id || null,
     reporter_id: null,
     assignee_id: draft.assignee_id || null,
+    approver_id: draft.approver_id || null,
     estimate_minutes: draft.estimate_minutes ?? null,
     remaining_minutes: draft.remaining_minutes ?? null,
     spent_minutes: draft.spent_minutes ?? null,
@@ -1194,6 +1197,7 @@ const QUEUE_FIELD = {
   priority: "Priority",
   impact: "Impact",
   assignee_id: "Assignee",
+  approver_id: "Approver",
   parent_id: "Parent",
   sprint_id: "Sprint",
   estimate_minutes: "Estimate",
@@ -1255,6 +1259,9 @@ function queueValue(store, key, value, currency) {
   }
   if (key === "assignee_id") {
     return queuePerson(store, value);
+  }
+  if (key === "approver_id") {
+    return value == null ? "None" : queuePerson(store, value);
   }
   if (key === "parent_id") {
     return value == null ? "No parent" : queueIssueName(store, value);
@@ -1329,6 +1336,7 @@ const CONFLICT_FIELDS = [
   ["priority", "Priority"],
   ["impact", "Impact"],
   ["assignee_id", "Assignee"],
+  ["approver_id", "Approver"],
   ["parent_id", "Parent"],
   ["sprint_id", "Sprint"],
   ["estimate_minutes", "Estimate"],
@@ -1374,6 +1382,13 @@ function conflictFieldValue(store, issue, key, value) {
   if (key === "assignee_id") {
     if (value == null) {
       return "Unassigned";
+    }
+    const person = (store.people || []).find((item) => item.id === value);
+    return person ? person.display_name : `Person ${value}`;
+  }
+  if (key === "approver_id") {
+    if (value == null) {
+      return "None";
     }
     const person = (store.people || []).find((item) => item.id === value);
     return person ? person.display_name : `Person ${value}`;

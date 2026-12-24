@@ -102,6 +102,7 @@ def test_issue_migrations_include_due_at(migrated: KeelSettings) -> None:
     assert "story_points" in columns
     assert "business_value" in columns
     assert "impact" in columns
+    assert "approver_id" in columns
     assert "location" in columns
     assert "target_release" in columns
     assert any("planned value" in check["sqltext"] for check in history_checks), (
@@ -117,6 +118,9 @@ def test_issue_migrations_include_due_at(migrated: KeelSettings) -> None:
         history_checks
     )
     assert any("'impact'" in check["sqltext"] for check in history_checks), (
+        history_checks
+    )
+    assert any("'approver'" in check["sqltext"] for check in history_checks), (
         history_checks
     )
     assert any("'location'" in check["sqltext"] for check in history_checks), (
