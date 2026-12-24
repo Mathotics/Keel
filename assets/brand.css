@@ -1759,15 +1759,16 @@ button.keel-button {
   background: var(--keel-white);
 }
 
-.keel-md__tools button[data-keel-md="table"],
-.keel-md__tools button[data-keel-md="checkbox"] {
+.keel-md__tools button:has(svg) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 1.6rem;
+  padding-left: 0.28rem;
+  padding-right: 0.28rem;
 }
 
-.keel-md__tools button[data-keel-md="table"] svg,
-.keel-md__tools button[data-keel-md="checkbox"] svg {
+.keel-md__tools button svg {
   width: 0.95rem;
   height: 0.95rem;
   fill: none;
@@ -1775,6 +1776,10 @@ button.keel-button {
   stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.keel-md__tools button svg text {
+  stroke: none;
 }
 
 .keel-md__tools button[aria-pressed="true"] {
