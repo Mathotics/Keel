@@ -178,6 +178,35 @@ def test_target_release_defaults_to_blank_and_round_trips(
     assert too_long.status_code == 422
 
 
+def test_impact_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["impact"] is None
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"impact": "high"},
+    ).json()
+    assert updated["impact"] == "high"
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"impact": None},
+    ).json()
+    assert cleared["impact"] is None
+
+    seeded = create_issue(client, project_id, title="Severe", impact="critical")
+    assert seeded["impact"] == "critical"
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"impact": "urgent"},
+    )
+    assert refused.status_code == 422
+
+
 def test_business_value_defaults_to_unset_and_round_trips(
     client: TestClient,
     project_id: int,
@@ -458,6 +487,7 @@ def test_effort_round_trips_as_minutes(client: TestClient, project_id: int) -> N
     assert issue["spent_minutes"] is None
     assert issue["story_points"] is None
     assert issue["business_value"] is None
+    assert issue["impact"] is None
     assert issue["rollup"]["estimate_minutes"] == 90
     assert issue["rollup"]["descendants"] == 0
 

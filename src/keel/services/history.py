@@ -8,7 +8,13 @@ from sqlalchemy.orm import Session
 from keel.db.models import Issue, IssueHistory, Project, Sprint, User
 from keel.domain.currency import DEFAULT_CURRENCY
 from keel.domain.duration import format_minutes
-from keel.domain.enums import IssuePriority, IssueStatus, IssueType, label
+from keel.domain.enums import (
+    IssueImpact,
+    IssuePriority,
+    IssueStatus,
+    IssueType,
+    label,
+)
 from keel.domain.money import format_money_edit
 from keel.services.identity import acting_display_name
 
@@ -29,6 +35,7 @@ FIELD_DUE = "due date"
 FIELD_PARENT = "parent"
 FIELD_TYPE = "type"
 FIELD_PRIORITY = "priority"
+FIELD_IMPACT = "impact"
 FIELD_TITLE = "title"
 FIELD_DESCRIPTION = "description"
 FIELD_DEFINITION_OF_DONE = "definition of done"
@@ -163,6 +170,12 @@ def type_label(value: IssueType) -> str:
 
 
 def priority_label(value: IssuePriority) -> str:
+    return label(value)
+
+
+def impact_label(value: IssueImpact | None) -> str:
+    if value is None:
+        return NONE
     return label(value)
 
 

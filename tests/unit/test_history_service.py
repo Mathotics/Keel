@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from keel.db.models import IssueHistory, Project, RequestLog
 from keel.domain.enums import (
     INITIAL_PRIORITY,
+    IssueImpact,
     IssuePriority,
     IssueStatus,
     IssueType,
@@ -352,6 +353,25 @@ def test_story_points_are_recorded(
     assert [(event.field, event.from_value, event.to_value) for event in events] == [
         ("story points", "none", "8"),
         ("story points", "8", "none"),
+    ]
+
+
+def test_impact_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(
+        session, issue_id, impact=IssueImpact.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, impact=IssueImpact.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(session, issue_id, impact=None, actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("impact", "none", "High"),
+        ("impact", "High", "none"),
     ]
 
 

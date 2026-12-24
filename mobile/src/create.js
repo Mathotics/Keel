@@ -54,6 +54,19 @@ function parsePoints(raw) {
   return { value: Number(text) };
 }
 
+const IMPACTS = new Set(["critical", "high", "medium", "low"]);
+
+function parseImpact(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) {
+    return { value: null };
+  }
+  if (!IMPACTS.has(text)) {
+    return { error: "Impact must be Critical, High, Medium, or Low." };
+  }
+  return { value: text };
+}
+
 function parseBusinessValue(raw) {
   const text = String(raw ?? "").trim();
   if (!text) {
@@ -159,6 +172,10 @@ function prepareCreate(input) {
   if (businessValue.error) {
     return businessValue;
   }
+  const impact = parseImpact(input.impact);
+  if (impact.error) {
+    return impact;
+  }
   const currency = input.currency || "USD";
   const planned = parseCost(input.plannedValue, currency);
   if (planned.error) {
@@ -201,6 +218,7 @@ function prepareCreate(input) {
       target_release: targetRelease,
       status: input.status || "todo",
       priority: input.priority || "p4",
+      impact: impact.value,
       assignee_id: input.assigneeId || null,
       parent_id: parent ? parent.id : null,
       sprint_id: input.sprintId || null,
@@ -231,6 +249,7 @@ function prepareUpdate(input) {
     targetRelease: input.targetRelease,
     status: input.status,
     priority: input.priority,
+    impact: input.impact,
     assigneeId: input.assigneeId,
     parent: input.parent,
     sprintId: input.sprintId,
@@ -288,6 +307,9 @@ function prepareUpdate(input) {
   }
   if (draft.priority !== issue.priority) {
     changes.priority = draft.priority;
+  }
+  if ((draft.impact ?? null) !== (issue.impact ?? null)) {
+    changes.impact = draft.impact;
   }
   if ((draft.assignee_id ?? null) !== (issue.assignee_id ?? null)) {
     changes.assignee_id = draft.assignee_id;

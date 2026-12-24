@@ -78,6 +78,15 @@
                   {% endfor %}
                 </select>
               </p>
+              <p>
+                <label for="issue-impact">Impact</label>
+                <select id="issue-impact" name="impact">
+                  <option value=""{% if not draft.impact %} selected{% endif %}>None</option>
+                  {% for value in impacts %}
+                  <option value="{{ value.value }}"{% if draft.impact == value.value %} selected{% endif %}>{{ value | label }}</option>
+                  {% endfor %}
+                </select>
+              </p>
               <div class="keel-field keel-fields__full">
                 <label for="issue-assignee">Assignee</label>
                 <span class="keel-control-row">

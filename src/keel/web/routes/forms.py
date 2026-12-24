@@ -663,6 +663,7 @@ def create_issue_from_page(
     target_release: Annotated[str, Form()] = "",
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
+    impact: Annotated[str, Form()] = "",
     parent_id: Annotated[str, Form()] = "",
     parent_query: Annotated[str, Form()] = "",
     assignee_id: Annotated[str, Form()] = "",
@@ -721,6 +722,7 @@ def create_issue_from_page(
                 target_release=target_release,
                 status=status,
                 priority=priority,
+                impact=impact,
                 parent_label=_parent_label(
                     session,
                     project.id,
@@ -778,6 +780,7 @@ def create_issue_from_page(
             target_release=target_release,
             status=status,
             priority=priority,
+            impact=issue_service.parse_impact(impact),
             parent_id=chosen_parent,
             reporter_id=(
                 None if chrome.current_user is None else chrome.current_user.id
@@ -822,6 +825,7 @@ def create_issue(
     target_release: Annotated[str, Form()] = "",
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
+    impact: Annotated[str, Form()] = "",
     parent_id: Annotated[str, Form()] = "",
     parent_query: Annotated[str, Form()] = "",
     assignee_id: Annotated[str, Form()] = "",
@@ -879,6 +883,7 @@ def create_issue(
             target_release=target_release,
             status=status,
             priority=priority,
+            impact=issue_service.parse_impact(impact),
             parent_id=chosen_parent,
             reporter_id=_optional_id(reporter_id),
             assignee_id=_posted_user(session, assignee_id, assignee_query),
@@ -977,6 +982,30 @@ def update_issue_priority(
     here = _issue_here(session, issue_id)
     try:
         issue_service.update_issue(session, issue_id, priority=priority)
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/impact",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_impact(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    impact: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            impact=issue_service.parse_impact(impact),
+            actor_name=_actor_name(chrome),
+        )
     except DomainError as exc:
         session.rollback()
         return _back(here, exc.message)

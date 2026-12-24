@@ -14,6 +14,13 @@ const PRIORITY_LABELS = {
   p5: "P5 — Trivial",
 };
 
+const IMPACT_LABELS = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 8 * MINUTES_PER_HOUR;
 
@@ -23,6 +30,10 @@ function typeLabel(type) {
 
 function priorityLabel(priority) {
   return PRIORITY_LABELS[priority] || priority;
+}
+
+function impactLabel(impact) {
+  return IMPACT_LABELS[impact] || impact;
 }
 
 const SYMBOLS = {
@@ -421,6 +432,7 @@ function issuePage({
     status: issue.status,
     statusLabel: statusLabel(issue.status),
     priorityLabel: priorityLabel(issue.priority),
+    impactLabel: issue.impact ? impactLabel(issue.impact) : "None",
     assignee: personName(users, issue.assignee_id, "Unassigned"),
     reporter: personName(users, issue.reporter_id, "None"),
     labels: issue.labels && issue.labels.length ? issue.labels.join(", ") : "None",
@@ -541,6 +553,7 @@ module.exports = {
   leaveIssuePrompt,
   linkEnds,
   parseMarkdown,
+  impactLabel,
   priorityLabel,
   savedIssueId,
   typeLabel,

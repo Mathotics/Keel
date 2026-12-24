@@ -71,6 +71,7 @@ def test_the_new_issue_form_renders(client: TestClient, project: Json) -> None:
     assert 'name="status"' in page.text
     assert ">Cancelled<" in page.text
     assert 'name="priority"' in page.text
+    assert 'name="impact"' in page.text
     assert "P1 — Highest" in page.text
     assert "P4 — Minor" in page.text
     assert 'value="p4" selected' in page.text
@@ -432,6 +433,7 @@ def test_an_issue_is_edited_on_its_page(client: TestClient, project: Json) -> No
     assert 'name="title"' in page.text
     assert 'name="type"' in page.text
     assert 'name="priority"' in page.text
+    assert 'name="impact"' in page.text
     assert 'class="keel-type-select"' in page.text
     assert 'data-type="story"' in page.text
     assert 'name="description"' in page.text
@@ -1227,6 +1229,23 @@ def test_effort_round_trips_through_shorthand(
     )
     assert points_refused.headers["location"].startswith("/issues/KEEL-1?error=")
     assert client.get(f"/api/v1/issues/{issue_id}").json()["story_points"] == 5
+
+    impacted = client.post(
+        f"/web/issues/{issue_id}/impact",
+        data={"impact": "high"},
+        follow_redirects=False,
+    )
+    assert impacted.headers["location"] == "/issues/KEEL-1"
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["impact"] == "high"
+    assert 'value="high" selected' in client.get("/issues/KEEL-1").text
+
+    impact_refused = client.post(
+        f"/web/issues/{issue_id}/impact",
+        data={"impact": "urgent"},
+        follow_redirects=False,
+    )
+    assert impact_refused.headers["location"].startswith("/issues/KEEL-1?error=")
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["impact"] == "high"
 
     valued = client.post(
         f"/web/issues/{issue_id}/business-value",

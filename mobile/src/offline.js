@@ -1,4 +1,4 @@
-const { commentView, formatMinutes, formatMoney, formatWhen, issuePage, priorityLabel, typeLabel } = require("./issue");
+const { commentView, formatMinutes, formatMoney, formatWhen, impactLabel, issuePage, priorityLabel, typeLabel } = require("./issue");
 const { retargetIssue, retargetSeries } = require("./reminders");
 const { cadenceSummary } = require("./series");
 const { statusLabel } = require("./work");
@@ -35,6 +35,7 @@ function issueCreateBody(raw, clientKey) {
     ...(raw.target_release ? { target_release: raw.target_release } : {}),
     status: raw.status,
     priority: raw.priority,
+    impact: raw.impact ?? null,
     parent_id: raw.parent_id || null,
     sprint_id: raw.sprint_id || null,
     assignee_id: raw.assignee_id || null,
@@ -618,6 +619,7 @@ function reuseQueuedCreate(store, pending, draft, clientKey) {
     target_release: draft.target_release || "",
     status: draft.status || "todo",
     priority: draft.priority || "p4",
+    impact: draft.impact ?? null,
     parent_id: draft.parent_id || null,
     sprint_id: draft.sprint_id || null,
     assignee_id: draft.assignee_id || null,
@@ -683,6 +685,7 @@ function queueCreate(store, draft) {
     target_release: draft.target_release || "",
     status: draft.status || "todo",
     priority: draft.priority || "p4",
+    impact: draft.impact ?? null,
     parent_id: draft.parent_id || null,
     sprint_id: draft.sprint_id || null,
     reporter_id: null,
@@ -1189,6 +1192,7 @@ const QUEUE_FIELD = {
   target_release: "Target Release",
   status: "Status",
   priority: "Priority",
+  impact: "Impact",
   assignee_id: "Assignee",
   parent_id: "Parent",
   sprint_id: "Sprint",
@@ -1261,6 +1265,9 @@ function queueValue(store, key, value, currency) {
   if (key === "labels") {
     return (value || []).length ? value.join(", ") : "None";
   }
+  if (key === "impact") {
+    return value ? impactLabel(value) : "None";
+  }
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return value == null ? "None" : `${value}m`;
   }
@@ -1320,6 +1327,7 @@ const CONFLICT_FIELDS = [
   ["target_release", "Target Release"],
   ["status", "Status"],
   ["priority", "Priority"],
+  ["impact", "Impact"],
   ["assignee_id", "Assignee"],
   ["parent_id", "Parent"],
   ["sprint_id", "Sprint"],
@@ -1342,6 +1350,9 @@ function conflictFieldValue(store, issue, key, value) {
   }
   if (key === "priority") {
     return value ? priorityLabel(value) : "None";
+  }
+  if (key === "impact") {
+    return value ? impactLabel(value) : "None";
   }
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return formatMinutes(value);

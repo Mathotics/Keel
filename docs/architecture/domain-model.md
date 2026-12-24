@@ -54,6 +54,7 @@ The single work entity. Its **type** distinguishes an Epic, a Story, or a Subtas
 * Title; description; definition of done — the criteria that have to be true before the issue may move to *Done*, optional and unvalidated ([Issue definition of done](../adr/issue-definition-of-done.md)).
 * Type — one of *Epic*, *Story*, *Subtask*.
 * Priority — one of *P1 — Highest*, *P2 — Critical*, *P3 — Major*, *P4 — Minor*, *P5 — Trivial*; every issue has one, defaulting to *P4 — Minor* ([ADR 030](../adr/ADR-030.md)).
+* Optional impact — one of *Critical*, *High*, *Medium*, *Low*, unset until someone sets it ([Issue impact](../adr/issue-impact.md)).
 * Number — a per-project sequence which, with the project's key, names the issue (see [ADR 012](../adr/issue-realization.md)).
 * Status — one of the shared workflow statuses (see Status).
 * Optional start date/time; optional due date/time — when both are set, start must not be after due (see [ADR 029](../adr/ADR-029.md)).

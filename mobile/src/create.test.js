@@ -212,6 +212,16 @@ test("a story points change is the only field sent", () => {
   );
 });
 
+test("an impact change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ impact: "high" }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { impact: "high" });
+  assert.match(
+    prepareUpdate(updateInput({ impact: "urgent" })).error,
+    /Impact must be Critical, High, Medium, or Low/,
+  );
+});
+
 test("a business value change is the only field sent", () => {
   const prepared = prepareUpdate(updateInput({ businessValue: "13" }));
   assert.equal(prepared.error, null);

@@ -13,6 +13,7 @@ from keel.domain.enums import (
     IssuePriority,
     IssueStatus,
     IssueType,
+    impacts_in_rank_order,
     priorities_in_rank_order,
     statuses_in_workflow_order,
     types_in_hierarchy_order,
@@ -67,6 +68,7 @@ class IssueDraft:
     target_release: str = ""
     status: IssueStatus = IssueStatus.TODO
     priority: IssuePriority = INITIAL_PRIORITY
+    impact: str = ""
     parent_label: str = ""
     assignee_label: str = ""
     sprint_id: str = ""
@@ -642,6 +644,7 @@ def render_create_page(
             default_status=filled.status,
             priorities=priorities_in_rank_order(),
             default_priority=filled.priority,
+            impacts=impacts_in_rank_order(),
             sprints=sprints,
             draft=filled,
             client_key=issue_service.new_client_key(),

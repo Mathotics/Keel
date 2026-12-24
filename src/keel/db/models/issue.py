@@ -20,6 +20,7 @@ from keel.db.models.user import utc_now
 from keel.domain.enums import (
     INITIAL_PRIORITY,
     INITIAL_STATUS,
+    IssueImpact,
     IssuePriority,
     IssueStatus,
     IssueType,
@@ -27,7 +28,7 @@ from keel.domain.enums import (
 
 
 def _enum_column(
-    enum: type[IssueType] | type[IssueStatus] | type[IssuePriority],
+    enum: type[IssueType] | type[IssueStatus] | type[IssuePriority] | type[IssueImpact],
     name: str,
 ) -> Enum:
     """Store the lowercase value, guarded by a CHECK rather than a native type."""
@@ -135,6 +136,11 @@ class Issue(Base):
         _enum_column(IssuePriority, "ck_issues_priority"),
         default=INITIAL_PRIORITY,
         server_default=INITIAL_PRIORITY.value,
+    )
+    impact: Mapped[IssueImpact | None] = mapped_column(
+        _enum_column(IssueImpact, "ck_issues_impact"),
+        default=None,
+        nullable=True,
     )
     parent_id: Mapped[int | None] = mapped_column(
         ForeignKey("issues.id", ondelete="RESTRICT"),

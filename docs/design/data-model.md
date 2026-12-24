@@ -197,6 +197,7 @@ Indexes and constraints:
 | `target_release` | TEXT | not null, default `''`, at most 300 characters |
 | `status` | TEXT | not null, default `'todo'`, `CHECK` in (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `cancelled`) |
 | `priority` | TEXT | not null, default `'p4'`, `CHECK` in (`p1`, `p2`, `p3`, `p4`, `p5`) |
+| `impact` | TEXT | nullable, `CHECK` in (`critical`, `high`, `medium`, `low`) |
 | `parent_id` | INTEGER | nullable, references `issues(id)` `ON DELETE RESTRICT` |
 | `sprint_id` | INTEGER | nullable, references `sprints(id)` `ON DELETE SET NULL` |
 | `reporter_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
@@ -311,7 +312,7 @@ Index: `ix_comments_issue_created` on (`issue_id`, `created_at`).
 | `id` | INTEGER | primary key |
 | `issue_id` | INTEGER | not null, references `issues(id)` `ON DELETE CASCADE` |
 | `actor_name` | TEXT | not null |
-| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `business value`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
+| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `business value`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `impact`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
 | `from_value` | TEXT | not null |
 | `to_value` | TEXT | not null |
 | `created_at` | TIMESTAMP | not null |
@@ -422,6 +423,7 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0046` | `note_comments` |
 | `0047` | `issues.target_release` and `target release` on `issue_history.field` |
 | `0048` | `issues.business_value` and `business value` on `issue_history.field` |
+| `0049` | `issues.impact` and `impact` on `issue_history.field` |
 
 ## Related documents
 

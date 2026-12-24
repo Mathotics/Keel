@@ -179,6 +179,7 @@ def create_issue(
         target_release=payload.target_release,
         status=payload.status,
         priority=payload.priority,
+        impact=payload.impact,
         parent_id=payload.parent_id,
         sprint_id=payload.sprint_id,
         reporter_id=None if acting_user is None else acting_user.id,
@@ -276,6 +277,7 @@ def update_issue(
         target_release=payload.target_release,
         status=payload.status,
         priority=payload.priority,
+        impact=payload.impact if "impact" in supplied else issue_service.UNSET,
         parent_id=payload.parent_id if "parent_id" in supplied else issue_service.UNSET,
         sprint_id=payload.sprint_id if "sprint_id" in supplied else issue_service.UNSET,
         assignee_id=(

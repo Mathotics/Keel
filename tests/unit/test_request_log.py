@@ -19,6 +19,7 @@ from keel.db.models import (
 from keel.db.models.user import utc_now
 from keel.domain.enums import (
     DependencyKind,
+    IssueImpact,
     IssueStatus,
     IssueType,
     RecurrenceFreq,
@@ -268,6 +269,11 @@ def test_capture_describes_records_without_secrets(session: Session) -> None:
     issue_service.update_issue(session, issue.id, business_value=13)
     valued = finish_capture(token)
     assert valued == "KEEL-1 business value none → 13"
+
+    token = begin_capture()
+    issue_service.update_issue(session, issue.id, impact=IssueImpact.HIGH)
+    impacted = finish_capture(token)
+    assert impacted == "KEEL-1 impact none → High"
 
     token = begin_capture()
     issue_service.update_issue(session, issue.id, title="x" * 400)

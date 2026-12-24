@@ -103,6 +103,22 @@
           </dd>
         </div>
         <div class="keel-fact">
+          <dt>Impact</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/impact" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-impact">Impact</label>
+              <select id="issue-impact" name="impact">
+                <option value=""{% if issue.impact is none %} selected{% endif %}>None</option>
+                {% for value in impacts %}
+                <option value="{{ value.value }}"{% if issue.impact == value %} selected{% endif %}>{{ value | label }}</option>
+                {% endfor %}
+              </select>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+        <div class="keel-fact">
           <dt>Assignee</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/assignee" data-keel-autosubmit{% if not can_update_issue %} inert{% endif %}>

@@ -8,6 +8,7 @@ from keel.db.models import Issue, Project
 from keel.domain.enums import (
     INITIAL_PRIORITY,
     INITIAL_STATUS,
+    IssueImpact,
     IssuePriority,
     IssueStatus,
     IssueType,
@@ -562,6 +563,25 @@ def test_story_points_are_a_whole_number_on_the_issue(
     assert cleared.story_points is None
     with pytest.raises(InvalidIssueError):
         issue_service.update_issue(session, issue.id, story_points=-1)
+
+
+def test_impact_is_an_optional_rank_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.impact is None
+    issue = issue_service.get_issue(
+        session,
+        make(session, project, title="Severe", impact=IssueImpact.HIGH),
+    )
+    assert issue.impact is IssueImpact.HIGH
+    cleared = issue_service.update_issue(session, issue.id, impact=None)
+    assert cleared.impact is None
+    assert issue_service.parse_impact("") is None
+    assert issue_service.parse_impact(" critical ") is IssueImpact.CRITICAL
+    with pytest.raises(InvalidIssueError):
+        issue_service.parse_impact("urgent")
 
 
 def test_business_value_is_a_whole_number_on_the_issue(

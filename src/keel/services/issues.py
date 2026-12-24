@@ -14,6 +14,7 @@ from keel.domain.enums import (
     CLOSED_STATUSES,
     INITIAL_PRIORITY,
     INITIAL_STATUS,
+    IssueImpact,
     IssuePriority,
     IssueStatus,
     IssueType,
@@ -202,6 +203,7 @@ def create_issue(
     target_release: str = "",
     status: IssueStatus = INITIAL_STATUS,
     priority: IssuePriority = INITIAL_PRIORITY,
+    impact: IssueImpact | None = None,
     parent_id: int | None = None,
     reporter_id: int | None = None,
     assignee_id: int | None = None,
@@ -251,6 +253,7 @@ def create_issue(
         target_release=_clean_target_release(target_release),
         status=status,
         priority=priority,
+        impact=impact,
         reporter_id=reporter_id,
         assignee_id=assignee_id,
         start_at=start_at,
@@ -308,6 +311,7 @@ def update_issue(
     target_release: str | None = None,
     status: IssueStatus | None = None,
     priority: IssuePriority | None = None,
+    impact: IssueImpact | None | object = UNSET,
     parent_id: int | None | object = UNSET,
     assignee_id: int | None | object = UNSET,
     start_at: datetime | None | object = UNSET,
@@ -408,6 +412,13 @@ def update_issue(
             history_service.priority_label(priority),
         )
         issue.priority = priority
+    if impact is not UNSET and impact != issue.impact:
+        _note(
+            history_service.FIELD_IMPACT,
+            history_service.impact_label(issue.impact),
+            history_service.impact_label(impact),  # type: ignore[arg-type]
+        )
+        issue.impact = impact  # type: ignore[assignment]
     if parent_id is not UNSET and parent_id != issue.parent_id:
         old_parent = history_service.parent_label(session, issue.parent_id)
         new_parent = history_service.parent_label(session, parent_id)  # type: ignore[arg-type]
@@ -918,6 +929,19 @@ def parse_story_points(raw: str) -> int | None:
     if not text.isdigit():
         raise InvalidIssueError("Story points must be a whole number.")
     return int(text)
+
+
+def parse_impact(raw: str) -> IssueImpact | None:
+    """A blank box is unset. Anything other than a known rank is refused."""
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return IssueImpact(text)
+    except ValueError as exc:
+        raise InvalidIssueError(
+            "Impact must be Critical, High, Medium, or Low.",
+        ) from exc
 
 
 def parse_business_value(raw: str) -> int | None:

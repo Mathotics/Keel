@@ -84,6 +84,7 @@ Create body:
   "target_release": "",
   "status": "todo",
   "priority": "p4",
+  "impact": null,
   "parent_id": null,
   "sprint_id": null,
   "assignee_id": 2,
@@ -115,6 +116,7 @@ Response body, with the fields the interface needs added:
   "target_release": "",
   "status": "todo",
   "priority": "p4",
+  "impact": null,
   "parent_id": null,
   "sprint_id": null,
   "reporter_id": 1,
@@ -314,6 +316,7 @@ Non-JavaScript fallbacks post to `/web` routes that redirect rather than returni
 | `POST` | `/web/issues/{issue_id}/title` | The issue page's title |
 | `POST` | `/web/issues/{issue_id}/type` | The issue page's type |
 | `POST` | `/web/issues/{issue_id}/priority` | The issue page's priority |
+| `POST` | `/web/issues/{issue_id}/impact` | The issue page's impact |
 | `POST` | `/web/issues/{issue_id}/description` | The issue page's description |
 | `POST` | `/web/issues/{issue_id}/definition-of-done` | The issue page's definition of done |
 | `POST` | `/web/issues/{issue_id}/location` | The issue page's location |
