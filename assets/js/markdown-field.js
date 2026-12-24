@@ -1,6 +1,9 @@
 // Write / Preview for the Markdown fields. Write keeps the source. Preview
 // shows that source rendered and still accepts edits, which are written back
-// into the source. The toolbar toggles the same syntax the server renders,
+// into the source. After a Preview edit, completed Markdown is replaced with
+// the formatted element. Typing "# " starts a heading, typing "> " starts a
+// quote, and "*italic*" or "_italic_" becomes italic. The rest of Preview stays in place.
+// The toolbar toggles the same syntax the server renders,
 // and a button stays highlighted while the caret is in that formatting.
 // A field with Check and Cancel rests on the rendered text. Clicking that
 // text opens this editor, and Check or Cancel closes it. The rendered text
@@ -91,11 +94,27 @@
     textarea.addEventListener("input", () => refreshSave(editor, textarea));
     writeTab.addEventListener("click", () => showWrite(editor, textarea));
     previewTab.addEventListener("click", () => showPreview(editor, textarea, preview));
+    preview.addEventListener("compositionstart", () => {
+      editor.dataset.keelMdCompose = "on";
+    });
+    preview.addEventListener("compositionend", () => {
+      editor.dataset.keelMdCompose = "";
+      promoteCompletedSyntax(preview);
+      syncPreview(textarea, preview);
+      refreshState(editor);
+    });
     preview.addEventListener("input", () => {
+      if (editor.dataset.keelMdCompose !== "on") {
+        promoteCompletedSyntax(preview);
+      }
       syncPreview(textarea, preview);
       refreshState(editor);
     });
     preview.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        leaveTrailingFence(preview, event);
+        return;
+      }
       if (event.key !== "Enter" || event.shiftKey) {
         return;
       }
@@ -144,6 +163,14 @@
         event.preventDefault();
       }
     });
+    preview.addEventListener("change", (event) => {
+      const box = event.target;
+      if (!box || box.tagName !== "INPUT" || box.type !== "checkbox" || !preview.contains(box)) {
+        return;
+      }
+      syncPreview(textarea, preview);
+      refreshState(editor);
+    });
     for (const button of editor.querySelectorAll("[data-keel-md]")) {
       button.addEventListener("click", () => {
         const action = button.getAttribute("data-keel-md");
@@ -180,6 +207,7 @@
   }
 
   function showWrite(editor, textarea) {
+    editor.dataset.keelMdRender = String(Number(editor.dataset.keelMdRender || "0") + 1);
     editor.classList.remove("is-preview");
     const preview = editor.querySelector(".keel-md__preview");
     if (preview) {
@@ -193,48 +221,431 @@
 
   function showPreview(editor, textarea, preview) {
     editor.dataset.keelMdHold = "on";
+    editor.dataset.keelMdRender = String(Number(editor.dataset.keelMdRender || "0") + 1);
     editor.classList.add("is-preview");
     markTabs(editor, "preview");
     preview.hidden = false;
     preview.contentEditable = "true";
     preview.classList.remove("is-blank");
     preview.textContent = "Preview…";
-    const body = new FormData();
-    body.set("body", textarea.value);
-    fetch("/web/markdown/preview", {
-      method: "POST",
-      body,
-      credentials: "same-origin",
-      headers: keelCsrfHeaders(),
-    })
-      .then((response) => {
-        if (!response.ok || response.headers.get("X-Keel-Markdown") !== "preview") {
-          preview.textContent = "Preview is unavailable.";
-          preview.contentEditable = "false";
-          return null;
-        }
-        return response.text();
-      })
+    const seq = editor.dataset.keelMdRender;
+    requestPreview(textarea.value)
       .then((html) => {
-        if (html === null || !editor.classList.contains("is-preview")) {
+        if (html === null || seq !== editor.dataset.keelMdRender || !editor.classList.contains("is-preview")) {
+          if (html === null && seq === editor.dataset.keelMdRender) {
+            preview.textContent = "Preview is unavailable.";
+            preview.contentEditable = "false";
+          }
           return;
         }
-        if (!textarea.value.trim()) {
-          preview.innerHTML = "";
-        } else {
-          preview.innerHTML = html;
-        }
-        markBlank(preview);
+        paintPreview(preview, textarea.value, html);
         preview.focus();
       })
       .catch(() => {
+        if (seq !== editor.dataset.keelMdRender) {
+          return;
+        }
         preview.textContent = "Preview is unavailable.";
         preview.contentEditable = "false";
       })
       .finally(() => {
-        editor.dataset.keelMdHold = "";
-        refreshState(editor);
+        if (seq === editor.dataset.keelMdRender) {
+          editor.dataset.keelMdHold = "";
+          refreshState(editor);
+        }
       });
+  }
+
+  function requestPreview(source) {
+    if (typeof fetch !== "function") {
+      return Promise.resolve(null);
+    }
+    const body = new FormData();
+    body.set("body", source);
+    return fetch("/web/markdown/preview", {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: keelCsrfHeaders(),
+    }).then((response) => {
+      if (!response.ok || response.headers.get("X-Keel-Markdown") !== "preview") {
+        return null;
+      }
+      return response.text();
+    });
+  }
+
+  function paintPreview(preview, source, html) {
+    if (!source.trim()) {
+      preview.innerHTML = "";
+    } else {
+      preview.innerHTML = html;
+    }
+    armTaskBoxes(preview);
+    markBlank(preview);
+  }
+
+  // Completed Markdown in the current text becomes the formatted element.
+  // The rest of Preview stays as it is, so Enter and ordinary typing stay
+  // inside the rendered field instead of reloading it as a second source box.
+  function promoteCompletedSyntax(preview) {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount || !selection.isCollapsed || !selection.anchorNode) {
+      return;
+    }
+    const node = selection.anchorNode;
+    if (!preview.contains(node) || node.nodeType !== Node.TEXT_NODE) {
+      return;
+    }
+    normalizeCaretText(node);
+    if (closestTag(node, "code, pre, a")) {
+      return;
+    }
+    if (promoteFence(preview, selection)) {
+      return;
+    }
+    if (insideOpenFence(preview, selection) || (node.textContent || "").includes("```")) {
+      return;
+    }
+    if (promoteTable(preview, selection) || appendTableRow(preview, selection)) {
+      return;
+    }
+    if (promoteCheckbox(node, selection.anchorOffset)) {
+      return;
+    }
+    if (promoteInline(node, selection.anchorOffset)) {
+      return;
+    }
+    promoteBlock(node, preview);
+  }
+
+  function normalizeCaretText(node) {
+    if (!node.textContent.includes("\u200b")) {
+      return;
+    }
+    const selection = node.ownerDocument.defaultView.getSelection();
+    const offset = selection.anchorNode === node ? selection.anchorOffset : node.textContent.length;
+    const removed = (node.textContent.slice(0, offset).match(/\u200b/g) || []).length;
+    node.textContent = node.textContent.replace(/\u200b/g, "");
+    if (selection.anchorNode !== node) {
+      return;
+    }
+    const range = node.ownerDocument.createRange();
+    range.setStart(node, Math.max(0, Math.min(node.textContent.length, offset - removed)));
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function promoteInline(node, caret) {
+    const text = node.textContent.replace(/\u200b/g, "");
+    const patterns = [
+      { re: /`([^`\n]+)`/g, tag: "code" },
+      { re: /\*\*([^*\n]+)\*\*/g, tag: "strong" },
+      { re: /(^|[^*])\*([^*\n]+)\*(?!\*)/g, tag: "em", group: 2 },
+      { re: /(^|[^_])_([^_\n]+)_(?!_)/g, tag: "em", group: 2 },
+      { re: /\[([^\]\n]+)\]\(([^)\n]+)\)/g, tag: "a" },
+    ];
+    for (const pattern of patterns) {
+      const match = matchAtCaret(text, caret, pattern.re);
+      if (!match) {
+        continue;
+      }
+      const start = match.index + (pattern.group ? match[1].length : 0);
+      const end = match.index + match[0].length;
+      const inner = pattern.group ? match[pattern.group] : match[1];
+      const element = node.ownerDocument.createElement(pattern.tag);
+      if (pattern.tag === "a") {
+        element.setAttribute("href", match[2]);
+        element.textContent = match[1];
+      } else {
+        element.textContent = inner;
+      }
+      replaceTextRange(node, start, end, element);
+      return true;
+    }
+    return false;
+  }
+
+  function matchAtCaret(text, caret, pattern) {
+    pattern.lastIndex = 0;
+    let match = pattern.exec(text);
+    while (match) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (caret >= start && caret <= end) {
+        return match;
+      }
+      if (pattern.lastIndex === match.index) {
+        pattern.lastIndex += 1;
+      }
+      match = pattern.exec(text);
+    }
+    return null;
+  }
+
+  function replaceTextRange(node, start, end, element) {
+    const before = node.textContent.slice(0, start);
+    const after = node.textContent.slice(end);
+    const parent = node.parentNode;
+    const fragment = node.ownerDocument.createDocumentFragment();
+    if (before) {
+      fragment.appendChild(node.ownerDocument.createTextNode(before));
+    }
+    fragment.appendChild(element);
+    if (after) {
+      fragment.appendChild(node.ownerDocument.createTextNode(after));
+    }
+    if (parent.classList && parent.classList.contains("keel-md__preview")) {
+      const paragraph = node.ownerDocument.createElement("p");
+      paragraph.appendChild(fragment);
+      parent.replaceChild(paragraph, node);
+    } else {
+      parent.replaceChild(fragment, node);
+    }
+    placeCaretAfter(element);
+  }
+
+  function promoteBlock(node, preview) {
+    if (closestTag(node, "h1,h2,h3,h4,h5,h6,blockquote,li,pre")) {
+      return;
+    }
+    const parent = node.parentNode;
+    if (!parent || (parent !== preview && !/^(P|DIV)$/.test(parent.tagName))) {
+      return;
+    }
+    const bounds = lineBounds(node);
+    if (lineHasMarkup(bounds.start, bounds.end)) {
+      return;
+    }
+    const raw = lineText(bounds.start, bounds.end);
+    const built = blockFromLine(preview, raw);
+    if (!built) {
+      return;
+    }
+    replaceLine(preview, bounds, built.element);
+    placeCaretAtEnd(built.caret);
+  }
+
+  function lineBounds(node) {
+    let start = node;
+    while (start.previousSibling && start.previousSibling.nodeName !== "BR") {
+      start = start.previousSibling;
+    }
+    let end = node.nextSibling;
+    while (end && end.nodeName !== "BR") {
+      end = end.nextSibling;
+    }
+    return { start, end };
+  }
+
+  function lineHasMarkup(start, end) {
+    let node = start;
+    while (node && node !== end) {
+      if (node.nodeType === Node.ELEMENT_NODE && node.nodeName !== "BR") {
+        return true;
+      }
+      node = node.nextSibling;
+    }
+    return false;
+  }
+
+  function lineText(start, end) {
+    let text = "";
+    let node = start;
+    while (node && node !== end) {
+      text += node.textContent || "";
+      node = node.nextSibling;
+    }
+    return text.replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+  }
+
+  function blockFromLine(preview, raw) {
+    const heading = raw.match(/^(#{1,6})[ \t]+(.*)$/);
+    if (heading) {
+      const element = preview.ownerDocument.createElement("h" + heading[1].length);
+      setBlockText(element, heading[2]);
+      return { element, caret: element };
+    }
+    const quote = raw.match(/^>[ \t]+(.*)$/);
+    if (quote) {
+      const element = preview.ownerDocument.createElement("blockquote");
+      const paragraph = preview.ownerDocument.createElement("p");
+      setBlockText(paragraph, quote[1]);
+      element.appendChild(paragraph);
+      return { element, caret: paragraph };
+    }
+    const bullet = raw.match(/^[-*][ \t]+(.*)$/);
+    if (bullet) {
+      const list = listBlock(preview, "ul", bullet[1].trim());
+      return { element: list, caret: list.querySelector("li") };
+    }
+    const numbered = raw.match(/^\d+\.[ \t]+(.*)$/);
+    if (numbered) {
+      const list = listBlock(preview, "ol", numbered[1].trim());
+      return { element: list, caret: list.querySelector("li") };
+    }
+    return null;
+  }
+
+  function replaceLine(preview, bounds, element) {
+    const parent = bounds.start.parentNode;
+    const doc = preview.ownerDocument;
+    const leadBreak = bounds.start.previousSibling && bounds.start.previousSibling.nodeName === "BR" ? bounds.start.previousSibling : null;
+    const trailBreak = bounds.end && bounds.end.nodeName === "BR" ? bounds.end : null;
+    const before = doc.createDocumentFragment();
+    let cursor = parent.firstChild;
+    const beforeStop = leadBreak || bounds.start;
+    while (cursor && cursor !== beforeStop) {
+      const next = cursor.nextSibling;
+      before.appendChild(cursor);
+      cursor = next;
+    }
+    const after = doc.createDocumentFragment();
+    cursor = trailBreak ? trailBreak.nextSibling : bounds.end;
+    while (cursor) {
+      const next = cursor.nextSibling;
+      after.appendChild(cursor);
+      cursor = next;
+    }
+    while (parent.firstChild) {
+      parent.firstChild.remove();
+    }
+    const beforeHas = fragmentHasContent(before);
+    const afterHas = fragmentHasContent(after);
+    if (parent === preview) {
+      parent.appendChild(before);
+      if (leadBreak && beforeHas) {
+        parent.appendChild(doc.createElement("br"));
+      }
+      parent.appendChild(element);
+      if (trailBreak && afterHas) {
+        parent.appendChild(doc.createElement("br"));
+      }
+      parent.appendChild(after);
+      return;
+    }
+    const tag = parent.tagName.toLowerCase();
+    if (!beforeHas && !afterHas) {
+      parent.replaceWith(element);
+      return;
+    }
+    if (beforeHas) {
+      parent.appendChild(before);
+      parent.after(element);
+    } else {
+      parent.replaceWith(element);
+    }
+    if (afterHas) {
+      const rest = doc.createElement(tag);
+      rest.appendChild(after);
+      element.after(rest);
+    }
+  }
+
+  function fragmentHasContent(fragment) {
+    const probe = fragment.ownerDocument.createElement("div");
+    probe.appendChild(fragment.cloneNode(true));
+    return !!probe.textContent.replace(/\u200b/g, "").trim() || !!probe.querySelector("br, img, ul, ol, blockquote, pre, hr, table");
+  }
+
+  function setBlockText(element, text) {
+    const value = text.replace(/\s+$/, "");
+    if (value) {
+      element.textContent = value;
+      return;
+    }
+    element.appendChild(element.ownerDocument.createTextNode("\u200b"));
+  }
+
+  function listBlock(preview, tag, text) {
+    const list = preview.ownerDocument.createElement(tag);
+    const item = preview.ownerDocument.createElement("li");
+    setBlockText(item, text);
+    list.appendChild(item);
+    return list;
+  }
+
+  function promoteCheckbox(node, caret) {
+    const text = (node.textContent || "").replace(/\u200b/g, "").replace(/\u00a0/g, " ");
+    const pattern = /\[([ xX])\][ \t]+/g;
+    let match = pattern.exec(text);
+    while (match) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (caret >= start && caret <= end) {
+        const box = node.ownerDocument.createElement("input");
+        box.type = "checkbox";
+        box.checked = match[1] !== " ";
+        box.contentEditable = "false";
+        replaceTextRange(node, start, end, box);
+        return true;
+      }
+      match = pattern.exec(text);
+    }
+    return false;
+  }
+
+  function armTaskBoxes(root) {
+    for (const box of root.querySelectorAll("input[type=checkbox]")) {
+      box.contentEditable = "false";
+    }
+  }
+
+  function leaveTrailingFence(preview, event) {
+    const selection = window.getSelection();
+    const node = selection && selection.anchorNode;
+    if (!selection || !selection.isCollapsed || !node || !preview.contains(node)) {
+      return;
+    }
+    const pre = closestTag(node, "pre");
+    if (!pre || !preview.contains(pre) || !caretAtEndOfPre(pre, selection) || contentAfter(preview, pre)) {
+      return;
+    }
+    event.preventDefault();
+    placeCaretAfter(pre);
+  }
+
+  function caretAtEndOfPre(pre, selection) {
+    const range = selection.getRangeAt(0);
+    const rest = pre.ownerDocument.createRange();
+    rest.selectNodeContents(pre);
+    rest.setStart(range.endContainer, range.endOffset);
+    const leftover = rest.toString().replace(/\u200b/g, "");
+    return leftover === "" || leftover === "\n";
+  }
+
+  function contentAfter(preview, element) {
+    const range = preview.ownerDocument.createRange();
+    range.setStartAfter(element);
+    range.setEnd(preview, preview.childNodes.length);
+    const holder = preview.ownerDocument.createElement("div");
+    holder.appendChild(range.cloneContents());
+    return !!holder.textContent.replace(/\u200b/g, "").trim() || !!holder.querySelector("br, img, ul, ol, pre, blockquote, hr, table, h1, h2, h3, h4, h5, h6");
+  }
+
+  function placeCaretAfter(node) {
+    let holder = node.nextSibling;
+    if (!holder || holder.nodeType !== Node.TEXT_NODE) {
+      holder = node.ownerDocument.createTextNode("\u200b");
+      node.parentNode.insertBefore(holder, node.nextSibling);
+    }
+    const range = node.ownerDocument.createRange();
+    const offset = holder.textContent.startsWith("\u200b") ? 1 : 0;
+    range.setStart(holder, Math.min(offset, holder.textContent.length));
+    range.collapse(true);
+    const selection = node.ownerDocument.defaultView.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function placeCaretAtEnd(element) {
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = element.ownerDocument.defaultView.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
   }
 
   function markTabs(editor, mode) {
@@ -288,6 +699,8 @@
       link: !!closestTag(node, "a"),
       bullet: !!closestTag(node, "ul"),
       number: !!closestTag(node, "ol"),
+      table: !!closestTag(node, "table"),
+      checkbox: !!(node.parentElement && node.parentElement.querySelector("input[type=checkbox]")),
     };
   }
 
@@ -333,6 +746,10 @@
       const opened = togglePreviewLink(preview);
       markBlank(preview);
       return opened ? "dialog" : undefined;
+    } else if (action === "table") {
+      insertPreviewTable(preview);
+    } else if (action === "checkbox") {
+      insertPreviewCheckbox(preview);
     }
     markBlank(preview);
   }
@@ -406,12 +823,620 @@
       insertEmptyMark("code");
       return;
     }
-    const text = selection.toString();
-    if (text.indexOf("\n") !== -1) {
-      document.execCommand("insertHTML", false, "<pre><code>" + escapeHtml(text) + "</code></pre>");
+    const text = selectedPreviewText(selection);
+    if (selectionHasLineBreak(selection, text)) {
+      replaceSelectionWithFence(preview, selection, text);
       return;
     }
     document.execCommand("insertHTML", false, "<code>" + escapeHtml(text) + "</code>");
+  }
+
+  function selectedPreviewText(selection) {
+    const range = selection.getRangeAt(0);
+    return plainTextFromNode(range.cloneContents(), null, 0).replace(/\n$/, "");
+  }
+
+  function selectionHasLineBreak(selection, text) {
+    if (text.indexOf("\n") !== -1) {
+      return true;
+    }
+    const holder = selection.anchorNode.ownerDocument.createElement("div");
+    holder.appendChild(selection.getRangeAt(0).cloneContents());
+    return !!holder.querySelector("br, p, div, li, pre, blockquote, h1, h2, h3, h4, h5, h6");
+  }
+
+  function replaceSelectionWithFence(preview, selection, text) {
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const pre = fenceElement(preview, text);
+    range.insertNode(pre);
+    liftFence(preview, pre);
+    placeCaretAfter(pre);
+  }
+
+  function fenceElement(preview, text) {
+    const pre = preview.ownerDocument.createElement("pre");
+    const code = preview.ownerDocument.createElement("code");
+    if (text) {
+      code.textContent = text;
+    } else {
+      code.appendChild(preview.ownerDocument.createTextNode("\u200b"));
+    }
+    pre.appendChild(code);
+    return pre;
+  }
+
+  function liftFence(preview, pre) {
+    const parent = pre.parentNode;
+    if (!parent || parent === preview) {
+      return;
+    }
+    const leftover = parent.textContent.replace(pre.textContent, "").replace(/\u200b/g, "").trim();
+    if (!leftover) {
+      parent.replaceWith(pre);
+    }
+  }
+
+  function isFenceOpen(text) {
+    return /^```[^`]*$/.test(String(text || "").trim());
+  }
+
+  function isFenceClose(text) {
+    return String(text || "").trim() === "```";
+  }
+
+  function fenceScan(lines, until) {
+    let open = false;
+    let openIndex = -1;
+    for (let index = 0; index < until; index += 1) {
+      const line = lines[index];
+      if (line === "\u0000") {
+        open = false;
+        openIndex = -1;
+        continue;
+      }
+      if (!open && isFenceOpen(line)) {
+        open = true;
+        openIndex = index;
+      } else if (open && isFenceClose(line)) {
+        open = false;
+        openIndex = -1;
+      }
+    }
+    return { open, openIndex };
+  }
+
+  function insideOpenFence(preview, selection) {
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = before.split("\n");
+    return fenceScan(lines, Math.max(0, lines.length - 1)).open;
+  }
+
+  function promoteFence(preview, selection) {
+    const full = plainTextFromNode(preview, null, 0);
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = full.split("\n");
+    const caretLine = before.split("\n").length - 1;
+    if (caretLine < 0 || caretLine >= lines.length || !isFenceClose(lines[caretLine])) {
+      return false;
+    }
+    const scan = fenceScan(lines, caretLine);
+    if (!scan.open || scan.openIndex < 0) {
+      return false;
+    }
+    const body = lines.slice(scan.openIndex + 1, caretLine).join("\n").replace(/\u0000/g, "");
+    const start = plainOffsetOfLine(full, scan.openIndex);
+    const end = plainOffsetOfLine(full, caretLine) + lines[caretLine].length;
+    const startPoint = pointAtPlainOffset(preview, start);
+    const endPoint = pointAtPlainOffset(preview, end);
+    if (!startPoint || !endPoint) {
+      return false;
+    }
+    const range = preview.ownerDocument.createRange();
+    range.setStart(startPoint.node, startPoint.offset);
+    range.setEnd(endPoint.node, endPoint.offset);
+    range.deleteContents();
+    const pre = fenceElement(preview, body);
+    range.insertNode(pre);
+    liftFence(preview, pre);
+    placeCaretAfter(pre);
+    return true;
+  }
+
+  function plainOffsetOfLine(text, lineIndex) {
+    const lines = text.split("\n");
+    let offset = 0;
+    for (let index = 0; index < lineIndex; index += 1) {
+      offset += lines[index].length + 1;
+    }
+    return offset;
+  }
+
+  function plainTextFromNode(root, stopNode, stopOffset) {
+    let text = "";
+    let stopped = false;
+    function emitBreak() {
+      if (!stopped) {
+        text += "\n";
+      }
+    }
+    function walk(node, isRoot) {
+      if (stopped || !node) {
+        return;
+      }
+      if (node.nodeType === Node.TEXT_NODE) {
+        const raw = node.nodeValue || "";
+        if (stopNode === node) {
+          text += raw.slice(0, stopOffset).replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+          stopped = true;
+          return;
+        }
+        text += raw.replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) {
+        return;
+      }
+      if (stopNode === node) {
+        const children = [...node.childNodes];
+        for (let index = 0; index < stopOffset && index < children.length; index += 1) {
+          walk(children[index], false);
+        }
+        stopped = true;
+        return;
+      }
+      if (node.nodeName === "BR") {
+        emitBreak();
+        return;
+      }
+      if (node.nodeName === "PRE" || node.nodeName === "TABLE") {
+        if (text && !text.endsWith("\n")) {
+          emitBreak();
+        }
+        text += "\u0000";
+        emitBreak();
+        return;
+      }
+      const block = !isRoot && /^(P|DIV|LI|H[1-6]|BLOCKQUOTE|UL|OL)$/.test(node.nodeName);
+      if (block && text && !text.endsWith("\n")) {
+        emitBreak();
+      }
+      for (const child of node.childNodes) {
+        walk(child, false);
+      }
+      if (block) {
+        emitBreak();
+      }
+    }
+    walk(root, true);
+    return text;
+  }
+
+  function pointAtPlainOffset(root, target) {
+    let seen = 0;
+    let found = null;
+    function walk(node, isRoot) {
+      if (found || !node) {
+        return;
+      }
+      if (node.nodeType === Node.TEXT_NODE) {
+        const raw = node.nodeValue || "";
+        const clean = raw.replace(/\u200b/g, "").replace(/\u00a0/g, " ").replace(/\n/g, "");
+        if (seen + clean.length >= target) {
+          let cleanSeen = 0;
+          let rawOffset = 0;
+          while (rawOffset < raw.length && seen + cleanSeen < target) {
+            if (raw.charAt(rawOffset) !== "\u200b" && raw.charAt(rawOffset) !== "\n") {
+              cleanSeen += 1;
+            }
+            rawOffset += 1;
+          }
+          found = { node, offset: rawOffset };
+          return;
+        }
+        seen += clean.length;
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        return;
+      }
+      if (node.nodeName === "BR") {
+        if (seen + 1 >= target && target > seen) {
+          found = { node: node.parentNode, offset: [...node.parentNode.childNodes].indexOf(node) + 1 };
+          seen += 1;
+          return;
+        }
+        seen += 1;
+        return;
+      }
+      if (node.nodeName === "PRE" || node.nodeName === "TABLE") {
+        if (textWouldBreak(seen)) {
+          seen += 1;
+        }
+        seen += 1;
+        if (seen >= target) {
+          found = { node: node.parentNode, offset: [...node.parentNode.childNodes].indexOf(node) + 1 };
+          return;
+        }
+        seen += 1;
+        return;
+      }
+      const block = !isRoot && /^(P|DIV|LI|H[1-6]|BLOCKQUOTE|UL|OL)$/.test(node.nodeName);
+      if (block && seen && !endsWithBreak(root, seen)) {
+        seen += 1;
+      }
+      for (const child of node.childNodes) {
+        walk(child, false);
+      }
+      if (block) {
+        if (seen >= target && !found) {
+          found = { node, offset: node.childNodes.length };
+        }
+        seen += 1;
+      }
+    }
+    walk(root, true);
+    if (found) {
+      return found;
+    }
+    return { node: root, offset: root.childNodes.length };
+  }
+
+  function textWouldBreak(seen) {
+    return seen > 0;
+  }
+
+  function promoteTable(preview, selection) {
+    if (closestTag(selection.anchorNode, "table, pre, code, a")) {
+      return false;
+    }
+    const full = plainTextFromNode(preview, null, 0);
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = full.split("\n");
+    const caretLine = before.split("\n").length - 1;
+    const found = tableAround(lines, caretLine);
+    if (!found) {
+      return false;
+    }
+    const start = plainOffsetOfLine(full, found.start);
+    const end = plainOffsetOfLine(full, found.end - 1) + lines[found.end - 1].length;
+    const startPoint = pointAtPlainOffset(preview, start);
+    const endPoint = pointAtPlainOffset(preview, end);
+    if (!startPoint || !endPoint) {
+      return false;
+    }
+    const range = preview.ownerDocument.createRange();
+    range.setStart(startPoint.node, startPoint.offset);
+    range.setEnd(endPoint.node, endPoint.offset);
+    range.deleteContents();
+    const table = tableFromLines(preview.ownerDocument, lines.slice(found.start, found.end));
+    range.insertNode(table);
+    liftTable(preview, table);
+    placeCaretAtEnd(table.querySelector("th, td") || table);
+    return true;
+  }
+
+  function appendTableRow(preview, selection) {
+    if (closestTag(selection.anchorNode, "table, pre, code, a")) {
+      return false;
+    }
+    const full = plainTextFromNode(preview, null, 0);
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = full.split("\n");
+    const caretLine = before.split("\n").length - 1;
+    if (caretLine < 1 || caretLine >= lines.length) {
+      return false;
+    }
+    const cells = tableCells(lines[caretLine]);
+    if (!cells || lines[caretLine - 1] !== "\u0000") {
+      return false;
+    }
+    const tables = preview.querySelectorAll("table");
+    const table = tables[tables.length - 1];
+    if (!table) {
+      return false;
+    }
+    const columns = table.querySelectorAll("tr")[0].children.length;
+    const body = table.tBodies[0] || table.appendChild(preview.ownerDocument.createElement("tbody"));
+    body.appendChild(tableRow(preview.ownerDocument, padCells(cells, columns), "td", alignmentsOf(table)));
+    const start = plainOffsetOfLine(full, caretLine);
+    const end = start + lines[caretLine].length;
+    const startPoint = pointAtPlainOffset(preview, start);
+    const endPoint = pointAtPlainOffset(preview, end);
+    if (startPoint && endPoint) {
+      const range = preview.ownerDocument.createRange();
+      range.setStart(startPoint.node, startPoint.offset);
+      range.setEnd(endPoint.node, endPoint.offset);
+      range.deleteContents();
+    }
+    placeCaretAtEnd(body.lastElementChild.lastElementChild || table);
+    return true;
+  }
+
+  function tableAround(lines, caretLine) {
+    for (let start = 0; start < lines.length - 1; start += 1) {
+      const header = tableCells(lines[start]);
+      if (!header || !validDelimiter(lines[start + 1], header.length)) {
+        continue;
+      }
+      if (start > 0 && lines[start - 1].trim() !== "") {
+        continue;
+      }
+      let end = start + 2;
+      while (end < lines.length && lines[end].trim() && tableCells(lines[end])) {
+        end += 1;
+      }
+      if (caretLine >= start && caretLine < end) {
+        return { start: start, end: end };
+      }
+    }
+    return null;
+  }
+
+  function tableFromLines(doc, lines) {
+    const header = tableCells(lines[0]) || [];
+    const aligns = delimiterAligns(lines[1], header.length);
+    const table = doc.createElement("table");
+    const head = doc.createElement("thead");
+    head.appendChild(tableRow(doc, header, "th", aligns));
+    table.appendChild(head);
+    const body = doc.createElement("tbody");
+    for (const line of lines.slice(2)) {
+      body.appendChild(tableRow(doc, padCells(tableCells(line) || [], header.length), "td", aligns));
+    }
+    table.appendChild(body);
+    return table;
+  }
+
+  function tableRow(doc, cells, tag, aligns) {
+    const row = doc.createElement("tr");
+    cells.forEach((text, index) => {
+      const cell = doc.createElement(tag);
+      if (aligns[index] === "center" || aligns[index] === "right") {
+        cell.setAttribute("align", aligns[index]);
+      }
+      fillTableCell(cell, text);
+      row.appendChild(cell);
+    });
+    return row;
+  }
+
+  function fillTableCell(cell, text) {
+    const value = text.replace(/\\\|/g, "|").trim();
+    if (!value) {
+      cell.appendChild(cell.ownerDocument.createElement("br"));
+      return;
+    }
+    cell.textContent = value;
+    formatCellMarkdown(cell);
+  }
+
+  function formatCellMarkdown(cell) {
+    const patterns = [
+      { re: /`([^`\n]+)`/, tag: "code" },
+      { re: /\*\*([^*\n]+)\*\*/, tag: "strong" },
+      { re: /(^|[^*])\*([^*\n]+)\*(?!\*)/, tag: "em", group: 2 },
+      { re: /(^|[^_])_([^_\n]+)_(?!_)/, tag: "em", group: 2 },
+      { re: /\[([^\]\n]+)\]\(([^)\n]+)\)/, tag: "a" },
+    ];
+    let guard = 0;
+    while (guard < 20) {
+      guard += 1;
+      const textNode = firstTextNode(cell);
+      if (!textNode) {
+        return;
+      }
+      const text = textNode.textContent;
+      let matched = false;
+      for (const pattern of patterns) {
+        const match = text.match(pattern.re);
+        if (!match) {
+          continue;
+        }
+        const start = match.index + (pattern.group ? match[1].length : 0);
+        const end = match.index + match[0].length;
+        const inner = pattern.group ? match[pattern.group] : match[1];
+        const element = cell.ownerDocument.createElement(pattern.tag);
+        if (pattern.tag === "a") {
+          element.setAttribute("href", match[2]);
+          element.textContent = match[1];
+        } else {
+          element.textContent = inner;
+        }
+        replaceTextRange(textNode, start, end, element);
+        matched = true;
+        break;
+      }
+      if (!matched) {
+        return;
+      }
+    }
+  }
+
+  function firstTextNode(root) {
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    return walker.nextNode();
+  }
+
+  function liftTable(preview, table) {
+    const parent = table.parentNode;
+    if (!parent || parent === preview || !/^(P|DIV)$/.test(parent.tagName)) {
+      return;
+    }
+    if (!parent.textContent.replace(/\u200b/g, "").trim() && parent.childNodes.length === 1) {
+      parent.replaceWith(table);
+      return;
+    }
+    parent.after(table);
+    if (!parent.textContent.replace(/\u200b/g, "").trim()) {
+      parent.remove();
+    }
+  }
+
+  function insertPreviewTable(preview) {
+    const selection = window.getSelection();
+    const node = selection && selection.anchorNode;
+    if (node && closestTag(node, "table")) {
+      return;
+    }
+    const table = tableFromLines(preview.ownerDocument, [
+      "| Header | Header |",
+      "| --- | --- |",
+      "|  |  |",
+    ]);
+    if (!preview.textContent.replace(/\u200b/g, "").trim() && !preview.querySelector("table, ul, ol, pre, blockquote")) {
+      preview.replaceChildren(table);
+    } else if (node && preview.contains(node)) {
+      const block = closestTag(node, "p,div,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre,table") || preview;
+      if (block === preview) {
+        preview.appendChild(table);
+      } else {
+        block.after(table);
+      }
+    } else {
+      preview.appendChild(table);
+    }
+    const header = table.querySelector("th");
+    const range = preview.ownerDocument.createRange();
+    range.selectNodeContents(header);
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  }
+
+  function insertPreviewCheckbox(preview) {
+    const selection = window.getSelection();
+    const box = preview.ownerDocument.createElement("input");
+    box.type = "checkbox";
+    box.contentEditable = "false";
+    let range = null;
+    if (selection && selection.rangeCount && preview.contains(selection.anchorNode)) {
+      range = selection.getRangeAt(0);
+      range.deleteContents();
+    }
+    const host = checkboxHost(preview, range);
+    if (range && host.contains(range.startContainer) && range.startContainer !== preview) {
+      range.insertNode(box);
+    } else {
+      host.appendChild(box);
+    }
+    placeCaretAfter(box);
+  }
+
+  function checkboxHost(preview, range) {
+    const node = range ? range.startContainer : preview;
+    const block = closestTag(node, "p,div,li,h1,h2,h3,h4,h5,h6,td,th");
+    if (block && preview.contains(block) && block !== preview) {
+      return block;
+    }
+    if (node && node.parentNode === preview && node.nodeType === Node.TEXT_NODE) {
+      const paragraph = preview.ownerDocument.createElement("p");
+      node.parentNode.insertBefore(paragraph, node);
+      paragraph.appendChild(node);
+      return paragraph;
+    }
+    const blank = !preview.textContent.replace(/\u200b/g, "").trim()
+      && !preview.querySelector("ul, ol, pre, blockquote, table, h1, h2, h3, h4, h5, h6, input[type=checkbox]");
+    if (blank) {
+      preview.replaceChildren();
+    }
+    const paragraph = preview.ownerDocument.createElement("p");
+    preview.appendChild(paragraph);
+    return paragraph;
+  }
+
+  function tableCells(line) {
+    if (!line || line === "\u0000" || line.search(/\S/) > 3) {
+      return null;
+    }
+    const stripped = line.trim();
+    if (stripped.indexOf("|") === -1) {
+      return null;
+    }
+    const cells = [];
+    let current = "";
+    let inCode = false;
+    for (let index = 0; index < stripped.length; index += 1) {
+      const char = stripped.charAt(index);
+      if (char === "\\" && index + 1 < stripped.length) {
+        current += char + stripped.charAt(index + 1);
+        index += 1;
+        continue;
+      }
+      if (char === "`") {
+        inCode = !inCode;
+        current += char;
+        continue;
+      }
+      if (char === "|" && !inCode) {
+        cells.push(current);
+        current = "";
+        continue;
+      }
+      current += char;
+    }
+    cells.push(current);
+    if (stripped.charAt(0) === "|") {
+      cells.shift();
+    }
+    if (stripped.charAt(stripped.length - 1) === "|" && stripped.slice(-2) !== "\\|" && cells.length && cells[cells.length - 1] === "") {
+      cells.pop();
+    }
+    return cells.length ? cells : null;
+  }
+
+  function validDelimiter(line, columns) {
+    const cells = delimiterCells(line);
+    if (!cells || cells.length !== columns) {
+      return false;
+    }
+    return cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
+  }
+
+  function delimiterCells(line) {
+    const cells = tableCells(line);
+    if (cells) {
+      return cells;
+    }
+    const stripped = (line || "").trim();
+    return /^:?-+:?$/.test(stripped) ? [stripped] : null;
+  }
+
+  function delimiterAligns(line, columns) {
+    const cells = delimiterCells(line) || [];
+    const aligns = [];
+    for (let index = 0; index < columns; index += 1) {
+      const cell = (cells[index] || "").trim();
+      if (cell.startsWith(":") && cell.endsWith(":")) {
+        aligns.push("center");
+      } else if (cell.endsWith(":")) {
+        aligns.push("right");
+      } else if (cell.startsWith(":")) {
+        aligns.push("left");
+      } else {
+        aligns.push("");
+      }
+    }
+    return aligns;
+  }
+
+  function alignmentsOf(table) {
+    const header = table.querySelector("tr");
+    return [...header.children].map((cell) => cellAlign(cell));
+  }
+
+  function padCells(cells, columns) {
+    const next = cells.slice(0, columns);
+    while (next.length < columns) {
+      next.push("");
+    }
+    return next;
+  }
+
+  function endsWithBreak(root, seen) {
+    const text = plainTextFromNode(root, null, 0);
+    return text.charAt(seen - 1) === "\n";
   }
 
   function togglePreviewLink(preview) {
@@ -884,18 +1909,34 @@
 
   function markBlank(preview) {
     const text = preview.textContent.replace(/\u200b/g, "").trim();
-    const structure = preview.querySelector("ul, ol, blockquote, pre, hr, table");
+    const structure = preview.querySelector(
+      "ul, ol, blockquote, pre, hr, table, h1, h2, h3, h4, h5, h6, input[type=checkbox]",
+    );
     preview.classList.toggle("is-blank", !text && !structure);
   }
 
   function htmlToMarkdown(root) {
     const parts = [];
+    let inline = "";
+    const flushInline = () => {
+      const text = inline.replace(/[ \t]+\n/g, "\n").trim();
+      if (text) {
+        parts.push(text);
+      }
+      inline = "";
+    };
     for (const node of root.childNodes) {
+      if (isInlineMarkdownNode(node)) {
+        inline += inlineNode(node);
+        continue;
+      }
+      flushInline();
       const block = blockToMarkdown(node);
       if (block) {
         parts.push(block);
       }
     }
+    flushInline();
     let result = "";
     for (const part of parts) {
       if (!result) {
@@ -980,7 +2021,32 @@
     if (tag === "TABLE") {
       return tableToMarkdown(node);
     }
+    if (tag === "CODE") {
+      return "`" + node.textContent.replace(/\u200b/g, "") + "`";
+    }
+    if (tag === "STRONG" || tag === "B") {
+      return "**" + inlineMarkdown(node) + "**";
+    }
+    if (tag === "EM" || tag === "I") {
+      return "*" + inlineMarkdown(node) + "*";
+    }
+    if (tag === "A") {
+      return "[" + inlineMarkdown(node) + "](" + (node.getAttribute("href") || "") + ")";
+    }
+    if (tag === "INPUT" && node.type === "checkbox") {
+      return node.checked ? "[x] " : "[ ] ";
+    }
     return inlineMarkdown(node).trim() || null;
+  }
+
+  function isInlineMarkdownNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return true;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return false;
+    }
+    return /^(INPUT|BR|STRONG|B|EM|I|CODE|A|SPAN)$/.test(node.tagName);
   }
 
   function quoteInner(node) {
@@ -1032,10 +2098,28 @@
   }
 
   function itemMarkdown(item) {
-    if (hasBlock(item)) {
-      return htmlToMarkdown(item).replace(/\n/g, "\n  ");
+    const parts = [];
+    let inline = "";
+    function flush() {
+      const text = inline.replace(/\u200b/g, "").replace(/[ \t]+\n/g, "\n").trim();
+      if (text) {
+        parts.push(text);
+      }
+      inline = "";
     }
-    return inlineMarkdown(item).trim();
+    for (const child of item.childNodes) {
+      if (child.nodeType === Node.ELEMENT_NODE && (child.tagName === "UL" || child.tagName === "OL")) {
+        flush();
+        const nested = blockToMarkdown(child);
+        if (nested) {
+          parts.push(nested.replace(/^/gm, "    "));
+        }
+        continue;
+      }
+      inline += inlineNode(child);
+    }
+    flush();
+    return parts.join("\n");
   }
 
   function hasBlock(node) {
@@ -1076,6 +2160,12 @@
     if (tag === "UL" || tag === "OL" || tag === "PRE" || tag === "BLOCKQUOTE" || tag === "TABLE") {
       return blockToMarkdown(node) || "";
     }
+    if (tag === "INPUT") {
+      if (node.type === "checkbox") {
+        return node.checked ? "[x] " : "[ ] ";
+      }
+      return "";
+    }
     return inlineMarkdown(node);
   }
 
@@ -1087,14 +2177,47 @@
     const cells = (row) =>
       [...row.children].map((cell) => inlineMarkdown(cell).replace(/\|/g, "\\|").replace(/\n/g, " ").trim());
     const header = cells(rows[0]);
+    const aligns = [...rows[0].children].map((cell, index) => delimiterForAlign(cellAlign(cell) || cellAlign(rows[1] && rows[1].children[index])));
     const lines = [
       "| " + header.join(" | ") + " |",
-      "| " + header.map(() => "---").join(" | ") + " |",
+      "| " + aligns.join(" | ") + " |",
     ];
     for (const row of rows.slice(1)) {
-      lines.push("| " + cells(row).join(" | ") + " |");
+      const rowCells = cells(row);
+      while (rowCells.length < header.length) {
+        rowCells.push("");
+      }
+      lines.push("| " + rowCells.slice(0, header.length).join(" | ") + " |");
     }
     return lines.join("\n");
+  }
+
+  function cellAlign(cell) {
+    if (!cell) {
+      return "";
+    }
+    const align = (cell.getAttribute("align") || "").toLowerCase();
+    if (align === "center" || align === "right" || align === "left") {
+      return align;
+    }
+    const styled = ((cell.style && cell.style.textAlign) || "").toLowerCase();
+    if (styled === "center" || styled === "right" || styled === "left") {
+      return styled;
+    }
+    return "";
+  }
+
+  function delimiterForAlign(align) {
+    if (align === "center") {
+      return ":---:";
+    }
+    if (align === "right") {
+      return "---:";
+    }
+    if (align === "left") {
+      return ":---";
+    }
+    return "---";
   }
 
   function restoreCaret(caret, textarea) {
@@ -1243,25 +2366,30 @@
     while (item.firstChild) {
       paragraph.appendChild(item.firstChild);
     }
-    if (!paragraph.childNodes.length) {
-      paragraph.appendChild(document.createElement("br"));
+    if (!paragraph.childNodes.length || !paragraph.textContent.replace(/\u200b/g, "").trim()) {
+      paragraph.replaceChildren(document.createElement("br"));
     }
     const after = document.createElement(list.tagName.toLowerCase());
     let sibling = item.nextSibling;
     while (sibling) {
       const next = sibling.nextSibling;
-      after.appendChild(sibling);
+      if (sibling.nodeType === Node.ELEMENT_NODE && sibling.tagName === "LI") {
+        after.appendChild(sibling);
+      } else {
+        sibling.remove();
+      }
       sibling = next;
     }
     const parent = list.parentNode;
     item.remove();
     parent.insertBefore(paragraph, list.nextSibling);
-    if (after.childNodes.length) {
+    if (after.querySelector("li")) {
       parent.insertBefore(after, paragraph.nextSibling);
     }
-    if (!list.childNodes.length) {
+    if (!list.querySelector("li")) {
       list.remove();
     }
+    placeCaretAtStart(paragraph);
     return paragraph;
   }
 

@@ -21,6 +21,8 @@ function boot(value) {
           <button type="button" data-keel-md="link">Link</button>
           <button type="button" data-keel-md="bullet">•</button>
           <button type="button" data-keel-md="number">1.</button>
+          <button type="button" data-keel-md="checkbox" aria-label="Checkbox"></button>
+          <button type="button" data-keel-md="table" aria-label="Table"></button>
         </span>
         <textarea>${value}</textarea>
         <span class="keel-md__preview keel-markdown" hidden></span>
@@ -32,6 +34,7 @@ function boot(value) {
   );
   const { window } = dom;
   window.document.execCommand = () => false;
+  window.fetch = () => Promise.reject(new Error("preview is not mocked"));
   const dialogs = window.HTMLDialogElement.prototype;
   dialogs.showModal = function showModal() {
     this.open = true;
@@ -41,7 +44,7 @@ function boot(value) {
     this.open = false;
     this.dispatchEvent(new window.Event("close"));
   };
-  for (const file of ["assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
+  for (const file of ["assets/js/csrf.js", "assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
     const script = window.document.createElement("script");
     script.textContent = fs.readFileSync(path.join(root, file), "utf8");
     window.document.body.appendChild(script);
@@ -95,6 +98,11 @@ function selectContents(preview) {
 function enter(preview) {
   const window = preview.ownerDocument.defaultView;
   preview.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+}
+
+function arrowRight(preview) {
+  const window = preview.ownerDocument.defaultView;
+  preview.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
 }
 
 function previewFrom(value, html) {
@@ -160,6 +168,27 @@ test("preview enter continues a numbered list and a bullet list", () => {
   caretIn(bullets.preview, "Hello ".length);
   enter(bullets.preview);
   assert.equal(bullets.textarea.value, "- Hello\n- World");
+});
+
+test("preview enter on an empty bullet leaves the list and keeps the caret below it", () => {
+  const box = previewFrom("- Hello World", "<ul>\n<li>Hello World</li>\n</ul>");
+  const item = box.preview.querySelector("li");
+  const range = box.preview.ownerDocument.createRange();
+  range.selectNodeContents(item);
+  range.collapse(false);
+  const selection = box.window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  enter(box.preview);
+  assert.equal(box.preview.querySelectorAll("li").length, 2);
+  enter(box.preview);
+  assert.equal(box.textarea.value, "- Hello World");
+  assert.equal(box.preview.querySelectorAll("li").length, 1);
+  assert.equal(box.preview.querySelectorAll("ul").length, 1);
+  const caret = box.window.getSelection().anchorNode;
+  const paragraph = box.preview.querySelector("p");
+  assert.equal(Boolean(paragraph && caret && paragraph.contains(caret)), true);
+  assert.equal(box.preview.querySelector("li").contains(caret), false);
 });
 
 test("preview heading is not bold, and clicking it again keeps bold text", () => {
@@ -282,7 +311,7 @@ test("a resting field opens the editor on the text and closes it from cancel", a
     { url: "http://127.0.0.1/", pretendToBeVisual: true, runScripts: "dangerously" },
   );
   const { window } = dom;
-  for (const file of ["assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
+  for (const file of ["assets/js/csrf.js", "assets/js/markdown-source.js", "assets/js/markdown-field.js"]) {
     const script = window.document.createElement("script");
     script.textContent = fs.readFileSync(path.join(root, file), "utf8");
     window.document.body.appendChild(script);
@@ -299,6 +328,315 @@ test("a resting field opens the editor on the text and closes it from cancel", a
   assert.equal(editor.classList.contains("is-editing"), false);
   face.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   assert.equal(editor.classList.contains("is-editing"), true);
+});
+
+function editingPreview(html) {
+  const box = previewFrom("", html);
+  box.preview.contentEditable = "true";
+  return box;
+}
+
+test("preview renders a heading as soon as the typed Markdown is a heading", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "# Hello World";
+  caretIn(box.preview, "# Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "# Hello World");
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.preview.querySelector("p"), null);
+});
+
+test("preview starts a heading when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "# ";
+  caretIn(box.preview, "# ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("h1")), true);
+  assert.equal(box.textarea.value, "#");
+  box.preview.querySelector("h1").textContent = "Hello World";
+  caretIn(box.preview, "Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.textarea.value, "# Hello World");
+});
+
+test("preview starts a quote when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "> ";
+  caretIn(box.preview, "> ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("blockquote")), true);
+  box.preview.querySelector("blockquote p").textContent = "I am a quote";
+  caretIn(box.preview, "I am a quote".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "> I am a quote");
+});
+
+test("preview starts a bullet when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "-";
+  caretIn(box.preview, 1);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("ul"), null);
+  box.preview.textContent = "- ";
+  caretIn(box.preview, "- ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("ul li")), true);
+  assert.equal(box.textarea.value, "-");
+  box.preview.querySelector("li").textContent = "Hello World";
+  caretIn(box.preview, "Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("li").textContent, "Hello World");
+  assert.equal(box.textarea.value, "- Hello World");
+});
+
+test("preview starts a numbered item when the space after the marker is typed", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "1.";
+  caretIn(box.preview, 2);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("ol"), null);
+  box.preview.textContent = "1. ";
+  caretIn(box.preview, "1. ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("ol li")), true);
+  assert.equal(box.textarea.value, "1.");
+  box.preview.querySelector("li").textContent = "Hello World";
+  caretIn(box.preview, "Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("li").textContent, "Hello World");
+  assert.equal(box.textarea.value, "1. Hello World");
+});
+
+test("preview renders italic from a single asterisk or an underscore", () => {
+  const starred = editingPreview("<p>*hello*</p>");
+  caretIn(starred.preview, "*hello*".length);
+  starred.preview.dispatchEvent(new starred.window.Event("input", { bubbles: true }));
+  assert.equal(starred.preview.querySelector("em").textContent, "hello");
+  assert.equal(starred.textarea.value, "*hello*");
+
+  const box = editingPreview("<p>_hello_</p>");
+  caretIn(box.preview, "_hello_".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("em").textContent, "hello");
+  assert.equal(box.textarea.value, "*hello*");
+});
+
+test("preview renders a code span when the closing backtick completes it", () => {
+  const box = editingPreview("<p>`code</p>");
+  caretIn(box.preview, "`code".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("code"), null);
+  box.preview.querySelector("p").textContent = "`code`";
+  caretIn(box.preview, "`code`".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "`code`");
+  assert.equal(box.preview.querySelector("code").textContent, "code");
+});
+
+test("preview keeps the code mark in the source when the span is typed on its own", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "`code`";
+  caretIn(box.preview, "`code`".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "`code`");
+  assert.equal(box.preview.querySelector("code").textContent, "code");
+});
+
+test("preview keeps text after a closed code span outside the code", () => {
+  const box = editingPreview("<p>`code`</p>");
+  caretIn(box.preview, "`code`".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  const code = box.preview.querySelector("code");
+  const selection = box.window.getSelection();
+  assert.equal(code.contains(selection.anchorNode), false);
+  const after = code.nextSibling;
+  assert.equal(after.nodeType, box.window.Node.TEXT_NODE);
+  after.textContent = " more";
+  caretIn(box.preview, "code more".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("code").textContent, "code");
+  assert.equal(box.textarea.value, "`code` more");
+});
+
+test("preview renders a heading typed on its own line after a paragraph", () => {
+  const box = editingPreview("<p>faweff<br># Hello World</p>");
+  caretIn(box.preview, "faweff# Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.preview.querySelector("p").textContent, "faweff");
+  assert.equal(box.textarea.value, "faweff\n\n# Hello World");
+});
+
+test("preview renders a heading when the space after the marker is a non-breaking space", () => {
+  const box = editingPreview("<p>faweff<br>#\u00a0Hello World</p>");
+  caretIn(box.preview, "faweff#\u00a0Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1").textContent, "Hello World");
+  assert.equal(box.textarea.value, "faweff\n\n# Hello World");
+});
+
+test("preview enter still splits a heading after typed Markdown becomes one", () => {
+  const box = editingPreview("");
+  box.preview.textContent = "# Hello World";
+  caretIn(box.preview, "# Hello World".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  caretIn(box.preview, "Hello ".length);
+  enter(box.preview);
+  assert.equal(box.textarea.value, "# Hello\nWorld");
+  assert.equal(box.preview.querySelector("h1").textContent.trim(), "Hello");
+  assert.equal(box.preview.querySelector("p").textContent, "World");
+});
+
+test("preview renders a fenced code block when the closing fence is typed", () => {
+  const box = editingPreview("<p>```<br># Hello<br>- item<br>```</p>");
+  caretIn(box.preview, "```# Hello- item```".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(Boolean(box.preview.querySelector("pre code")), true);
+  assert.equal(box.preview.querySelector("pre code").textContent, "# Hello\n- item");
+  assert.equal(box.preview.querySelector("h1"), null);
+  assert.equal(box.preview.querySelector("ul"), null);
+  assert.equal(box.textarea.value, "```\n# Hello\n- item\n```");
+});
+
+test("preview leaves heading and list markers alone inside an open fence", () => {
+  const box = editingPreview("<p>```<br># Hello</p>");
+  caretIn(box.preview, "```# Hello".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("h1"), null);
+  assert.equal(box.preview.querySelector("pre"), null);
+  assert.match(box.preview.textContent, /# Hello/);
+});
+
+test("preview right arrow leaves a trailing code block from its end", () => {
+  const box = previewFrom("```\none\ntwo\n```", "<pre><code>one\ntwo\n</code></pre>");
+  const text = box.preview.querySelector("code").firstChild;
+  const range = box.preview.ownerDocument.createRange();
+  range.setStart(text, text.textContent.length);
+  range.collapse(true);
+  const selection = box.window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  arrowRight(box.preview);
+  const caret = box.window.getSelection().anchorNode;
+  assert.equal(box.preview.querySelector("pre").contains(caret), false);
+  assert.equal(box.preview.contains(caret), true);
+});
+
+test("preview right arrow stays in a code block when the caret is not at the end", () => {
+  const box = previewFrom("```\none\ntwo\n```", "<pre><code>one\ntwo\n</code></pre>");
+  const text = box.preview.querySelector("code").firstChild;
+  const range = box.preview.ownerDocument.createRange();
+  range.setStart(text, 1);
+  range.collapse(true);
+  const selection = box.window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  arrowRight(box.preview);
+  const caret = box.window.getSelection().anchorNode;
+  assert.equal(box.preview.querySelector("pre").contains(caret), true);
+});
+
+test("preview code fences a highlight that covers more than one line", () => {
+  const box = previewFrom("one\ntwo", "<p>one<br>\ntwo</p>");
+  selectContents(box.preview);
+  press(box.editor, "code");
+  assert.equal(box.preview.querySelector("pre code").textContent, "one\ntwo");
+  assert.equal(box.preview.querySelectorAll("code").length, 1);
+  assert.equal(box.textarea.value, "```\none\ntwo\n```");
+});
+
+test("preview leaves ordinary typing in the current paragraph", () => {
+  const box = editingPreview("<p>Hello</p>");
+  box.preview.querySelector("p").textContent = "Hello there";
+  caretIn(box.preview, "Hello there".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "Hello there");
+  assert.equal(box.preview.querySelectorAll("p").length, 1);
+  assert.equal(box.preview.querySelector("h1"), null);
+});
+
+test("preview table button inserts a table and writes the source", () => {
+  const box = previewFrom("", "<p><br></p>");
+  box.preview.contentEditable = "true";
+  press(box.editor, "table");
+  assert.equal(box.preview.querySelectorAll("th").length, 2);
+  assert.equal(box.preview.querySelector("table td") !== null, true);
+  assert.match(box.textarea.value, /\| Header \| Header \|/);
+  assert.match(box.textarea.value, /\| --- \| --- \|/);
+});
+
+test("preview keeps table alignment and escaped pipes in the source", () => {
+  const box = previewFrom(
+    "| L | C | R |\n| :--- | :---: | ---: |\n| a \\| b | c | d |",
+    '<table><thead><tr><th align="left">L</th><th align="center">C</th><th align="right">R</th></tr></thead><tbody><tr><td align="left">a | b</td><td align="center">c</td><td align="right">d</td></tr></tbody></table>',
+  );
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.match(box.textarea.value, /\| :--- \| :---: \| ---: \|/);
+  assert.match(box.textarea.value, /a \\| b/);
+});
+
+test("preview renders a table when the delimiter row is finished", () => {
+  const box = editingPreview("");
+  box.preview.innerHTML = "<p>| a | b |<br>| --- | --- |</p>";
+  caretIn(box.preview, "| a | b || --- | --- |".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("table th").textContent, "a");
+  assert.equal(box.textarea.value, "| a | b |\n| --- | --- |");
+});
+
+test("preview keeps task markers and toggles the checkbox into the source", () => {
+  const box = previewFrom(
+    "- [ ] Paint\n- [x] Sand",
+    '<ul><li><input type="checkbox">Paint</li><li><input type="checkbox" checked>Sand</li></ul>',
+  );
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "- [ ] Paint\n- [x] Sand");
+  const first = box.preview.querySelector("input");
+  first.checked = true;
+  first.dispatchEvent(new box.window.Event("change", { bubbles: true }));
+  assert.equal(box.textarea.value, "- [x] Paint\n- [x] Sand");
+});
+
+test("preview keeps a nested task under its parent item", () => {
+  const box = previewFrom(
+    "- parent\n    - [ ] child",
+    '<ul><li>parent<ul><li><input type="checkbox">child</li></ul></li></ul>',
+  );
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "- parent\n    - [ ] child");
+});
+
+test("preview turns a finished checkbox marker into a checkbox", () => {
+  const box = editingPreview("<p>Please [ ] Paint</p>");
+  caretIn(box.preview, "Please [ ] ".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("input").checked, false);
+  assert.equal(box.textarea.value, "Please [ ] Paint");
+  const tight = editingPreview("<p>[ ]Paint</p>");
+  caretIn(tight.preview, "[ ]Paint".length);
+  tight.preview.dispatchEvent(new tight.window.Event("input", { bubbles: true }));
+  assert.equal(tight.preview.querySelector("input"), null);
+  assert.equal(tight.textarea.value, "[ ]Paint");
+});
+
+test("preview checkbox button inserts an unchecked marker", () => {
+  const box = previewFrom("", "<p><br></p>");
+  box.preview.contentEditable = "true";
+  press(box.editor, "checkbox");
+  assert.equal(box.preview.querySelector("input").checked, false);
+  assert.match(box.textarea.value, /\[ \]/);
+});
+
+test("preview checkbox button writes the marker from an empty preview", () => {
+  const box = previewFrom("", "");
+  box.preview.contentEditable = "true";
+  press(box.editor, "checkbox");
+  assert.equal(box.preview.querySelector("p input").checked, false);
+  assert.equal(box.textarea.value, "[ ]");
+  box.preview.querySelector("p").appendChild(box.window.document.createTextNode("Paint"));
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.textarea.value, "[ ] Paint");
 });
 
 test("check stays inactive until the text differs from what was loaded", () => {

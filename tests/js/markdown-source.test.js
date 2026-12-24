@@ -84,6 +84,29 @@ test("write button state follows the marks the caret is in", () => {
   assert.equal(source.state(two, 0, two.length).link, false);
 });
 
+test("write table button inserts a starter table", () => {
+  const empty = apply("^", "table", false);
+  assert.equal(empty.value, "| Header | Header |\n| --- | --- |\n|  |  |");
+  assert.equal(empty.value.slice(empty.start, empty.end), "Header");
+  const beside = source.edit("Paint the door", 14, 14, "table");
+  assert.equal(
+    beside.value,
+    "Paint the door\n\n| Header | Header |\n| --- | --- |\n|  |  |",
+  );
+  const inside = source.edit("| a | b |\n| --- | --- |\n| 1 | 2 |", 3, 3, "table");
+  assert.equal(inside.value, "| a | b |\n| --- | --- |\n| 1 | 2 |");
+  assert.equal(source.state("| a | b |\n| --- | --- |\n| 1 | 2 |", 3, 3).table, true);
+});
+
+test("write checkbox button inserts an unchecked marker", () => {
+  const empty = apply("^", "checkbox", false);
+  assert.equal(empty.value, "[ ] ");
+  assert.equal(empty.start, 4);
+  const mid = source.edit("Paint the door", 6, 6, "checkbox");
+  assert.equal(mid.value, "Paint [ ] the door");
+  assert.equal(source.state("[ ] Paint", 4, 4).checkbox, true);
+});
+
 test("write link unlinks one link and does nothing for two", () => {
   const plain = apply("[door]", "link", true);
   assert.equal(plain.value, "[door](url)");
