@@ -131,7 +131,7 @@ def preview_markdown(body: Annotated[str, Form()] = "") -> HTMLResponse:
     if not body.strip():
         rendered = '<p class="keel-empty">Nothing to preview.</p>'
     else:
-        rendered = str(render_markdown(body))
+        rendered = str(render_markdown(body, interactive=True))
     response = HTMLResponse(rendered)
     response.headers["X-Keel-Markdown"] = "preview"
     return response
