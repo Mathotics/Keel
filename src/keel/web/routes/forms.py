@@ -660,12 +660,17 @@ def create_issue_from_page(
     description: Annotated[str, Form()] = "",
     definition_of_done: Annotated[str, Form()] = "",
     location: Annotated[str, Form()] = "",
+    target_release: Annotated[str, Form()] = "",
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
+    impact: Annotated[str, Form()] = "",
+    risk_assessment: Annotated[str, Form()] = "",
     parent_id: Annotated[str, Form()] = "",
     parent_query: Annotated[str, Form()] = "",
     assignee_id: Annotated[str, Form()] = "",
     assignee_query: Annotated[str, Form()] = "",
+    approver_id: Annotated[str, Form()] = "",
+    approver_query: Annotated[str, Form()] = "",
     start_at: Annotated[str, Form()] = "",
     due_at: Annotated[str, Form()] = "",
     sprint_id: Annotated[str, Form()] = "",
@@ -673,6 +678,7 @@ def create_issue_from_page(
     remaining: Annotated[str, Form()] = "",
     spent: Annotated[str, Form()] = "",
     points: Annotated[str, Form()] = "",
+    business_value: Annotated[str, Form()] = "",
     planned_value: Annotated[str, Form()] = "",
     earned_value: Annotated[str, Form()] = "",
     actual_cost: Annotated[str, Form()] = "",
@@ -716,8 +722,11 @@ def create_issue_from_page(
                 description=description,
                 definition_of_done=definition_of_done,
                 location=location,
+                target_release=target_release,
                 status=status,
                 priority=priority,
+                impact=impact,
+                risk_assessment=risk_assessment,
                 parent_label=_parent_label(
                     session,
                     project.id,
@@ -725,6 +734,7 @@ def create_issue_from_page(
                     parent_query,
                 ),
                 assignee_label=assignee_label,
+                approver_label=approver_query,
                 sprint_id=draft_sprint,
                 start_at=start_at,
                 due_at=due_at,
@@ -732,6 +742,7 @@ def create_issue_from_page(
                 remaining=remaining,
                 spent=spent,
                 points=points,
+                business_value=business_value,
                 planned_value=planned_value,
                 earned_value=earned_value,
                 actual_cost=actual_cost,
@@ -771,13 +782,17 @@ def create_issue_from_page(
             description=description,
             definition_of_done=definition_of_done,
             location=location,
+            target_release=target_release,
             status=status,
             priority=priority,
+            impact=issue_service.parse_impact(impact),
+            risk_assessment=issue_service.parse_risk_assessment(risk_assessment),
             parent_id=chosen_parent,
             reporter_id=(
                 None if chrome.current_user is None else chrome.current_user.id
             ),
             assignee_id=_posted_user(session, assignee_id, assignee_query),
+            approver_id=_posted_user(session, approver_id, approver_query),
             start_at=issue_service.parse_start_at(start_at),
             due_at=issue_service.parse_due_at(due_at),
             sprint_id=chosen_sprint,
@@ -785,6 +800,7 @@ def create_issue_from_page(
             remaining_minutes=parse_duration(remaining),
             spent_minutes=parse_duration(spent),
             story_points=issue_service.parse_story_points(points),
+            business_value=issue_service.parse_business_value(business_value),
             planned_value_cents=parse_cost(planned_value, project.currency),
             earned_value_cents=parse_cost(earned_value, project.currency),
             actual_cost_cents=parse_cost(actual_cost, project.currency),
@@ -813,12 +829,17 @@ def create_issue(
     description: Annotated[str, Form()] = "",
     definition_of_done: Annotated[str, Form()] = "",
     location: Annotated[str, Form()] = "",
+    target_release: Annotated[str, Form()] = "",
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
+    impact: Annotated[str, Form()] = "",
+    risk_assessment: Annotated[str, Form()] = "",
     parent_id: Annotated[str, Form()] = "",
     parent_query: Annotated[str, Form()] = "",
     assignee_id: Annotated[str, Form()] = "",
     assignee_query: Annotated[str, Form()] = "",
+    approver_id: Annotated[str, Form()] = "",
+    approver_query: Annotated[str, Form()] = "",
     reporter_id: Annotated[str, Form()] = "",
     start_at: Annotated[str, Form()] = "",
     due_at: Annotated[str, Form()] = "",
@@ -827,6 +848,7 @@ def create_issue(
     remaining: Annotated[str, Form()] = "",
     spent: Annotated[str, Form()] = "",
     points: Annotated[str, Form()] = "",
+    business_value: Annotated[str, Form()] = "",
     planned_value: Annotated[str, Form()] = "",
     earned_value: Annotated[str, Form()] = "",
     actual_cost: Annotated[str, Form()] = "",
@@ -868,11 +890,15 @@ def create_issue(
             description=description,
             definition_of_done=definition_of_done,
             location=location,
+            target_release=target_release,
             status=status,
             priority=priority,
+            impact=issue_service.parse_impact(impact),
+            risk_assessment=issue_service.parse_risk_assessment(risk_assessment),
             parent_id=chosen_parent,
             reporter_id=_optional_id(reporter_id),
             assignee_id=_posted_user(session, assignee_id, assignee_query),
+            approver_id=_posted_user(session, approver_id, approver_query),
             start_at=issue_service.parse_start_at(start_at),
             due_at=issue_service.parse_due_at(due_at),
             sprint_id=chosen_sprint,
@@ -880,6 +906,7 @@ def create_issue(
             remaining_minutes=parse_duration(remaining),
             spent_minutes=parse_duration(spent),
             story_points=issue_service.parse_story_points(points),
+            business_value=issue_service.parse_business_value(business_value),
             planned_value_cents=parse_cost(planned_value, project.currency),
             earned_value_cents=parse_cost(earned_value, project.currency),
             actual_cost_cents=parse_cost(actual_cost, project.currency),
@@ -974,6 +1001,54 @@ def update_issue_priority(
 
 
 @router.post(
+    "/issues/{issue_id}/impact",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_impact(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    impact: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            impact=issue_service.parse_impact(impact),
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/risk-assessment",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_risk_assessment(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    risk_assessment: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            risk_assessment=issue_service.parse_risk_assessment(risk_assessment),
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
     "/issues/{issue_id}/description",
     dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
 )
@@ -1037,6 +1112,30 @@ def update_issue_location(
             session,
             issue_id,
             location=location,
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/target-release",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_target_release(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    target_release: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            target_release=target_release,
             actor_name=_actor_name(chrome),
         )
     except DomainError as exc:
@@ -1211,6 +1310,30 @@ def update_issue_points(
             session,
             issue_id,
             story_points=issue_service.parse_story_points(points),
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/business-value",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_business_value(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    business_value: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            business_value=issue_service.parse_business_value(business_value),
             actor_name=_actor_name(chrome),
         )
     except DomainError as exc:
@@ -1457,6 +1580,31 @@ def update_issue_assignee(
             session,
             issue_id,
             assignee_id=chosen_assignee,
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/approver",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_approver(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    approver_id: Annotated[str, Form()] = "",
+    approver_query: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            approver_id=_posted_user(session, approver_id, approver_query),
             actor_name=_actor_name(chrome),
         )
     except DomainError as exc:

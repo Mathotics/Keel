@@ -13,7 +13,9 @@ from keel.domain.enums import (
     IssuePriority,
     IssueStatus,
     IssueType,
+    impacts_in_rank_order,
     priorities_in_rank_order,
+    risk_assessments_in_rank_order,
     statuses_in_workflow_order,
     types_in_hierarchy_order,
 )
@@ -64,10 +66,14 @@ class IssueDraft:
     description: str = ""
     definition_of_done: str = ""
     location: str = ""
+    target_release: str = ""
     status: IssueStatus = IssueStatus.TODO
     priority: IssuePriority = INITIAL_PRIORITY
+    impact: str = ""
+    risk_assessment: str = ""
     parent_label: str = ""
     assignee_label: str = ""
+    approver_label: str = ""
     sprint_id: str = ""
     start_at: str = ""
     due_at: str = ""
@@ -75,6 +81,7 @@ class IssueDraft:
     remaining: str = ""
     spent: str = ""
     points: str = ""
+    business_value: str = ""
     planned_value: str = ""
     earned_value: str = ""
     actual_cost: str = ""
@@ -640,6 +647,8 @@ def render_create_page(
             default_status=filled.status,
             priorities=priorities_in_rank_order(),
             default_priority=filled.priority,
+            impacts=impacts_in_rank_order(),
+            risk_assessments=risk_assessments_in_rank_order(),
             sprints=sprints,
             draft=filled,
             client_key=issue_service.new_client_key(),

@@ -14,6 +14,13 @@ const PRIORITY_LABELS = {
   p5: "P5 — Trivial",
 };
 
+const IMPACT_LABELS = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 8 * MINUTES_PER_HOUR;
 
@@ -23,6 +30,21 @@ function typeLabel(type) {
 
 function priorityLabel(priority) {
   return PRIORITY_LABELS[priority] || priority;
+}
+
+function impactLabel(impact) {
+  return IMPACT_LABELS[impact] || impact;
+}
+
+const RISK_ASSESSMENT_LABELS = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+function riskAssessmentLabel(risk) {
+  return RISK_ASSESSMENT_LABELS[risk] || risk;
 }
 
 const SYMBOLS = {
@@ -411,6 +433,7 @@ function issuePage({
     descriptionText: issue.description || "",
     definitionOfDoneText: issue.definition_of_done || "",
     location: (issue.location || "").trim() || "None",
+    targetRelease: (issue.target_release || "").trim() || "None",
     type: issue.type,
     priority: issue.priority,
     parentId: issue.parent_id || null,
@@ -420,7 +443,12 @@ function issuePage({
     status: issue.status,
     statusLabel: statusLabel(issue.status),
     priorityLabel: priorityLabel(issue.priority),
+    impactLabel: issue.impact ? impactLabel(issue.impact) : "None",
+    riskAssessmentLabel: issue.risk_assessment
+      ? riskAssessmentLabel(issue.risk_assessment)
+      : "None",
     assignee: personName(users, issue.assignee_id, "Unassigned"),
+    approver: personName(users, issue.approver_id, "None"),
     reporter: personName(users, issue.reporter_id, "None"),
     labels: issue.labels && issue.labels.length ? issue.labels.join(", ") : "None",
     start: formatWhen(issue.start_at),
@@ -431,6 +459,7 @@ function issuePage({
     remaining: formatMinutes(issue.remaining_minutes),
     spent: formatMinutes(issue.spent_minutes),
     points: issue.story_points == null ? "None" : String(issue.story_points),
+    businessValue: issue.business_value == null ? "None" : String(issue.business_value),
     plannedValue: formatMoney(issue.planned_value_cents ?? 0, code, "display"),
     earnedValue: formatMoney(issue.earned_value_cents ?? 0, code, "display"),
     actualCost: formatMoney(issue.actual_cost_cents ?? 0, code, "display"),
@@ -539,6 +568,8 @@ module.exports = {
   leaveIssuePrompt,
   linkEnds,
   parseMarkdown,
+  impactLabel,
+  riskAssessmentLabel,
   priorityLabel,
   savedIssueId,
   typeLabel,

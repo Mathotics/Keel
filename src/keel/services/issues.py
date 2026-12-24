@@ -14,7 +14,9 @@ from keel.domain.enums import (
     CLOSED_STATUSES,
     INITIAL_PRIORITY,
     INITIAL_STATUS,
+    IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
     SprintState,
@@ -35,6 +37,7 @@ from keel.services import projects as project_service
 
 MAX_TITLE_LENGTH = 300
 MAX_LOCATION_LENGTH = 300
+MAX_TARGET_RELEASE_LENGTH = 300
 UNSET = object()
 _CLIENT_KEY = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 _DUPLICATE_SUBMIT = "That create was already used. Reload the page and try again."
@@ -198,11 +201,15 @@ def create_issue(
     description: str = "",
     definition_of_done: str = "",
     location: str = "",
+    target_release: str = "",
     status: IssueStatus = INITIAL_STATUS,
     priority: IssuePriority = INITIAL_PRIORITY,
+    impact: IssueImpact | None = None,
+    risk_assessment: IssueRiskAssessment | None = None,
     parent_id: int | None = None,
     reporter_id: int | None = None,
     assignee_id: int | None = None,
+    approver_id: int | None = None,
     start_at: datetime | None = None,
     due_at: datetime | None = None,
     sprint_id: int | None = None,
@@ -210,6 +217,7 @@ def create_issue(
     remaining_minutes: int | None = None,
     spent_minutes: int | None = None,
     story_points: int | None = None,
+    business_value: int | None = None,
     planned_value_cents: int | None = None,
     earned_value_cents: int | None = None,
     actual_cost_cents: int | None = None,
@@ -229,9 +237,11 @@ def create_issue(
     _check_minutes(remaining_minutes)
     _check_minutes(spent_minutes)
     _check_points(story_points)
+    _check_business_value(business_value)
     _check_cents(planned_value_cents)
     _check_cents(earned_value_cents)
     _check_cents(actual_cost_cents)
+    _require_user(session, approver_id)
     wanted_labels = parse_label_names(labels) if labels else ()
     check_start_due_window(start_at, due_at)
     if remaining_minutes is None:
@@ -244,16 +254,21 @@ def create_issue(
         description=description.strip(),
         definition_of_done=definition_of_done.strip(),
         location=_clean_location(location),
+        target_release=_clean_target_release(target_release),
         status=status,
         priority=priority,
+        impact=impact,
+        risk_assessment=risk_assessment,
         reporter_id=reporter_id,
         assignee_id=assignee_id,
+        approver_id=approver_id,
         start_at=start_at,
         due_at=due_at,
         estimate_minutes=estimate_minutes,
         remaining_minutes=remaining_minutes,
         spent_minutes=spent_minutes,
         story_points=story_points,
+        business_value=business_value,
         planned_value_cents=planned_value_cents,
         earned_value_cents=earned_value_cents,
         actual_cost_cents=actual_cost_cents,
@@ -299,10 +314,14 @@ def update_issue(
     description: str | None = None,
     definition_of_done: str | None = None,
     location: str | None = None,
+    target_release: str | None = None,
     status: IssueStatus | None = None,
     priority: IssuePriority | None = None,
+    impact: IssueImpact | None | object = UNSET,
+    risk_assessment: IssueRiskAssessment | None | object = UNSET,
     parent_id: int | None | object = UNSET,
     assignee_id: int | None | object = UNSET,
+    approver_id: int | None | object = UNSET,
     start_at: datetime | None | object = UNSET,
     due_at: datetime | None | object = UNSET,
     sprint_id: int | None | object = UNSET,
@@ -310,6 +329,7 @@ def update_issue(
     remaining_minutes: int | None | object = UNSET,
     spent_minutes: int | None | object = UNSET,
     story_points: int | None | object = UNSET,
+    business_value: int | None | object = UNSET,
     planned_value_cents: int | None | object = UNSET,
     earned_value_cents: int | None | object = UNSET,
     actual_cost_cents: int | None | object = UNSET,
@@ -377,6 +397,15 @@ def update_issue(
                 history_service.text_label(cleaned_location),
             )
             issue.location = cleaned_location
+    if target_release is not None:
+        cleaned_release = _clean_target_release(target_release)
+        if cleaned_release != issue.target_release:
+            _note(
+                history_service.FIELD_TARGET_RELEASE,
+                history_service.text_label(issue.target_release),
+                history_service.text_label(cleaned_release),
+            )
+            issue.target_release = cleaned_release
     if status is not None and status is not issue.status:
         _note(
             history_service.FIELD_STATUS,
@@ -391,6 +420,20 @@ def update_issue(
             history_service.priority_label(priority),
         )
         issue.priority = priority
+    if impact is not UNSET and impact != issue.impact:
+        _note(
+            history_service.FIELD_IMPACT,
+            history_service.impact_label(issue.impact),
+            history_service.impact_label(impact),  # type: ignore[arg-type]
+        )
+        issue.impact = impact  # type: ignore[assignment]
+    if risk_assessment is not UNSET and risk_assessment != issue.risk_assessment:
+        _note(
+            history_service.FIELD_RISK_ASSESSMENT,
+            history_service.risk_assessment_label(issue.risk_assessment),
+            history_service.risk_assessment_label(risk_assessment),  # type: ignore[arg-type]
+        )
+        issue.risk_assessment = risk_assessment  # type: ignore[assignment]
     if parent_id is not UNSET and parent_id != issue.parent_id:
         old_parent = history_service.parent_label(session, issue.parent_id)
         new_parent = history_service.parent_label(session, parent_id)  # type: ignore[arg-type]
@@ -408,6 +451,17 @@ def update_issue(
         issue.assignee_id = assignee_id  # type: ignore[assignment]
         if isinstance(assignee_id, int):
             assigned_to = assignee_id
+    if approver_id is not UNSET and approver_id != issue.approver_id:
+        _require_user(session, approver_id)  # type: ignore[arg-type]
+        history_service.record(
+            session,
+            issue.id,
+            field=history_service.FIELD_APPROVER,
+            from_value=history_service.approver_label(session, issue.approver_id),
+            to_value=history_service.approver_label(session, approver_id),  # type: ignore[arg-type]
+            actor_name=who,
+        )
+        issue.approver_id = approver_id  # type: ignore[assignment]
     if start_at is not UNSET:
         issue.start_at = start_at  # type: ignore[assignment]
     if due_at is not UNSET and due_at != issue.due_at:
@@ -459,6 +513,15 @@ def update_issue(
                 history_service.points_label(story_points),  # type: ignore[arg-type]
             )
             issue.story_points = story_points  # type: ignore[assignment]
+    if business_value is not UNSET:
+        _check_business_value(business_value)  # type: ignore[arg-type]
+        if business_value != issue.business_value:
+            _note(
+                history_service.FIELD_BUSINESS_VALUE,
+                history_service.points_label(issue.business_value),
+                history_service.points_label(business_value),  # type: ignore[arg-type]
+            )
+            issue.business_value = business_value  # type: ignore[assignment]
     cost_currency = project_service.get_project(session, issue.project_id).currency
     if planned_value_cents is not UNSET:
         _check_cents(planned_value_cents)  # type: ignore[arg-type]
@@ -615,6 +678,14 @@ def ancestor_ids(session: Session, issue_id: int) -> list[int]:
         seen.append(current.parent_id)
         current = session.get(Issue, current.parent_id)
     return seen
+
+
+def _require_user(session: Session, user_id: int | None) -> None:
+    if user_id is None:
+        return
+    from keel.services.users import get_user
+
+    get_user(session, user_id)
 
 
 def _assign_parent(session: Session, issue: Issue, parent_id: int | None) -> None:
@@ -880,6 +951,10 @@ def _clean_location(location: str) -> str:
     return location.strip()[:MAX_LOCATION_LENGTH]
 
 
+def _clean_target_release(target_release: str) -> str:
+    return target_release.strip()[:MAX_TARGET_RELEASE_LENGTH]
+
+
 def parse_story_points(raw: str) -> int | None:
     """A blank box is unset. Anything other than a whole number is refused."""
     text = raw.strip()
@@ -890,9 +965,50 @@ def parse_story_points(raw: str) -> int | None:
     return int(text)
 
 
+def parse_impact(raw: str) -> IssueImpact | None:
+    """A blank box is unset. Anything other than a known rank is refused."""
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return IssueImpact(text)
+    except ValueError as exc:
+        raise InvalidIssueError(
+            "Impact must be Critical, High, Medium, or Low.",
+        ) from exc
+
+
+def parse_risk_assessment(raw: str) -> IssueRiskAssessment | None:
+    """A blank box is unset. Anything other than a known rank is refused."""
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return IssueRiskAssessment(text)
+    except ValueError as exc:
+        raise InvalidIssueError(
+            "Risk assessment must be Critical, High, Medium, or Low.",
+        ) from exc
+
+
+def parse_business_value(raw: str) -> int | None:
+    """A blank box is unset. Anything other than a whole number is refused."""
+    text = raw.strip()
+    if not text:
+        return None
+    if not text.isdigit():
+        raise InvalidIssueError("Business value must be a whole number.")
+    return int(text)
+
+
 def _check_points(value: int | None) -> None:
     if value is not None and value < 0:
         raise InvalidIssueError("Story points cannot be negative.")
+
+
+def _check_business_value(value: int | None) -> None:
+    if value is not None and value < 0:
+        raise InvalidIssueError("Business value cannot be negative.")
 
 
 def _check_minutes(value: int | None) -> None:

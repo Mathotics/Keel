@@ -10,9 +10,9 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Definition.** The single work entity. A board card, a backlog row, a calendar bar, a Gantt row, and a WBS node are all the same issue.
 
-**Relates to.** [Project](#project), [Issue key](#issue-key), [Issue type](#issue-type), [Status](#status), [Priority](#priority), [Sprint](#sprint), [Parent](#parent), [Label](#label), [Comment](#comment), [Dependency](#dependency), [Series](#series).
+**Relates to.** [Project](#project), [Issue key](#issue-key), [Issue type](#issue-type), [Status](#status), [Priority](#priority), [Impact](#impact), [Risk assessment](#risk-assessment), [Approver](#approver), [Sprint](#sprint), [Parent](#parent), [Label](#label), [Comment](#comment), [Dependency](#dependency), [Series](#series).
 
-**How it works.** An issue belongs to one project. It starts in *To Do* at priority *P4 — Minor*. Creating one takes the next number from that project's counter in the same transaction; the number is never reused. A parent, when set, must be in the same project and must be the legal type for the child. Description, definition of done, and location are blank until someone writes them. Estimate, time spent, remaining time, story points, the three cost amounts, start, due, sprint, and assignee stay unset until set. Deleting an issue that still has children is refused. Deleting a childless issue removes its comments, field history, label links, and every dependency that names it.
+**How it works.** An issue belongs to one project. It starts in *To Do* at priority *P4 — Minor*. Creating one takes the next number from that project's counter in the same transaction; the number is never reused. A parent, when set, must be in the same project and must be the legal type for the child. Description, definition of done, location, and target release are blank until someone writes them. Estimate, time spent, remaining time, story points, business value, impact, risk assessment, the three cost amounts, start, due, sprint, assignee, and approver stay unset until set. Deleting an issue that still has children is refused. Deleting a childless issue removes its comments, field history, label links, and every dependency that names it.
 
 ### Issue key
 
@@ -86,6 +86,14 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **How it works.** Blank until set, at most 300 characters, and shown as typed. A change is a history line. A series recipe does not copy a location onto new issues.
 
+### Target release
+
+**Definition.** An optional short text on an issue naming the release the work is aimed at.
+
+**Relates to.** [Issue](#issue).
+
+**How it works.** Blank until set, at most 300 characters, and shown as typed. A change is a history line. A series recipe does not copy a target release onto new issues.
+
 ### Comment
 
 **Definition.** A note attached to an issue, capturing discussion over time.
@@ -100,7 +108,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Issue](#issue), [User](#user).
 
-**How it works.** The tracked fields are status, assignee, sprint, estimate, remaining, time spent, story points, due date, parent, type, title, description, definition of done, priority, labels, location, planned value, earned value, and actual cost. Who, from, and to are snapshotted labels, so a later rename does not rewrite old lines. It is the changelog of one issue, not a log of every HTTP request. That log is the [request log](#request-log).
+**How it works.** The tracked fields are status, assignee, approver, sprint, estimate, remaining, time spent, story points, business value, due date, parent, type, title, description, definition of done, priority, impact, risk assessment, labels, location, target release, planned value, earned value, and actual cost. Who, from, and to are snapshotted labels, so a later rename does not rewrite old lines. It is the changelog of one issue, not a log of every HTTP request. That log is the [request log](#request-log).
 
 ### Label
 
@@ -117,6 +125,30 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 **Relates to.** [Issue](#issue), [Series](#series), [Blocked](#blocked).
 
 **How it works.** Declaration order is rank: P1 is highest, P5 is lowest. The P1 label is *Highest*. That word is the rank, not a blocks link and not the *Blocked* status. A series stores a priority on the root and on each series item and copies it onto spawned issues. A change on an issue is a history line.
+
+### Impact
+
+**Definition.** An optional severity on an issue, from *Critical* down to *Low*. Stored as `critical`, `high`, `medium`, or `low`. Unset until set.
+
+**Relates to.** [Issue](#issue), [Priority](#priority), [Issue history](#issue-history).
+
+**How it works.** Declaration order is rank: Critical is highest, Low is lowest. Impact is distinct from Priority: urgency and severity can disagree. A blank field clears it. A change is a history line ([Issue impact](../adr/issue-impact.md)).
+
+### Risk assessment
+
+**Definition.** An optional likelihood on an issue, from *Critical* down to *Low*. Stored as `critical`, `high`, `medium`, or `low`. Unset until set.
+
+**Relates to.** [Issue](#issue), [Impact](#impact), [Issue history](#issue-history).
+
+**How it works.** Declaration order is rank: Critical is highest, Low is lowest. Risk assessment is distinct from Impact: severity and likelihood can disagree. A blank field clears it. A change is a history line under the name `risk assessment` ([Issue risk assessment](../adr/issue-risk-assessment.md)).
+
+### Approver
+
+**Definition.** An optional user named on an issue as the person meant to approve the work. Unset until set.
+
+**Relates to.** [Issue](#issue), [User](#user), [Issue history](#issue-history).
+
+**How it works.** The field stores a user and does nothing else: it does not send the issue for approval, change status, or notify anyone. A blank box clears it. A change is a history line under the name `approver`, using the display name and *none* when unset. A person cannot be deleted while they are still named as an approver ([Issue approver](../adr/issue-approver.md)).
 
 ### Client key
 
@@ -290,7 +322,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Occurrence](#occurrence), [Series item](#series-item), [Spawn mode](#spawn-mode), [Sprint basis](#sprint-basis), [Look-ahead](#look-ahead), [Project](#project).
 
-**How it works.** A series belongs to one project and stores a title, description, issue type, priority, labels, an optional assignee, and an optional parent for the root. Cadence is daily, weekly, monthly, or yearly, with an interval of at least 1, a start date, and an optional end by date or by count. State is `active`, `paused`, or `stopped`. Pause creates nothing further. Resume continues. Delete removes the recipe and leaves spawned issues in place. Leftover `stopped` rows are treated as deleted. Priority and labels are copied onto each new issue. Cost, definition of done, location, comments, and dependency links are not copied; new issues start with those unset.
+**How it works.** A series belongs to one project and stores a title, description, issue type, priority, labels, an optional assignee, and an optional parent for the root. Cadence is daily, weekly, monthly, or yearly, with an interval of at least 1, a start date, and an optional end by date or by count. State is `active`, `paused`, or `stopped`. Pause creates nothing further. Resume continues. Delete removes the recipe and leaves spawned issues in place. Leftover `stopped` rows are treated as deleted. Priority and labels are copied onto each new issue. Cost, definition of done, location, target release, comments, and dependency links are not copied; new issues start with those unset.
 
 ### Series item
 
@@ -408,6 +440,14 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **How it works.** Unset is different from zero. A blank field clears it. A fraction or a negative number is refused. It stays on the issue itself and is not added up from descendants. A change is a history line.
 
+### Business value
+
+**Definition.** The worth a person assigns to an issue, stored as a whole number.
+
+**Relates to.** [Issue](#issue), [Issue history](#issue-history).
+
+**How it works.** Unset is different from zero. A blank field clears it. A fraction or a negative number is refused. It stays on the issue itself and is not added up from descendants. A change is a history line ([Issue business value](../adr/issue-business-value.md)).
+
 ### Time remaining
 
 **Definition.** The effort a person expects an issue still needs, stored as whole minutes.
@@ -504,7 +544,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Role](#role), [Permission](#permission), [Issue](#issue), [Comment](#comment).
 
-**How it works.** Email, first name, last name, and date of birth are optional profile fields. Email, when set, is unique. A person signs in with a username and password, or with an API token. A session cookie lasts 14 days; the database stores the token's hash. An API token's secret is returned once, at creation, and a revoked token no longer authenticates. A person cannot be deleted while they are a reporter, an assignee, or a comment author, and cannot delete their own user. Profile, own password, own API tokens, home layout, sign out, and Help stay available to every signed-in person.
+**How it works.** Email, first name, last name, and date of birth are optional profile fields. Email, when set, is unique. A person signs in with a username and password, or with an API token. A session cookie lasts 14 days; the database stores the token's hash. An API token's secret is returned once, at creation, and a revoked token no longer authenticates. A person cannot be deleted while they are a reporter, an assignee, an approver, or a comment author, and cannot delete their own user. Profile, own password, own API tokens, home layout, sign out, and Help stay available to every signed-in person.
 
 ### Owner
 

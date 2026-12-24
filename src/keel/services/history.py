@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session
 from keel.db.models import Issue, IssueHistory, Project, Sprint, User
 from keel.domain.currency import DEFAULT_CURRENCY
 from keel.domain.duration import format_minutes
-from keel.domain.enums import IssuePriority, IssueStatus, IssueType, label
+from keel.domain.enums import (
+    IssueImpact,
+    IssuePriority,
+    IssueRiskAssessment,
+    IssueStatus,
+    IssueType,
+    label,
+)
 from keel.domain.money import format_money_edit
 from keel.services.identity import acting_display_name
 
@@ -16,11 +23,13 @@ SYSTEM_ACTOR = "Keel"
 
 FIELD_STATUS = "status"
 FIELD_ASSIGNEE = "assignee"
+FIELD_APPROVER = "approver"
 FIELD_SPRINT = "sprint"
 FIELD_ESTIMATE = "estimate"
 FIELD_REMAINING = "remaining"
 FIELD_SPENT = "time spent"
 FIELD_POINTS = "story points"
+FIELD_BUSINESS_VALUE = "business value"
 FIELD_PLANNED_VALUE = "planned value"
 FIELD_EARNED_VALUE = "earned value"
 FIELD_ACTUAL_COST = "actual cost"
@@ -28,10 +37,13 @@ FIELD_DUE = "due date"
 FIELD_PARENT = "parent"
 FIELD_TYPE = "type"
 FIELD_PRIORITY = "priority"
+FIELD_IMPACT = "impact"
+FIELD_RISK_ASSESSMENT = "risk assessment"
 FIELD_TITLE = "title"
 FIELD_DESCRIPTION = "description"
 FIELD_DEFINITION_OF_DONE = "definition of done"
 FIELD_LOCATION = "location"
+FIELD_TARGET_RELEASE = "target release"
 FIELD_LABELS = "labels"
 
 UNASSIGNED = "Unassigned"
@@ -164,6 +176,18 @@ def priority_label(value: IssuePriority) -> str:
     return label(value)
 
 
+def impact_label(value: IssueImpact | None) -> str:
+    if value is None:
+        return NONE
+    return label(value)
+
+
+def risk_assessment_label(value: IssueRiskAssessment | None) -> str:
+    if value is None:
+        return NONE
+    return label(value)
+
+
 def rewrite_saved_priority_label(
     connection: Connection,
     source: str,
@@ -201,6 +225,15 @@ def assignee_label(session: Session, user_id: int | None) -> str:
     person = session.get(User, user_id)
     if person is None:
         return UNASSIGNED
+    return person.display_name
+
+
+def approver_label(session: Session, user_id: int | None) -> str:
+    if user_id is None:
+        return NONE
+    person = session.get(User, user_id)
+    if person is None:
+        return NONE
     return person.display_name
 
 

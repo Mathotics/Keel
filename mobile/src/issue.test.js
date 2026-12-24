@@ -57,6 +57,7 @@ test("assembles a read-only issue page", () => {
       description: "Sand the **bow**.",
       definition_of_done: "- Two **even** coats.",
       location: "Marina slip 2",
+      target_release: "2026.12",
       rollup: {
         estimate_minutes: 120,
         remaining_minutes: 60,
@@ -95,12 +96,16 @@ test("assembles a read-only issue page", () => {
     ],
   });
   assert.equal(page.assignee, "Jacob Hootman");
+  assert.equal(page.approver, "None");
   assert.equal(page.reporter, "None");
   assert.equal(page.priorityLabel, "P3 — Major");
+  assert.equal(page.impactLabel, "None");
+  assert.equal(page.riskAssessmentLabel, "None");
   assert.equal(page.estimate, "1h");
   assert.equal(page.remaining, "None");
   assert.equal(page.spent, "30m");
   assert.equal(page.points, "None");
+  assert.equal(page.businessValue, "None");
   assert.equal(page.plannedValue, "$0.00 USD");
   assert.equal(page.budgetAtCompletion, "$0.00 USD");
   assert.equal(page.schedulePerformanceIndex, "N/A");
@@ -125,6 +130,7 @@ test("assembles a read-only issue page", () => {
   assert.equal(page.comments[0].author, "Jacob Hootman");
   assert.equal(page.comments[0].blocks[0].inlines[1].bold, true);
   assert.equal(page.location, "Marina slip 2");
+  assert.equal(page.targetRelease, "2026.12");
   assert.equal(page.definitionOfDoneText, "- Two **even** coats.");
   assert.equal(page.definitionOfDone[0].type, "list");
   assert.equal(page.definitionOfDone[0].items[0][1].bold, true);
@@ -135,6 +141,7 @@ test("an issue with no definition of done renders nothing for it", () => {
   assert.equal(page.definitionOfDoneText, "");
   assert.deepEqual(page.definitionOfDone, []);
   assert.equal(page.location, "None");
+  assert.equal(page.targetRelease, "None");
 });
 
 test("a link points the right way and a key finds a saved issue", () => {

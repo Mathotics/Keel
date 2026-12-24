@@ -4880,6 +4880,20 @@ const PRIORITY_OPTIONS = [
   { id: "p4", title: "P4 — Minor" },
   { id: "p5", title: "P5 — Trivial" },
 ];
+const IMPACT_OPTIONS = [
+  { id: "", title: "None" },
+  { id: "critical", title: "Critical" },
+  { id: "high", title: "High" },
+  { id: "medium", title: "Medium" },
+  { id: "low", title: "Low" },
+];
+const RISK_ASSESSMENT_OPTIONS = [
+  { id: "", title: "None" },
+  { id: "critical", title: "Critical" },
+  { id: "high", title: "High" },
+  { id: "medium", title: "Medium" },
+  { id: "low", title: "Low" },
+];
 
 function confirmLeaveIssue(onLeave, onStay) {
   const prompt = leaveIssuePrompt();
@@ -4911,11 +4925,17 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   const [description, setDescription] = useState("");
   const [definitionOfDone, setDefinitionOfDone] = useState("");
   const [location, setLocation] = useState("");
+  const [targetRelease, setTargetRelease] = useState("");
   const [status, setStatus] = useState("todo");
   const [priority, setPriority] = useState("p4");
+  const [impact, setImpact] = useState("");
+  const [riskAssessment, setRiskAssessment] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [assigneeQuery, setAssigneeQuery] = useState("");
   const [assigneeCommitted, setAssigneeCommitted] = useState("");
+  const [approverId, setApproverId] = useState("");
+  const [approverQuery, setApproverQuery] = useState("");
+  const [approverCommitted, setApproverCommitted] = useState("");
   const [parentIssue, setParentIssue] = useState(null);
   const [parentQuery, setParentQuery] = useState("");
   const [parentCommitted, setParentCommitted] = useState("");
@@ -4925,6 +4945,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   const [remaining, setRemaining] = useState("");
   const [spent, setSpent] = useState("");
   const [points, setPoints] = useState("");
+  const [businessValue, setBusinessValue] = useState("");
   const [plannedValue, setPlannedValue] = useState(formatMoney(0, currency, "edit"));
   const [earnedValue, setEarnedValue] = useState(formatMoney(0, currency, "edit"));
   const [actualCost, setActualCost] = useState(formatMoney(0, currency, "edit"));
@@ -5019,6 +5040,13 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
     setAssigneeCommitted(shown);
   }
 
+  function chooseApprover(option) {
+    setApproverId(option.id == null ? "" : String(option.id));
+    const shown = option.id == null ? "" : option.label;
+    setApproverQuery(shown);
+    setApproverCommitted(shown);
+  }
+
   function chooseParent(option) {
     setParentIssue({
       id: option.id,
@@ -5045,6 +5073,10 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         setError(LOOKUP_PERSON);
         return;
       }
+      if (lookupDirty(approverCommitted, approverQuery)) {
+        setError(LOOKUP_PERSON);
+        return;
+      }
       if (lookupDirty(parentCommitted, parentQuery)) {
         setError(LOOKUP_ISSUE);
         return;
@@ -5056,15 +5088,20 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         description,
         definitionOfDone,
         location,
+        targetRelease,
         status,
         priority,
+        impact,
+        riskAssessment,
         assigneeId: assigneeId ? Number(assigneeId) : null,
+        approverId: approverId ? Number(approverId) : null,
         parent: parentIssue,
         sprintId: sprintId ? Number(sprintId) : null,
         estimate,
         remaining,
         spent,
         points,
+        businessValue,
         plannedValue,
         earnedValue,
         actualCost,
@@ -5127,6 +5164,8 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
       />
       <Dropdown label="Status" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
       <Dropdown label="Priority" value={priority} options={PRIORITY_OPTIONS} onChange={setPriority} />
+      <Dropdown label="Impact" value={impact} options={IMPACT_OPTIONS} onChange={setImpact} />
+      <Dropdown label="Risk assessment" value={riskAssessment} options={RISK_ASSESSMENT_OPTIONS} onChange={setRiskAssessment} />
       <LookupField
         label="Assignee"
         placeholder="Unassigned"
@@ -5140,6 +5179,20 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
           }
         }}
         onPick={chooseAssignee}
+      />
+      <LookupField
+        label="Approver"
+        placeholder="None"
+        query={approverQuery}
+        options={suggestPeople(library.people || [], approverQuery, "None")}
+        onChangeText={(text) => {
+          setApproverQuery(text);
+          if (!text.trim()) {
+            setApproverId("");
+            setApproverCommitted("");
+          }
+        }}
+        onPick={chooseApprover}
       />
       <LookupField
         label="Parent"
@@ -5158,6 +5211,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
       <Dropdown label="Sprint" value={sprintId} options={assignableSprints(sprints)} onChange={setSprintId} />
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
+      <Field label="Business value" value={businessValue} onChange={setBusinessValue} placeholder="8" keyboardType="number-pad" />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -5165,6 +5219,12 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         value={location}
         onChange={setLocation}
         placeholder="Where will this happen?"
+      />
+      <Field
+        label="Target Release"
+        value={targetRelease}
+        onChange={setTargetRelease}
+        placeholder="Which release is this for?"
       />
       <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
       <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
@@ -5188,6 +5248,20 @@ function assigneeOpening(issue, library, page) {
   }
   if (page && page.assignee && page.assignee !== "Unassigned") {
     return page.assignee;
+  }
+  return "";
+}
+
+function approverOpening(issue, library, page) {
+  if (!issue.approver_id) {
+    return "";
+  }
+  const person = (library.people || []).find((item) => item.id === issue.approver_id);
+  if (person && person.display_name) {
+    return person.display_name;
+  }
+  if (page && page.approver && page.approver !== "None") {
+    return page.approver;
   }
   return "";
 }
@@ -5343,12 +5417,19 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
   const [description, setDescription] = useState(issue.description || "");
   const [definitionOfDone, setDefinitionOfDone] = useState(issue.definition_of_done || "");
   const [location, setLocation] = useState(issue.location || "");
+  const [targetRelease, setTargetRelease] = useState(issue.target_release || "");
   const [status, setStatus] = useState(issue.status || "todo");
   const [priority, setPriority] = useState(issue.priority || "p4");
+  const [impact, setImpact] = useState(issue.impact || "");
+  const [riskAssessment, setRiskAssessment] = useState(issue.risk_assessment || "");
   const openedAssignee = assigneeOpening(issue, library, page);
   const [assigneeId, setAssigneeId] = useState(issue.assignee_id ? String(issue.assignee_id) : "");
   const [assigneeQuery, setAssigneeQuery] = useState(openedAssignee);
   const [assigneeCommitted, setAssigneeCommitted] = useState(openedAssignee);
+  const openedApprover = approverOpening(issue, library, page);
+  const [approverId, setApproverId] = useState(issue.approver_id ? String(issue.approver_id) : "");
+  const [approverQuery, setApproverQuery] = useState(openedApprover);
+  const [approverCommitted, setApproverCommitted] = useState(openedApprover);
   const openedParent = openingParent(issue, page, project);
   const [parentIssue, setParentIssue] = useState(openedParent.record);
   const [parentQuery, setParentQuery] = useState(openedParent.label);
@@ -5381,6 +5462,11 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     issue.story_points === null || issue.story_points === undefined
       ? ""
       : String(issue.story_points),
+  );
+  const [businessValue, setBusinessValue] = useState(
+    issue.business_value === null || issue.business_value === undefined
+      ? ""
+      : String(issue.business_value),
   );
   const currency = projectCurrency(project);
   const [plannedValue, setPlannedValue] = useState(
@@ -5519,8 +5605,19 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
     setAssigneeCommitted(shown);
   }
 
+  function chooseApprover(option) {
+    setApproverId(option.id == null ? "" : String(option.id));
+    const shown = option.id == null ? "" : option.label;
+    setApproverQuery(shown);
+    setApproverCommitted(shown);
+  }
+
   async function save() {
     if (lookupDirty(assigneeCommitted, assigneeQuery)) {
+      setError(LOOKUP_PERSON);
+      return;
+    }
+    if (lookupDirty(approverCommitted, approverQuery)) {
       setError(LOOKUP_PERSON);
       return;
     }
@@ -5542,9 +5639,13 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       description,
       definitionOfDone,
       location,
+      targetRelease,
       status,
       priority,
+      impact,
+      riskAssessment,
       assigneeId: assigneeId ? Number(assigneeId) : null,
+      approverId: approverId ? Number(approverId) : null,
       parent: parent
         ? { id: parent.id, type: parent.type, projectId: issue.project_id }
         : null,
@@ -5557,6 +5658,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       remaining,
       spent,
       points,
+      businessValue,
       plannedValue,
       earnedValue,
       actualCost,
@@ -5620,6 +5722,14 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       {PRIORITY_OPTIONS.map((item) => (
         <Choice key={item.id} selected={priority === item.id} title={item.title} onPress={() => setPriority(item.id)} />
       ))}
+      <Text style={styles.label}>Impact</Text>
+      {IMPACT_OPTIONS.map((item) => (
+        <Choice key={item.id || "none"} selected={impact === item.id} title={item.title} onPress={() => setImpact(item.id)} />
+      ))}
+      <Text style={styles.label}>Risk assessment</Text>
+      {RISK_ASSESSMENT_OPTIONS.map((item) => (
+        <Choice key={item.id || "none"} selected={riskAssessment === item.id} title={item.title} onPress={() => setRiskAssessment(item.id)} />
+      ))}
       <LookupField
         label="Assignee"
         placeholder="Unassigned"
@@ -5633,6 +5743,20 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
           }
         }}
         onPick={chooseAssignee}
+      />
+      <LookupField
+        label="Approver"
+        placeholder="None"
+        query={approverQuery}
+        options={suggestPeople(people, approverQuery, "None")}
+        onChangeText={(text) => {
+          setApproverQuery(text);
+          if (!text.trim()) {
+            setApproverId("");
+            setApproverCommitted("");
+          }
+        }}
+        onPick={chooseApprover}
       />
       <LookupField
         label="Parent"
@@ -5662,6 +5786,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       ))}
       <Field label="Labels" value={labels} onChange={setLabels} placeholder="hull, deck" />
       <Field label="Story points" value={points} onChange={setPoints} placeholder="5" keyboardType="number-pad" />
+      <Field label="Business value" value={businessValue} onChange={setBusinessValue} placeholder="8" keyboardType="number-pad" />
       <DateTimeField label="Start" value={start} onChange={setStart} />
       <DateTimeField label="Due" value={due} onChange={setDue} />
       <Field
@@ -5669,6 +5794,12 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
         value={location}
         onChange={setLocation}
         placeholder="Where will this happen?"
+      />
+      <Field
+        label="Target Release"
+        value={targetRelease}
+        onChange={setTargetRelease}
+        placeholder="Which release is this for?"
       />
       <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
       <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
@@ -8502,14 +8633,19 @@ function IssueDetail({
           <DetailLine label="Type" value={page.typeLabel} />
           <DetailLine label="Status" value={page.statusLabel} />
           <DetailLine label="Priority" value={page.priorityLabel} />
+          <DetailLine label="Impact" value={page.impactLabel} />
+          <DetailLine label="Risk assessment" value={page.riskAssessmentLabel} />
           <DetailLine label="Assignee" value={page.assignee} />
+          <DetailLine label="Approver" value={page.approver} />
           <DetailLine label="Reporter" value={page.reporter} />
           <DetailLine label="Labels" value={page.labels} />
           <DetailLine label="Story points" value={page.points} />
+          <DetailLine label="Business value" value={page.businessValue} />
           <DetailLine label="Sprint" value={page.sprintName || "None"} />
           <DetailLine label="Start" value={page.start} />
           <DetailLine label="Due" value={page.due} />
           <DetailLine label="Location" value={page.location} />
+          <DetailLine label="Target Release" value={page.targetRelease} />
           <DetailLine label="Estimate" value={page.estimate} />
           <DetailLine label="Remaining" value={page.remaining} />
           <DetailLine label="Time spent" value={page.spent} />

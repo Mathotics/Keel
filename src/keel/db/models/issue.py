@@ -20,14 +20,22 @@ from keel.db.models.user import utc_now
 from keel.domain.enums import (
     INITIAL_PRIORITY,
     INITIAL_STATUS,
+    IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
 )
 
 
 def _enum_column(
-    enum: type[IssueType] | type[IssueStatus] | type[IssuePriority],
+    enum: (
+        type[IssueType]
+        | type[IssueStatus]
+        | type[IssuePriority]
+        | type[IssueImpact]
+        | type[IssueRiskAssessment]
+    ),
     name: str,
 ) -> Enum:
     """Store the lowercase value, guarded by a CHECK rather than a native type."""
@@ -59,6 +67,10 @@ class Issue(Base):
         CheckConstraint(
             "story_points is null or story_points >= 0",
             name="ck_issues_story_points_not_negative",
+        ),
+        CheckConstraint(
+            "business_value is null or business_value >= 0",
+            name="ck_issues_business_value_not_negative",
         ),
         CheckConstraint(
             "planned_value_cents is null or planned_value_cents >= 0",
@@ -117,6 +129,11 @@ class Issue(Base):
         default="",
         server_default="",
     )
+    target_release: Mapped[str] = mapped_column(
+        String(300),
+        default="",
+        server_default="",
+    )
     status: Mapped[IssueStatus] = mapped_column(
         _enum_column(IssueStatus, "ck_issues_status"),
         default=INITIAL_STATUS,
@@ -126,6 +143,16 @@ class Issue(Base):
         _enum_column(IssuePriority, "ck_issues_priority"),
         default=INITIAL_PRIORITY,
         server_default=INITIAL_PRIORITY.value,
+    )
+    impact: Mapped[IssueImpact | None] = mapped_column(
+        _enum_column(IssueImpact, "ck_issues_impact"),
+        default=None,
+        nullable=True,
+    )
+    risk_assessment: Mapped[IssueRiskAssessment | None] = mapped_column(
+        _enum_column(IssueRiskAssessment, "ck_issues_risk_assessment"),
+        default=None,
+        nullable=True,
     )
     parent_id: Mapped[int | None] = mapped_column(
         ForeignKey("issues.id", ondelete="RESTRICT"),
@@ -143,10 +170,15 @@ class Issue(Base):
         ForeignKey("users.id", ondelete="RESTRICT"),
         default=None,
     )
+    approver_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        default=None,
+    )
     estimate_minutes: Mapped[int | None] = mapped_column(Integer, default=None)
     remaining_minutes: Mapped[int | None] = mapped_column(Integer, default=None)
     spent_minutes: Mapped[int | None] = mapped_column(Integer, default=None)
     story_points: Mapped[int | None] = mapped_column(Integer, default=None)
+    business_value: Mapped[int | None] = mapped_column(Integer, default=None)
     planned_value_cents: Mapped[int | None] = mapped_column(Integer, default=None)
     earned_value_cents: Mapped[int | None] = mapped_column(Integer, default=None)
     actual_cost_cents: Mapped[int | None] = mapped_column(Integer, default=None)

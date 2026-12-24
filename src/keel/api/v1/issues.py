@@ -176,18 +176,23 @@ def create_issue(
         description=payload.description,
         definition_of_done=payload.definition_of_done,
         location=payload.location,
+        target_release=payload.target_release,
         status=payload.status,
         priority=payload.priority,
+        impact=payload.impact,
+        risk_assessment=payload.risk_assessment,
         parent_id=payload.parent_id,
         sprint_id=payload.sprint_id,
         reporter_id=None if acting_user is None else acting_user.id,
         assignee_id=payload.assignee_id,
+        approver_id=payload.approver_id,
         start_at=payload.start_at,
         due_at=payload.due_at,
         estimate_minutes=payload.estimate_minutes,
         remaining_minutes=payload.remaining_minutes,
         spent_minutes=payload.spent_minutes,
         story_points=payload.story_points,
+        business_value=payload.business_value,
         planned_value_cents=payload.planned_value_cents,
         earned_value_cents=payload.earned_value_cents,
         actual_cost_cents=payload.actual_cost_cents,
@@ -271,12 +276,22 @@ def update_issue(
         description=payload.description,
         definition_of_done=payload.definition_of_done,
         location=payload.location,
+        target_release=payload.target_release,
         status=payload.status,
         priority=payload.priority,
+        impact=payload.impact if "impact" in supplied else issue_service.UNSET,
+        risk_assessment=(
+            payload.risk_assessment
+            if "risk_assessment" in supplied
+            else issue_service.UNSET
+        ),
         parent_id=payload.parent_id if "parent_id" in supplied else issue_service.UNSET,
         sprint_id=payload.sprint_id if "sprint_id" in supplied else issue_service.UNSET,
         assignee_id=(
             payload.assignee_id if "assignee_id" in supplied else issue_service.UNSET
+        ),
+        approver_id=(
+            payload.approver_id if "approver_id" in supplied else issue_service.UNSET
         ),
         due_at=payload.due_at if "due_at" in supplied else issue_service.UNSET,
         start_at=payload.start_at if "start_at" in supplied else issue_service.UNSET,
@@ -297,6 +312,11 @@ def update_issue(
         ),
         story_points=(
             payload.story_points if "story_points" in supplied else issue_service.UNSET
+        ),
+        business_value=(
+            payload.business_value
+            if "business_value" in supplied
+            else issue_service.UNSET
         ),
         planned_value_cents=(
             payload.planned_value_cents

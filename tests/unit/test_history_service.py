@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 from keel.db.models import IssueHistory, Project, RequestLog
 from keel.domain.enums import (
     INITIAL_PRIORITY,
+    IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
     RecurrenceFreq,
@@ -284,6 +286,25 @@ def test_location_is_recorded_and_a_repeat_is_quiet(
     ]
 
 
+def test_target_release_is_recorded_and_a_repeat_is_quiet(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(
+        session, issue_id, target_release="2026.12", actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, target_release="2026.12", actor_name="Ada"
+    )
+    issue_service.update_issue(session, issue_id, target_release="", actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("target release", "none", "2026.12"),
+        ("target release", "2026.12", "none"),
+    ]
+
+
 def test_several_fields_append_several_lines(
     session: Session,
     project: Project,
@@ -333,6 +354,78 @@ def test_story_points_are_recorded(
     assert [(event.field, event.from_value, event.to_value) for event in events] == [
         ("story points", "none", "8"),
         ("story points", "8", "none"),
+    ]
+
+
+def test_approver_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    ada = user_service.create_user(session, "Ada")
+    issue_id = _story(session, project)
+    issue_service.update_issue(session, issue_id, approver_id=ada.id, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, approver_id=ada.id, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, approver_id=None, actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("approver", "none", "Ada"),
+        ("approver", "Ada", "none"),
+    ]
+    assert history_service.approver_label(session, 999) == "none"
+
+
+def test_impact_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(
+        session, issue_id, impact=IssueImpact.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, impact=IssueImpact.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(session, issue_id, impact=None, actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("impact", "none", "High"),
+        ("impact", "High", "none"),
+    ]
+
+
+def test_risk_assessment_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(
+        session, issue_id, risk_assessment=IssueRiskAssessment.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, risk_assessment=IssueRiskAssessment.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, risk_assessment=None, actor_name="Ada"
+    )
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("risk assessment", "none", "High"),
+        ("risk assessment", "High", "none"),
+    ]
+
+
+def test_business_value_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(session, issue_id, business_value=13, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, business_value=13, actor_name="Ada")
+    issue_service.update_issue(session, issue_id, business_value=None, actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("business value", "none", "13"),
+        ("business value", "13", "none"),
     ]
 
 

@@ -1,4 +1,4 @@
-const { commentView, formatMinutes, formatMoney, formatWhen, issuePage, priorityLabel, typeLabel } = require("./issue");
+const { commentView, formatMinutes, formatMoney, formatWhen, impactLabel, issuePage, priorityLabel, riskAssessmentLabel, typeLabel } = require("./issue");
 const { retargetIssue, retargetSeries } = require("./reminders");
 const { cadenceSummary } = require("./series");
 const { statusLabel } = require("./work");
@@ -32,15 +32,20 @@ function issueCreateBody(raw, clientKey) {
     description: raw.description || "",
     definition_of_done: raw.definition_of_done || "",
     ...(raw.location ? { location: raw.location } : {}),
+    ...(raw.target_release ? { target_release: raw.target_release } : {}),
     status: raw.status,
     priority: raw.priority,
+    impact: raw.impact ?? null,
+    risk_assessment: raw.risk_assessment ?? null,
     parent_id: raw.parent_id || null,
     sprint_id: raw.sprint_id || null,
     assignee_id: raw.assignee_id || null,
+    approver_id: raw.approver_id || null,
     estimate_minutes: raw.estimate_minutes ?? null,
     remaining_minutes: raw.remaining_minutes ?? null,
     spent_minutes: raw.spent_minutes ?? null,
     story_points: raw.story_points ?? null,
+    business_value: raw.business_value ?? null,
     planned_value_cents: raw.planned_value_cents ?? null,
     earned_value_cents: raw.earned_value_cents ?? null,
     actual_cost_cents: raw.actual_cost_cents ?? null,
@@ -613,15 +618,20 @@ function reuseQueuedCreate(store, pending, draft, clientKey) {
     description: draft.description || "",
     definition_of_done: draft.definition_of_done || "",
     location: draft.location || "",
+    target_release: draft.target_release || "",
     status: draft.status || "todo",
     priority: draft.priority || "p4",
+    impact: draft.impact ?? null,
+    risk_assessment: draft.risk_assessment ?? null,
     parent_id: draft.parent_id || null,
     sprint_id: draft.sprint_id || null,
     assignee_id: draft.assignee_id || null,
+    approver_id: draft.approver_id || null,
     estimate_minutes: draft.estimate_minutes ?? null,
     remaining_minutes: draft.remaining_minutes ?? null,
     spent_minutes: draft.spent_minutes ?? null,
     story_points: draft.story_points ?? null,
+    business_value: draft.business_value ?? null,
     planned_value_cents: draft.planned_value_cents ?? null,
     earned_value_cents: draft.earned_value_cents ?? null,
     actual_cost_cents: draft.actual_cost_cents ?? null,
@@ -676,16 +686,21 @@ function queueCreate(store, draft) {
     description: draft.description || "",
     definition_of_done: draft.definition_of_done || "",
     location: draft.location || "",
+    target_release: draft.target_release || "",
     status: draft.status || "todo",
     priority: draft.priority || "p4",
+    impact: draft.impact ?? null,
+    risk_assessment: draft.risk_assessment ?? null,
     parent_id: draft.parent_id || null,
     sprint_id: draft.sprint_id || null,
     reporter_id: null,
     assignee_id: draft.assignee_id || null,
+    approver_id: draft.approver_id || null,
     estimate_minutes: draft.estimate_minutes ?? null,
     remaining_minutes: draft.remaining_minutes ?? null,
     spent_minutes: draft.spent_minutes ?? null,
     story_points: draft.story_points ?? null,
+    business_value: draft.business_value ?? null,
     planned_value_cents: draft.planned_value_cents ?? null,
     earned_value_cents: draft.earned_value_cents ?? null,
     actual_cost_cents: draft.actual_cost_cents ?? null,
@@ -1180,15 +1195,20 @@ const QUEUE_FIELD = {
   description: "Description",
   definition_of_done: "Definition of Done",
   location: "Location",
+  target_release: "Target Release",
   status: "Status",
   priority: "Priority",
+  impact: "Impact",
+  risk_assessment: "Risk assessment",
   assignee_id: "Assignee",
+  approver_id: "Approver",
   parent_id: "Parent",
   sprint_id: "Sprint",
   estimate_minutes: "Estimate",
   remaining_minutes: "Remaining",
   spent_minutes: "Time spent",
   story_points: "Story points",
+  business_value: "Business value",
   planned_value_cents: "Planned value",
   earned_value_cents: "Earned value",
   actual_cost_cents: "Actual cost",
@@ -1244,6 +1264,9 @@ function queueValue(store, key, value, currency) {
   if (key === "assignee_id") {
     return queuePerson(store, value);
   }
+  if (key === "approver_id") {
+    return value == null ? "None" : queuePerson(store, value);
+  }
   if (key === "parent_id") {
     return value == null ? "No parent" : queueIssueName(store, value);
   }
@@ -1253,10 +1276,16 @@ function queueValue(store, key, value, currency) {
   if (key === "labels") {
     return (value || []).length ? value.join(", ") : "None";
   }
+  if (key === "impact") {
+    return value ? impactLabel(value) : "None";
+  }
+  if (key === "risk_assessment") {
+    return value ? riskAssessmentLabel(value) : "None";
+  }
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return value == null ? "None" : `${value}m`;
   }
-  if (key === "story_points") {
+  if (key === "story_points" || key === "business_value") {
     return value == null ? "None" : String(value);
   }
   if (key === "planned_value_cents" || key === "earned_value_cents" || key === "actual_cost_cents") {
@@ -1309,15 +1338,20 @@ const CONFLICT_FIELDS = [
   ["description", "Description"],
   ["definition_of_done", "Definition of Done"],
   ["location", "Location"],
+  ["target_release", "Target Release"],
   ["status", "Status"],
   ["priority", "Priority"],
+  ["impact", "Impact"],
+  ["risk_assessment", "Risk assessment"],
   ["assignee_id", "Assignee"],
+  ["approver_id", "Approver"],
   ["parent_id", "Parent"],
   ["sprint_id", "Sprint"],
   ["estimate_minutes", "Estimate"],
   ["remaining_minutes", "Remaining"],
   ["spent_minutes", "Time spent"],
   ["story_points", "Story points"],
+  ["business_value", "Business value"],
   ["planned_value_cents", "Planned value"],
   ["earned_value_cents", "Earned value"],
   ["actual_cost_cents", "Actual cost"],
@@ -1333,10 +1367,16 @@ function conflictFieldValue(store, issue, key, value) {
   if (key === "priority") {
     return value ? priorityLabel(value) : "None";
   }
+  if (key === "impact") {
+    return value ? impactLabel(value) : "None";
+  }
+  if (key === "risk_assessment") {
+    return value ? riskAssessmentLabel(value) : "None";
+  }
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return formatMinutes(value);
   }
-  if (key === "story_points") {
+  if (key === "story_points" || key === "business_value") {
     return value == null ? "None" : String(value);
   }
   if (key === "planned_value_cents" || key === "earned_value_cents" || key === "actual_cost_cents") {
@@ -1353,6 +1393,13 @@ function conflictFieldValue(store, issue, key, value) {
   if (key === "assignee_id") {
     if (value == null) {
       return "Unassigned";
+    }
+    const person = (store.people || []).find((item) => item.id === value);
+    return person ? person.display_name : `Person ${value}`;
+  }
+  if (key === "approver_id") {
+    if (value == null) {
+      return "None";
     }
     const person = (store.people || []).find((item) => item.id === value);
     return person ? person.display_name : `Person ${value}`;

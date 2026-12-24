@@ -217,7 +217,11 @@ def test_user_suggestions_match_name_and_keep_unassigned(session: Session) -> No
     assert lookup_service.resolve_posted_user(session, "", "Ada Lovelace") == ada.id
     assert lookup_service.resolve_posted_user(session, str(ada.id), "") == ada.id
     assert lookup_service.resolve_posted_user(session, "", "Unassigned") is None
+    assert lookup_service.resolve_posted_user(session, "", "None") is None
     assert lookup_service.resolve_posted_user(session, "", "") is None
+    assert lookup_service.suggest_users(session, "", empty="none") == [
+        lookup_service.UserSuggestion(id=None, label="None"),
+    ]
     with pytest.raises(InvalidIssueError):
         lookup_service.resolve_posted_user(session, "", "Nobody")
 

@@ -10,7 +10,9 @@ from keel.domain.enums import (
     RecurrenceFreq,
     SeriesSpawnMode,
     SeriesSprintBasis,
+    impacts_in_rank_order,
     priorities_in_rank_order,
+    risk_assessments_in_rank_order,
     statuses_in_workflow_order,
     types_in_hierarchy_order,
 )
@@ -136,9 +138,15 @@ def issue_page(
                 session,
                 issue.assignee_id,
             ),
+            approver_label=lookup_service.user_field_value(
+                session,
+                issue.approver_id,
+            ),
             reporter=_named(session, issue.reporter_id, empty="None"),
             statuses=statuses_in_workflow_order(),
             priorities=priorities_in_rank_order(),
+            impacts=impacts_in_rank_order(),
+            risk_assessments=risk_assessments_in_rank_order(),
             issue_types=types_in_hierarchy_order(),
             child_type=child_type_of(issue.type),
             sprints=sprint_service.list_assignable_sprints(

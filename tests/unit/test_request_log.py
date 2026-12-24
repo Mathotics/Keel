@@ -19,6 +19,8 @@ from keel.db.models import (
 from keel.db.models.user import utc_now
 from keel.domain.enums import (
     DependencyKind,
+    IssueImpact,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
     RecurrenceFreq,
@@ -260,6 +262,33 @@ def test_capture_describes_records_without_secrets(session: Session) -> None:
     assert located == "KEEL-1 location none → The shed"
 
     token = begin_capture()
+    issue_service.update_issue(session, issue.id, target_release="2026.12")
+    released = finish_capture(token)
+    assert released == "KEEL-1 target release none → 2026.12"
+
+    token = begin_capture()
+    issue_service.update_issue(session, issue.id, business_value=13)
+    valued = finish_capture(token)
+    assert valued == "KEEL-1 business value none → 13"
+
+    token = begin_capture()
+    issue_service.update_issue(session, issue.id, impact=IssueImpact.HIGH)
+    impacted = finish_capture(token)
+    assert impacted == "KEEL-1 impact none → High"
+
+    token = begin_capture()
+    issue_service.update_issue(
+        session, issue.id, risk_assessment=IssueRiskAssessment.HIGH
+    )
+    assessed = finish_capture(token)
+    assert assessed == "KEEL-1 risk assessment none → High"
+
+    token = begin_capture()
+    issue_service.update_issue(session, issue.id, approver_id=user.id)
+    approved = finish_capture(token)
+    assert approved == "KEEL-1 approver none → Ada Lovelace"
+
+    token = begin_capture()
     issue_service.update_issue(session, issue.id, title="x" * 400)
     long_note = finish_capture(token)
     assert long_note is not None
@@ -293,6 +322,7 @@ def test_capture_describes_records_without_secrets(session: Session) -> None:
 
     comment = session.scalars(select(Comment)).one()
     comment.author_id = None
+    issue.approver_id = None
     session.flush()
     token = begin_capture()
     session.delete(user)

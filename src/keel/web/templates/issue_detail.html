@@ -103,6 +103,38 @@
           </dd>
         </div>
         <div class="keel-fact">
+          <dt>Impact</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/impact" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-impact">Impact</label>
+              <select id="issue-impact" name="impact">
+                <option value=""{% if issue.impact is none %} selected{% endif %}>None</option>
+                {% for value in impacts %}
+                <option value="{{ value.value }}"{% if issue.impact == value %} selected{% endif %}>{{ value | label }}</option>
+                {% endfor %}
+              </select>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+        <div class="keel-fact">
+          <dt>Risk assessment</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/risk-assessment" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-risk-assessment">Risk assessment</label>
+              <select id="issue-risk-assessment" name="risk_assessment">
+                <option value=""{% if issue.risk_assessment is none %} selected{% endif %}>None</option>
+                {% for value in risk_assessments %}
+                <option value="{{ value.value }}"{% if issue.risk_assessment == value %} selected{% endif %}>{{ value | label }}</option>
+                {% endfor %}
+              </select>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+        <div class="keel-fact">
           <dt>Assignee</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/assignee" data-keel-autosubmit{% if not can_update_issue %} inert{% endif %}>
@@ -114,6 +146,19 @@
               {% if current_user %}
               <button class="keel-assign-me" type="submit" name="assign_to_me" value="1" data-keel-assign-me="{{ current_user.id }}" data-keel-assign-me-label="{{ current_user.display_name }}">Assign to me</button>
               {% endif %}
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+        <div class="keel-fact">
+          <dt>Approver</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/approver" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-approver">Approver</label>
+              {% with field_id="issue-approver", query_name="approver_query", value=approver_label, kind="users", project_key="", exclude_id="", id_name="approver_id", submit=true, placeholder="None", empty="none" %}
+              {% include "_lookup.html" %}
+              {% endwith %}
               <button class="keel-autosubmit__fallback" type="submit">Save</button>
             </form>
           </dd>
@@ -212,6 +257,17 @@
             </form>
           </dd>
         </div>
+        <div class="keel-fact keel-fact--wide">
+          <dt>Target Release</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/target-release" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-target-release">Target Release</label>
+              <input id="issue-target-release" name="target_release" type="text" maxlength="300" value="{{ issue.target_release }}" placeholder="Which release is this for?"/>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
       </dl>
 
       <div class="keel-fact-group">
@@ -262,6 +318,17 @@
               {% include "_csrf.html" %}
               <label class="keel-visually-hidden" for="issue-points">Story points</label>
               <input id="issue-points" name="points" type="number" min="0" step="1" value="{{ issue.story_points if issue.story_points is not none else '' }}"/>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+        <div class="keel-fact">
+          <dt>Business value</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/business-value" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-business-value">Business value</label>
+              <input id="issue-business-value" name="business_value" type="number" min="0" step="1" value="{{ issue.business_value if issue.business_value is not none else '' }}"/>
               <button class="keel-autosubmit__fallback" type="submit">Save</button>
             </form>
           </dd>

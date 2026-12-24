@@ -8,7 +8,9 @@ from keel.db.models import Issue, Project
 from keel.domain.enums import (
     INITIAL_PRIORITY,
     INITIAL_STATUS,
+    IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
 )
@@ -277,6 +279,29 @@ def test_location_is_blank_until_set_and_is_trimmed(
     assert cleared.location == ""
 
 
+def test_target_release_is_blank_until_set_and_is_trimmed(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.target_release == ""
+    seeded = issue_service.get_issue(
+        session,
+        make(session, project, title="Seeded", target_release="  2026.12  "),
+    )
+    assert seeded.target_release == "2026.12"
+    updated = issue_service.update_issue(
+        session,
+        fresh.id,
+        target_release="  Spring  ",
+    )
+    assert updated.target_release == "Spring"
+    same = issue_service.update_issue(session, fresh.id, target_release="Spring")
+    assert same.target_release == "Spring"
+    cleared = issue_service.update_issue(session, fresh.id, target_release="  ")
+    assert cleared.target_release == ""
+
+
 def test_priority_can_be_set_and_filtered(session: Session, project: Project) -> None:
     blocker = make(session, project, title="Blocker", priority=IssuePriority.P1)
     make(session, project, title="Ordinary")
@@ -539,6 +564,101 @@ def test_story_points_are_a_whole_number_on_the_issue(
     assert cleared.story_points is None
     with pytest.raises(InvalidIssueError):
         issue_service.update_issue(session, issue.id, story_points=-1)
+
+
+def test_approver_is_an_optional_user_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.approver_id is None
+    ada = user_service.create_user(session, "Ada")
+    issue = issue_service.get_issue(
+        session,
+        make(session, project, title="Needs a nod", approver_id=ada.id),
+    )
+    assert issue.approver_id == ada.id
+    cleared = issue_service.update_issue(session, issue.id, approver_id=None)
+    assert cleared.approver_id is None
+    with pytest.raises(NotFoundError):
+        issue_service.update_issue(session, issue.id, approver_id=999)
+
+
+def test_an_approver_cannot_be_deleted(
+    session: Session,
+    project: Project,
+) -> None:
+    ada = user_service.create_user(session, "Ada")
+    make(session, project, approver_id=ada.id)
+    with pytest.raises(UserInUseError) as caught:
+        user_service.delete_user(session, ada.id)
+    assert caught.value.code == "user.in_use"
+
+
+def test_impact_is_an_optional_rank_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.impact is None
+    issue = issue_service.get_issue(
+        session,
+        make(session, project, title="Severe", impact=IssueImpact.HIGH),
+    )
+    assert issue.impact is IssueImpact.HIGH
+    cleared = issue_service.update_issue(session, issue.id, impact=None)
+    assert cleared.impact is None
+    assert issue_service.parse_impact("") is None
+    assert issue_service.parse_impact(" critical ") is IssueImpact.CRITICAL
+    with pytest.raises(InvalidIssueError):
+        issue_service.parse_impact("urgent")
+
+
+def test_risk_assessment_is_an_optional_rank_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.risk_assessment is None
+    issue = issue_service.get_issue(
+        session,
+        make(
+            session,
+            project,
+            title="Likely",
+            risk_assessment=IssueRiskAssessment.HIGH,
+        ),
+    )
+    assert issue.risk_assessment is IssueRiskAssessment.HIGH
+    cleared = issue_service.update_issue(session, issue.id, risk_assessment=None)
+    assert cleared.risk_assessment is None
+    assert issue_service.parse_risk_assessment("") is None
+    assert (
+        issue_service.parse_risk_assessment(" critical ")
+        is IssueRiskAssessment.CRITICAL
+    )
+    with pytest.raises(InvalidIssueError):
+        issue_service.parse_risk_assessment("urgent")
+
+
+def test_business_value_is_a_whole_number_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.business_value is None
+    issue = issue_service.get_issue(
+        session, make(session, project, title="Valued", business_value=13)
+    )
+    assert issue.business_value == 13
+    cleared = issue_service.update_issue(session, issue.id, business_value=None)
+    assert cleared.business_value is None
+    with pytest.raises(InvalidIssueError):
+        issue_service.update_issue(session, issue.id, business_value=-1)
+    assert issue_service.parse_business_value("") is None
+    assert issue_service.parse_business_value(" 8 ") == 8
+    with pytest.raises(InvalidIssueError):
+        issue_service.parse_business_value("1.5")
 
 
 def test_time_spent_rolls_up_including_cancelled_descendants(

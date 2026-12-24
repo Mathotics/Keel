@@ -30,6 +30,8 @@ test("people suggestions offer Unassigned and match a name or username", () => {
     { id: 2, label: "Jacob Hootman" },
   ]);
   assert.equal(suggestPeople(people, "un")[0].label, "Unassigned");
+  assert.deepEqual(suggestPeople(people, "", "None"), [{ id: null, label: "None" }]);
+  assert.equal(suggestPeople(people, "no", "None")[0].label, "None");
 });
 
 test("issue suggestions use the key and title and ignore a blank query", () => {

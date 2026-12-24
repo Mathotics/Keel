@@ -60,6 +60,8 @@ def test_lookup_routes_return_short_lists(client: TestClient) -> None:
     ).json()
     people = client.get("/web/lookup/users", params={"q": ""})
     assert people.json() == [{"id": None, "label": "Unassigned"}]
+    none = client.get("/web/lookup/users", params={"q": "", "empty": "none"})
+    assert none.json() == [{"id": None, "label": "None"}]
     found_person = client.get("/web/lookup/users", params={"q": "ada"})
     assert found_person.json() == [{"id": ada["id"], "label": "Ada Lovelace"}]
     assert client.get("/web/lookup/projects", params={"q": ""}).json() == []

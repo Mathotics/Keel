@@ -136,6 +136,27 @@ def test_a_location_match_opens_the_issue_and_yields_to_description(
     assert by_key[issue_service.issue_key(described, owner)] == "mentions a widget"
 
 
+def test_a_target_release_match_opens_the_issue_and_yields_to_location(
+    session: Session,
+) -> None:
+    owner = project(session)
+    story(session, owner, title="Quiet", target_release="the widget train")
+    both = story(
+        session,
+        owner,
+        title="Also quiet",
+        location="widget dock",
+        target_release="widget train",
+    )
+    outcome = find_service.find(session, "widget")
+    assert isinstance(outcome, FindResults)
+    assert {hit.key for hit in outcome.issues} == {"KEEL-1", "KEEL-2"}
+    by_key = {hit.key: hit.snippet for hit in outcome.issues}
+    assert by_key["KEEL-1"] == "the widget train"
+    located = issue_service.get_issue(session, both)
+    assert by_key[issue_service.issue_key(located, owner)] == "widget dock"
+
+
 def test_done_issues_and_completed_sprints_are_included(session: Session) -> None:
     owner = project(session)
     story(session, owner, title="Shipped widget", status=IssueStatus.DONE)

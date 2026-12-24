@@ -10,6 +10,7 @@ All tables live in one SQLite file. Every connection sets `PRAGMA foreign_keys=O
 erDiagram
   users ||--o{ issues : "reports"
   users ||--o{ issues : "is assigned"
+  users ||--o{ issues : "approves"
   users ||--o{ comments : "authors"
   users ||--o{ auth_sessions : "signs in"
   users ||--o{ api_tokens : "issues"
@@ -194,16 +195,21 @@ Indexes and constraints:
 | `description` | TEXT | not null, default `''` |
 | `definition_of_done` | TEXT | not null, default `''` |
 | `location` | TEXT | not null, default `''`, at most 300 characters |
+| `target_release` | TEXT | not null, default `''`, at most 300 characters |
 | `status` | TEXT | not null, default `'todo'`, `CHECK` in (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `cancelled`) |
 | `priority` | TEXT | not null, default `'p4'`, `CHECK` in (`p1`, `p2`, `p3`, `p4`, `p5`) |
+| `impact` | TEXT | nullable, `CHECK` in (`critical`, `high`, `medium`, `low`) |
+| `risk_assessment` | TEXT | nullable, `CHECK` in (`critical`, `high`, `medium`, `low`) |
 | `parent_id` | INTEGER | nullable, references `issues(id)` `ON DELETE RESTRICT` |
 | `sprint_id` | INTEGER | nullable, references `sprints(id)` `ON DELETE SET NULL` |
 | `reporter_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
 | `assignee_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
+| `approver_id` | INTEGER | nullable, references `users(id)` `ON DELETE RESTRICT` |
 | `estimate_minutes` | INTEGER | nullable, `CHECK` not negative |
 | `remaining_minutes` | INTEGER | nullable, `CHECK` not negative |
 | `spent_minutes` | INTEGER | nullable, `CHECK` not negative |
 | `story_points` | INTEGER | nullable, `CHECK` not negative |
+| `business_value` | INTEGER | nullable, `CHECK` not negative |
 | `planned_value_cents` | INTEGER | nullable, `CHECK` not negative |
 | `earned_value_cents` | INTEGER | nullable, `CHECK` not negative |
 | `actual_cost_cents` | INTEGER | nullable, `CHECK` not negative |
@@ -309,7 +315,7 @@ Index: `ix_comments_issue_created` on (`issue_id`, `created_at`).
 | `id` | INTEGER | primary key |
 | `issue_id` | INTEGER | not null, references `issues(id)` `ON DELETE CASCADE` |
 | `actor_name` | TEXT | not null |
-| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `labels`, `location`, `planned value`, `earned value`, `actual cost`) |
+| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `approver`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `business value`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `impact`, `risk assessment`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
 | `from_value` | TEXT | not null |
 | `to_value` | TEXT | not null |
 | `created_at` | TIMESTAMP | not null |
@@ -333,7 +339,7 @@ One row per signed-in HTTP request ([Log tracker](../adr/log-tracker.md)). The p
 
 Indexes: `ix_request_logs_created_id` on (`created_at`, `id`), `ix_request_logs_user_created` on (`user_id`, `created_at`). `actor_name` is a snapshot so a later rename does not rewrite old lines.
 
-Substring search uses FTS5 trigram virtual tables, kept in step with the source rows by triggers ([Page JSON collections and index search text](../adr/paged-json-collections.md)): `issue_search` (title, description, definition of done, location, issue key), `comment_search` (body, plus the issue id), `project_search`, `sprint_search`, `user_search`, and `request_log_search` (path). A needle shorter than three characters still uses `LIKE`.
+Substring search uses FTS5 trigram virtual tables, kept in step with the source rows by triggers ([Page JSON collections and index search text](../adr/paged-json-collections.md)): `issue_search` (title, description, definition of done, location, target release, issue key), `comment_search` (body, plus the issue id), `project_search`, `sprint_search`, `user_search`, and `request_log_search` (path). A needle shorter than three characters still uses `LIKE`.
 
 ### labels
 
@@ -418,6 +424,11 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0044` | `projects.readme` |
 | `0045` | `note_sections` and `note_pages` |
 | `0046` | `note_comments` |
+| `0047` | `issues.target_release` and `target release` on `issue_history.field` |
+| `0048` | `issues.business_value` and `business value` on `issue_history.field` |
+| `0049` | `issues.impact` and `impact` on `issue_history.field` |
+| `0050` | `issues.approver_id` and `approver` on `issue_history.field` |
+| `0051` | `issues.risk_assessment` and `risk assessment` on `issue_history.field` |
 
 ## Related documents
 

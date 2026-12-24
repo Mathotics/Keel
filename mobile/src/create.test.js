@@ -212,6 +212,42 @@ test("a story points change is the only field sent", () => {
   );
 });
 
+test("an approver change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ approverId: 2 }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { approver_id: 2 });
+});
+
+test("an impact change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ impact: "high" }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { impact: "high" });
+  assert.match(
+    prepareUpdate(updateInput({ impact: "urgent" })).error,
+    /Impact must be Critical, High, Medium, or Low/,
+  );
+});
+
+test("a risk assessment change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ riskAssessment: "high" }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { risk_assessment: "high" });
+  assert.match(
+    prepareUpdate(updateInput({ riskAssessment: "urgent" })).error,
+    /Risk assessment must be Critical, High, Medium, or Low/,
+  );
+});
+
+test("a business value change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ businessValue: "13" }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { business_value: 13 });
+  assert.match(
+    prepareUpdate(updateInput({ businessValue: "1.5" })).error,
+    /Business value must be a whole number/,
+  );
+});
+
 test("a time spent change is the only field sent", () => {
   const prepared = prepareUpdate(updateInput({ spent: "45m" }));
   assert.equal(prepared.error, null);
@@ -257,6 +293,27 @@ test("a location rides along on create and edit", () => {
     }),
   );
   assert.deepEqual(cleared.changes, { location: "" });
+});
+
+test("a target release rides along on create and edit", () => {
+  const prepared = prepareCreate({
+    title: "Paint",
+    projectId: 3,
+    targetRelease: "  2026.12  ",
+  });
+  assert.equal(prepared.draft.target_release, "2026.12");
+
+  const edited = prepareUpdate(updateInput({ targetRelease: "Spring" }));
+  assert.equal(edited.error, null);
+  assert.deepEqual(edited.changes, { target_release: "Spring" });
+
+  const cleared = prepareUpdate(
+    updateInput({
+      targetRelease: "   ",
+      issue: { ...savedIssue, target_release: "Spring" },
+    }),
+  );
+  assert.deepEqual(cleared.changes, { target_release: "" });
 });
 
 test("existing children block a type the server would refuse", () => {

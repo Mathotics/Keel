@@ -54,6 +54,43 @@ function parsePoints(raw) {
   return { value: Number(text) };
 }
 
+const IMPACTS = new Set(["critical", "high", "medium", "low"]);
+
+function parseImpact(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) {
+    return { value: null };
+  }
+  if (!IMPACTS.has(text)) {
+    return { error: "Impact must be Critical, High, Medium, or Low." };
+  }
+  return { value: text };
+}
+
+const RISK_ASSESSMENTS = new Set(["critical", "high", "medium", "low"]);
+
+function parseRiskAssessment(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) {
+    return { value: null };
+  }
+  if (!RISK_ASSESSMENTS.has(text)) {
+    return { error: "Risk assessment must be Critical, High, Medium, or Low." };
+  }
+  return { value: text };
+}
+
+function parseBusinessValue(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) {
+    return { value: null };
+  }
+  if (!/^\d+$/.test(text)) {
+    return { error: "Business value must be a whole number." };
+  }
+  return { value: Number(text) };
+}
+
 function parseWhen(raw) {
   const trimmed = String(raw || "").trim();
   if (!trimmed) {
@@ -144,6 +181,18 @@ function prepareCreate(input) {
   if (points.error) {
     return points;
   }
+  const businessValue = parseBusinessValue(input.businessValue);
+  if (businessValue.error) {
+    return businessValue;
+  }
+  const impact = parseImpact(input.impact);
+  if (impact.error) {
+    return impact;
+  }
+  const riskAssessment = parseRiskAssessment(input.riskAssessment);
+  if (riskAssessment.error) {
+    return riskAssessment;
+  }
   const currency = input.currency || "USD";
   const planned = parseCost(input.plannedValue, currency);
   if (planned.error) {
@@ -173,6 +222,7 @@ function prepareCreate(input) {
     .map((label) => label.trim())
     .filter(Boolean);
   const location = String(input.location || "").trim().slice(0, 300);
+  const targetRelease = String(input.targetRelease || "").trim().slice(0, 300);
   return {
     error: null,
     draft: {
@@ -182,15 +232,20 @@ function prepareCreate(input) {
       description: String(input.description || ""),
       definition_of_done: String(input.definitionOfDone || ""),
       location,
+      target_release: targetRelease,
       status: input.status || "todo",
       priority: input.priority || "p4",
+      impact: impact.value,
+      risk_assessment: riskAssessment.value,
       assignee_id: input.assigneeId || null,
+      approver_id: input.approverId || null,
       parent_id: parent ? parent.id : null,
       sprint_id: input.sprintId || null,
       estimate_minutes: estimate.value,
       remaining_minutes: remaining.value,
       spent_minutes: spent.value,
       story_points: points.value,
+      business_value: businessValue.value,
       planned_value_cents: planned.value,
       earned_value_cents: earned.value,
       actual_cost_cents: actual.value,
@@ -210,15 +265,20 @@ function prepareUpdate(input) {
     description: input.description,
     definitionOfDone: input.definitionOfDone,
     location: input.location,
+    targetRelease: input.targetRelease,
     status: input.status,
     priority: input.priority,
+    impact: input.impact,
+    riskAssessment: input.riskAssessment,
     assigneeId: input.assigneeId,
+    approverId: input.approverId,
     parent: input.parent,
     sprintId: input.sprintId,
     estimate: input.estimate,
     remaining: input.remaining,
     spent: input.spent,
     points: input.points,
+    businessValue: input.businessValue,
     plannedValue: input.plannedValue,
     earnedValue: input.earnedValue,
     actualCost: input.actualCost,
@@ -260,14 +320,26 @@ function prepareUpdate(input) {
   if ((draft.location || "") !== (issue.location || "")) {
     changes.location = draft.location;
   }
+  if ((draft.target_release || "") !== (issue.target_release || "")) {
+    changes.target_release = draft.target_release;
+  }
   if (draft.status !== issue.status) {
     changes.status = draft.status;
   }
   if (draft.priority !== issue.priority) {
     changes.priority = draft.priority;
   }
+  if ((draft.impact ?? null) !== (issue.impact ?? null)) {
+    changes.impact = draft.impact;
+  }
+  if ((draft.risk_assessment ?? null) !== (issue.risk_assessment ?? null)) {
+    changes.risk_assessment = draft.risk_assessment;
+  }
   if ((draft.assignee_id ?? null) !== (issue.assignee_id ?? null)) {
     changes.assignee_id = draft.assignee_id;
+  }
+  if ((draft.approver_id ?? null) !== (issue.approver_id ?? null)) {
+    changes.approver_id = draft.approver_id;
   }
   if ((draft.parent_id ?? null) !== (issue.parent_id ?? null)) {
     changes.parent_id = draft.parent_id;
@@ -286,6 +358,9 @@ function prepareUpdate(input) {
   }
   if ((draft.story_points ?? null) !== (issue.story_points ?? null)) {
     changes.story_points = draft.story_points;
+  }
+  if ((draft.business_value ?? null) !== (issue.business_value ?? null)) {
+    changes.business_value = draft.business_value;
   }
   if ((draft.planned_value_cents ?? 0) !== (issue.planned_value_cents ?? 0)) {
     changes.planned_value_cents = draft.planned_value_cents;

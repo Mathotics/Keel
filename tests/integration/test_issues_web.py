@@ -66,13 +66,18 @@ def test_the_new_issue_form_renders(client: TestClient, project: Json) -> None:
     assert 'name="description"' in page.text
     assert 'name="definition_of_done"' in page.text
     assert 'name="location"' in page.text
+    assert 'name="target_release"' in page.text
+    assert 'name="business_value"' in page.text
     assert 'name="status"' in page.text
     assert ">Cancelled<" in page.text
     assert 'name="priority"' in page.text
+    assert 'name="impact"' in page.text
+    assert 'name="risk_assessment"' in page.text
     assert "P1 — Highest" in page.text
     assert "P4 — Minor" in page.text
     assert 'value="p4" selected' in page.text
     assert 'name="assignee_query"' in page.text
+    assert 'name="approver_query"' in page.text
     assert 'data-keel-lookup="users"' in page.text
     assert 'name="parent_query"' in page.text
     assert 'data-keel-lookup="issues"' in page.text
@@ -194,10 +199,12 @@ def test_create_can_set_the_other_fields_at_birth(
             "description": "Body text",
             "definition_of_done": "Reviewed and deployed",
             "location": "The shed",
+            "target_release": "2026.12",
             "status": "in_progress",
             "priority": "p1",
             "parent_id": str(parent_id),
             "assignee_id": str(tester),
+            "approver_id": str(tester),
             "sprint_id": str(sprint["id"]),
             "due_at": "2026-11-02T08:15",
             "estimate": "2h",
@@ -213,6 +220,7 @@ def test_create_can_set_the_other_fields_at_birth(
     assert "Body text" in html
     assert "Reviewed and deployed" in html
     assert 'value="The shed"' in html
+    assert 'value="2026.12"' in html
     assert "In Progress" in html
     assert "P1 — Highest" in html
     assert 'value="2026-11-02T08:15"' in html
@@ -223,6 +231,9 @@ def test_create_can_set_the_other_fields_at_birth(
     )
     assert 'value="2h"' in html
     assert 'value="1h 30m"' in html or 'value="90m"' in html
+    listed = client.get(f"/api/v1/projects/{project['id']}/issues").json()
+    full = next(row for row in listed if row["title"] == "Full")
+    assert full["approver_id"] == tester
 
 
 def test_create_without_a_project_asks_for_one(client: TestClient) -> None:
@@ -428,6 +439,8 @@ def test_an_issue_is_edited_on_its_page(client: TestClient, project: Json) -> No
     assert 'name="title"' in page.text
     assert 'name="type"' in page.text
     assert 'name="priority"' in page.text
+    assert 'name="impact"' in page.text
+    assert 'name="risk_assessment"' in page.text
     assert 'class="keel-type-select"' in page.text
     assert 'data-type="story"' in page.text
     assert 'name="description"' in page.text
@@ -595,6 +608,8 @@ def test_the_issue_page_shows_its_metadata(client: TestClient, project: Json) ->
     assert 'name="status"' in page.text
     assert 'value="todo" selected' in page.text or 'value="todo"selected' in page.text
     assert 'name="assignee_query"' in page.text
+    assert 'name="approver_query"' in page.text
+    assert ">Approver<" in page.text
     assert 'data-keel-lookup="users"' in page.text
     assert 'name="sprint_id"' in page.text
     assert 'name="estimate"' in page.text
@@ -647,6 +662,37 @@ def test_assignee_can_be_changed_from_the_issue_page(
     )
     assert cleared.headers["location"] == "/issues/KEEL-1"
     assert client.get(f"/api/v1/issues/{issue_id}").json()["assignee_id"] is None
+
+
+def test_approver_can_be_changed_from_the_issue_page(
+    client: TestClient,
+    project: Json,
+) -> None:
+    submit_issue(client, project, title="Ready")
+    issue_id = client.get(f"/api/v1/projects/{project['id']}/issues").json()[0]["id"]
+    person = client.get("/api/v1/users").json()[0]
+
+    response = client.post(
+        f"/web/issues/{issue_id}/approver",
+        data={"approver_id": str(person["id"])},
+        follow_redirects=False,
+    )
+
+    assert response.headers["location"] == "/issues/KEEL-1"
+    page = client.get("/issues/KEEL-1")
+    assert f'value="{person["display_name"]}"' in page.text
+    stored = client.get(f"/api/v1/issues/{issue_id}").json()
+    assert stored["approver_id"] == person["id"]
+    assert stored["status"] == "todo"
+    assert stored["assignee_id"] is None
+
+    cleared = client.post(
+        f"/web/issues/{issue_id}/approver",
+        data={"approver_query": "None"},
+        follow_redirects=False,
+    )
+    assert cleared.headers["location"] == "/issues/KEEL-1"
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["approver_id"] is None
 
 
 def test_assign_to_me_sets_the_signed_in_user(
@@ -1100,6 +1146,34 @@ def test_location_can_be_changed_from_the_issue_page(
     assert 'value="Marina slip 2"' in again.text
 
 
+def test_target_release_is_edited_from_the_issue_page(
+    client: TestClient,
+    project: Json,
+) -> None:
+    submit_issue(client, project, title="Ready")
+    issue_id = client.get(f"/api/v1/projects/{project['id']}/issues").json()[0]["id"]
+
+    page = client.get("/issues/KEEL-1")
+    assert ">Target Release<" in page.text
+    assert 'name="target_release"' in page.text
+    assert 'placeholder="Which release is this for?"' in page.text
+    location_at = page.text.index(">Location<")
+    release_at = page.text.index(">Target Release<")
+    estimate_at = page.text.index(">Estimate<")
+    assert location_at < release_at < estimate_at
+
+    saved = client.post(
+        f"/web/issues/{issue_id}/target-release",
+        data={"target_release": "  2026.12  "},
+        follow_redirects=False,
+    )
+    assert saved.headers["location"] == "/issues/KEEL-1"
+    stored = client.get(f"/api/v1/issues/{issue_id}").json()
+    assert stored["target_release"] == "2026.12"
+    again = client.get("/issues/KEEL-1")
+    assert 'value="2026.12"' in again.text
+
+
 def test_parent_can_be_changed_from_the_issue_page(
     client: TestClient,
     project: Json,
@@ -1195,6 +1269,59 @@ def test_effort_round_trips_through_shorthand(
     )
     assert points_refused.headers["location"].startswith("/issues/KEEL-1?error=")
     assert client.get(f"/api/v1/issues/{issue_id}").json()["story_points"] == 5
+
+    impacted = client.post(
+        f"/web/issues/{issue_id}/impact",
+        data={"impact": "high"},
+        follow_redirects=False,
+    )
+    assert impacted.headers["location"] == "/issues/KEEL-1"
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["impact"] == "high"
+    assert 'value="high" selected' in client.get("/issues/KEEL-1").text
+
+    impact_refused = client.post(
+        f"/web/issues/{issue_id}/impact",
+        data={"impact": "urgent"},
+        follow_redirects=False,
+    )
+    assert impact_refused.headers["location"].startswith("/issues/KEEL-1?error=")
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["impact"] == "high"
+
+    assessed = client.post(
+        f"/web/issues/{issue_id}/risk-assessment",
+        data={"risk_assessment": "high"},
+        follow_redirects=False,
+    )
+    assert assessed.headers["location"] == "/issues/KEEL-1"
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["risk_assessment"] == "high"
+    risk_page = client.get("/issues/KEEL-1").text
+    assert 'id="issue-risk-assessment"' in risk_page
+    assert 'name="risk_assessment"' in risk_page
+
+    risk_refused = client.post(
+        f"/web/issues/{issue_id}/risk-assessment",
+        data={"risk_assessment": "urgent"},
+        follow_redirects=False,
+    )
+    assert risk_refused.headers["location"].startswith("/issues/KEEL-1?error=")
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["risk_assessment"] == "high"
+
+    valued = client.post(
+        f"/web/issues/{issue_id}/business-value",
+        data={"business_value": "13"},
+        follow_redirects=False,
+    )
+    assert valued.headers["location"] == "/issues/KEEL-1"
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["business_value"] == 13
+    assert 'value="13"' in client.get("/issues/KEEL-1").text
+
+    value_refused = client.post(
+        f"/web/issues/{issue_id}/business-value",
+        data={"business_value": "1.5"},
+        follow_redirects=False,
+    )
+    assert value_refused.headers["location"].startswith("/issues/KEEL-1?error=")
+    assert client.get(f"/api/v1/issues/{issue_id}").json()["business_value"] == 13
 
     spent_refused = client.post(
         f"/web/issues/{issue_id}/spent",

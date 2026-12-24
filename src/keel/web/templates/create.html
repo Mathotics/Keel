@@ -78,6 +78,24 @@
                   {% endfor %}
                 </select>
               </p>
+              <p>
+                <label for="issue-impact">Impact</label>
+                <select id="issue-impact" name="impact">
+                  <option value=""{% if not draft.impact %} selected{% endif %}>None</option>
+                  {% for value in impacts %}
+                  <option value="{{ value.value }}"{% if draft.impact == value.value %} selected{% endif %}>{{ value | label }}</option>
+                  {% endfor %}
+                </select>
+              </p>
+              <p>
+                <label for="issue-risk-assessment">Risk assessment</label>
+                <select id="issue-risk-assessment" name="risk_assessment">
+                  <option value=""{% if not draft.risk_assessment %} selected{% endif %}>None</option>
+                  {% for value in risk_assessments %}
+                  <option value="{{ value.value }}"{% if draft.risk_assessment == value.value %} selected{% endif %}>{{ value | label }}</option>
+                  {% endfor %}
+                </select>
+              </p>
               <div class="keel-field keel-fields__full">
                 <label for="issue-assignee">Assignee</label>
                 <span class="keel-control-row">
@@ -88,6 +106,12 @@
                   <button class="keel-assign-me" type="submit" name="assign_to_me" value="1" formnovalidate data-keel-assign-me="{{ current_user.id }}" data-keel-assign-me-label="{{ current_user.display_name }}">Assign to me</button>
                   {% endif %}
                 </span>
+              </div>
+              <div class="keel-field keel-fields__full">
+                <label for="issue-approver">Approver</label>
+                {% with field_id="issue-approver", query_name="approver_query", value=draft.approver_label, kind="users", project_key="", exclude_id="", id_name="approver_id", submit=false, placeholder="None", empty="none" %}
+                {% include "_lookup.html" %}
+                {% endwith %}
               </div>
               <div class="keel-field">
                 <label for="issue-parent">Parent</label>
@@ -117,6 +141,10 @@
                 <label for="issue-points">Story points</label>
                 <input id="issue-points" name="points" type="number" min="0" step="1" value="{{ draft.points }}"/>
               </p>
+              <p>
+                <label for="issue-business-value">Business value</label>
+                <input id="issue-business-value" name="business_value" type="number" min="0" step="1" value="{{ draft.business_value }}"/>
+              </p>
             </div>
           </fieldset>
           <fieldset>
@@ -125,6 +153,10 @@
               <p class="keel-fields__full">
                 <label for="issue-location">Location</label>
                 <input id="issue-location" name="location" type="text" maxlength="300" placeholder="Where will this happen?" value="{{ draft.location }}"/>
+              </p>
+              <p class="keel-fields__full">
+                <label for="issue-target-release">Target Release</label>
+                <input id="issue-target-release" name="target_release" type="text" maxlength="300" placeholder="Which release is this for?" value="{{ draft.target_release }}"/>
               </p>
               <p>
                 <label for="issue-start">Start date</label>

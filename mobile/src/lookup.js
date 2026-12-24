@@ -28,11 +28,13 @@ function suggestProjects(projects, query) {
     .map((project) => ({ id: project.id, label: projectLabel(project) }));
 }
 
-function suggestPeople(people, query) {
+function suggestPeople(people, query, emptyLabel) {
+  const empty = emptyLabel || "Unassigned";
+  const emptyNeedle = empty.toLowerCase();
   const needle = String(query || "").trim().toLowerCase();
   const results = [];
-  if (!needle || "unassigned".startsWith(needle)) {
-    results.push({ id: null, label: "Unassigned" });
+  if (!needle || emptyNeedle.startsWith(needle)) {
+    results.push({ id: null, label: empty });
   }
   if (!needle) {
     return results;
@@ -43,7 +45,7 @@ function suggestPeople(people, query) {
   for (const person of ranked) {
     const name = String(person.display_name || "");
     const username = String(person.username || "");
-    if (name.toLowerCase() === "unassigned") {
+    if (name.toLowerCase() === emptyNeedle) {
       continue;
     }
     if (name.toLowerCase().includes(needle) || username.toLowerCase().includes(needle)) {

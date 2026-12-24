@@ -19,6 +19,7 @@ _ISSUE_COLUMNS = (
     "description",
     "definition_of_done",
     "location",
+    "target_release",
     "issue_key",
 )
 
@@ -31,6 +32,7 @@ _STATEMENTS = (
         description,
         definition_of_done,
         location,
+        target_release,
         issue_key,
         tokenize = "trigram case_sensitive 0"
     )
@@ -74,7 +76,8 @@ _STATEMENTS = (
     """
     CREATE TRIGGER IF NOT EXISTS fts_issues_ai AFTER INSERT ON issues BEGIN
         INSERT INTO issue_search(
-            rowid, title, description, definition_of_done, location, issue_key
+            rowid, title, description, definition_of_done, location,
+            target_release, issue_key
         )
         VALUES (
             new.id,
@@ -82,6 +85,7 @@ _STATEMENTS = (
             coalesce(new.description, ''),
             coalesce(new.definition_of_done, ''),
             coalesce(new.location, ''),
+            coalesce(new.target_release, ''),
             (SELECT key FROM projects WHERE id = new.project_id)
                 || '-' || new.number
         );
@@ -89,12 +93,14 @@ _STATEMENTS = (
     """,
     """
     CREATE TRIGGER IF NOT EXISTS fts_issues_au
-    AFTER UPDATE OF title, description, definition_of_done, location, number,
+    AFTER UPDATE OF title, description, definition_of_done, location,
+        target_release, number,
         project_id ON issues
     BEGIN
         DELETE FROM issue_search WHERE rowid = old.id;
         INSERT INTO issue_search(
-            rowid, title, description, definition_of_done, location, issue_key
+            rowid, title, description, definition_of_done, location,
+            target_release, issue_key
         )
         VALUES (
             new.id,
@@ -102,6 +108,7 @@ _STATEMENTS = (
             coalesce(new.description, ''),
             coalesce(new.definition_of_done, ''),
             coalesce(new.location, ''),
+            coalesce(new.target_release, ''),
             (SELECT key FROM projects WHERE id = new.project_id)
                 || '-' || new.number
         );
@@ -167,7 +174,8 @@ _STATEMENTS = (
         DELETE FROM issue_search
         WHERE rowid IN (SELECT id FROM issues WHERE project_id = new.id);
         INSERT INTO issue_search(
-            rowid, title, description, definition_of_done, location, issue_key
+            rowid, title, description, definition_of_done, location,
+            target_release, issue_key
         )
         SELECT
             i.id,
@@ -175,6 +183,7 @@ _STATEMENTS = (
             coalesce(i.description, ''),
             coalesce(i.definition_of_done, ''),
             coalesce(i.location, ''),
+            coalesce(i.target_release, ''),
             new.key || '-' || i.number
         FROM issues AS i
         WHERE i.project_id = new.id;
@@ -247,7 +256,8 @@ _STATEMENTS = (
     """,
     """
     INSERT INTO issue_search(
-        rowid, title, description, definition_of_done, location, issue_key
+        rowid, title, description, definition_of_done, location,
+        target_release, issue_key
     )
     SELECT
         i.id,
@@ -255,6 +265,7 @@ _STATEMENTS = (
         coalesce(i.description, ''),
         coalesce(i.definition_of_done, ''),
         coalesce(i.location, ''),
+        coalesce(i.target_release, ''),
         p.key || '-' || i.number
     FROM issues AS i
     JOIN projects AS p ON p.id = i.project_id
@@ -332,6 +343,11 @@ _TABLES = (
 def _projects_have_readme(connection: Connection) -> bool:
     rows = connection.exec_driver_sql("PRAGMA table_info(projects)").fetchall()
     return any(row[1] == "readme" for row in rows)
+
+
+def _issues_have_target_release(connection: Connection) -> bool:
+    rows = connection.exec_driver_sql("PRAGMA table_info(issues)").fetchall()
+    return any(row[1] == "target_release" for row in rows)
 
 
 def _project_search_statements(has_readme: bool) -> tuple[str, ...]:
@@ -418,19 +434,42 @@ def _project_search_statements(has_readme: bool) -> tuple[str, ...]:
     )
 
 
+def _issue_statement(statement: str, has_target_release: bool) -> str:
+    if has_target_release or "target_release" not in statement:
+        return statement
+    lines: list[str] = []
+    for line in statement.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped == "target_release, issue_key":
+            indent = line[: len(line) - len(line.lstrip())]
+            ending = "\n" if line.endswith("\n") else ""
+            lines.append(f"{indent}issue_key{ending}")
+            continue
+        if stripped in {
+            "target_release,",
+            "coalesce(new.target_release, ''),",
+            "coalesce(i.target_release, ''),",
+            "target_release, number,",
+        }:
+            continue
+        lines.append(line)
+    return "".join(lines)
+
+
 def install_search(connection: Connection) -> None:
     """Create the virtual tables, triggers, and backfill any existing rows."""
     project_statements = _project_search_statements(_projects_have_readme(connection))
+    has_target_release = _issues_have_target_release(connection)
     for statement in _STATEMENTS:
         if "project_search" in statement or "fts_projects_" in statement:
             continue
-        connection.execute(text(statement))
+        connection.execute(text(_issue_statement(statement, has_target_release)))
     for statement in project_statements:
         connection.execute(text(statement))
     # The key-change trigger and the delete trigger do not name readme.
     for statement in _STATEMENTS:
         if "fts_projects_au_keys" in statement or "fts_projects_ad" in statement:
-            connection.execute(text(statement))
+            connection.execute(text(_issue_statement(statement, has_target_release)))
 
 
 def drop_search(connection: Connection) -> None:

@@ -143,6 +143,162 @@ def test_location_defaults_to_blank_and_round_trips(
     assert too_long.status_code == 422
 
 
+def test_target_release_defaults_to_blank_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["target_release"] == ""
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"target_release": "  2026.12  "},
+    ).json()
+    assert updated["target_release"] == "2026.12"
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"target_release": "   "},
+    ).json()
+    assert cleared["target_release"] == ""
+
+    seeded = create_issue(client, project_id, title="Seeded", target_release="Spring")
+    assert seeded["target_release"] == "Spring"
+
+    history = client.get(f"/api/v1/issues/{issue['id']}/history").json()
+    assert [(row["field"], row["from_value"], row["to_value"]) for row in history] == [
+        ("target release", "none", "2026.12"),
+        ("target release", "2026.12", "none"),
+    ]
+
+    too_long = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"target_release": "x" * 301},
+    )
+    assert too_long.status_code == 422
+
+
+def test_approver_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["approver_id"] is None
+    tester = client.get("/api/v1/users").json()[0]
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"approver_id": tester["id"]},
+    ).json()
+    assert updated["approver_id"] == tester["id"]
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"approver_id": None},
+    ).json()
+    assert cleared["approver_id"] is None
+
+    seeded = create_issue(
+        client, project_id, title="Needs a nod", approver_id=tester["id"]
+    )
+    assert seeded["approver_id"] == tester["id"]
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"approver_id": 999},
+    )
+    assert refused.status_code == 404
+
+
+def test_impact_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["impact"] is None
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"impact": "high"},
+    ).json()
+    assert updated["impact"] == "high"
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"impact": None},
+    ).json()
+    assert cleared["impact"] is None
+
+    seeded = create_issue(client, project_id, title="Severe", impact="critical")
+    assert seeded["impact"] == "critical"
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"impact": "urgent"},
+    )
+    assert refused.status_code == 422
+
+
+def test_risk_assessment_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["risk_assessment"] is None
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"risk_assessment": "high"},
+    ).json()
+    assert updated["risk_assessment"] == "high"
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"risk_assessment": None},
+    ).json()
+    assert cleared["risk_assessment"] is None
+
+    seeded = create_issue(
+        client, project_id, title="Likely", risk_assessment="critical"
+    )
+    assert seeded["risk_assessment"] == "critical"
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"risk_assessment": "urgent"},
+    )
+    assert refused.status_code == 422
+
+
+def test_business_value_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["business_value"] is None
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"business_value": 13},
+    ).json()
+    assert updated["business_value"] == 13
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"business_value": None},
+    ).json()
+    assert cleared["business_value"] is None
+
+    seeded = create_issue(client, project_id, title="Valued", business_value=8)
+    assert seeded["business_value"] == 8
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"business_value": -1},
+    )
+    assert refused.status_code == 422
+
+
 def test_the_reporter_defaults_to_the_acting_user(
     client: TestClient,
     project_id: int,
@@ -342,6 +498,19 @@ def test_a_referenced_user_cannot_be_deleted(
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "user.in_use"
 
+    grace = client.post(
+        "/api/v1/users",
+        json={
+            "display_name": "Grace",
+            "password": TEST_PASSWORD,
+            "email": "grace@example.com",
+        },
+    ).json()
+    create_issue(client, project_id, title="Needs Grace", approver_id=grace["id"])
+    refused = client.delete(f"/api/v1/users/{grace['id']}")
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "user.in_use"
+
 
 def test_a_due_date_round_trips_over_json(
     client: TestClient,
@@ -393,6 +562,10 @@ def test_effort_round_trips_as_minutes(client: TestClient, project_id: int) -> N
     assert issue["remaining_minutes"] == 90
     assert issue["spent_minutes"] is None
     assert issue["story_points"] is None
+    assert issue["business_value"] is None
+    assert issue["impact"] is None
+    assert issue["risk_assessment"] is None
+    assert issue["approver_id"] is None
     assert issue["rollup"]["estimate_minutes"] == 90
     assert issue["rollup"]["descendants"] == 0
 
