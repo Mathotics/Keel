@@ -91,6 +91,8 @@ Settings come from the environment and from a `.env` file in the directory where
 | `KEEL_FCM_CREDENTIALS_FILE` | unset | Path to a Firebase service-account JSON file. Required when the provider is `fcm` |
 | `KEEL_NTFY_BASE_URL` | unset | ntfy server, such as `http://127.0.0.1:8090`. Required when the provider is `ntfy` |
 | `KEEL_NTFY_TOKEN` | unset | Bearer token ntfy requires for publishing, when the server is locked down |
+| `KEEL_QUERY_MAX_ROWS` | `0` | Maximum visible rows a SQL query call may return. `0` turns the cap off |
+| `KEEL_QUERY_MAX_SECONDS` | `0` | Maximum seconds a SQL query call may run. `0` turns the cap off |
 
 `KEEL_DEFAULT_USER` wins over `KEEL_SEED_SIGN_IN`. A database that already has people is left as it is.
 

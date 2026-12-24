@@ -222,6 +222,32 @@ class PermissionDeniedError(DomainError):
     status_code = 403
 
 
+class QueryRefusedError(DomainError):
+    """A query call refused before any rows are returned."""
+
+    status_code = 409
+
+
+class QueryNotReadOnlyError(QueryRefusedError):
+    code = "query.not_read_only"
+
+
+class QueryMultipleStatementsError(QueryRefusedError):
+    code = "query.multiple_statements"
+
+
+class QuerySecretColumnError(QueryRefusedError):
+    code = "query.secret_column"
+
+
+class QueryTimeoutError(QueryRefusedError):
+    code = "query.timeout"
+
+
+class QueryInvalidError(QueryRefusedError):
+    code = "query.invalid"
+
+
 class LastOwnerError(DomainError):
     code = "access.last_owner"
 

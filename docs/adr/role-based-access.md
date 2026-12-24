@@ -3,6 +3,8 @@
 * **Status:** Accepted
 * **Date:** 2026-12-08
 
+> **Amendment.** Run SQL queries is a global permission. Every Owner holds it. Admin does not receive it with the rest of the global bundle. The Access page can grant it to someone else. The query call is [SQL Query Interface](sql-query-interface.md).
+>
 > **Amendment.** View dependencies is a project permission beside View gantt, and the same project roles hold it. The dependency chart checks that permission with the other project routes.
 >
 > **Amendment.** View WBS is a project permission beside View gantt, and the same project roles hold it. The WBS pages check that permission with the other project routes.
@@ -70,7 +72,7 @@ A household tracker now has people who should not all administer the server or a
 * **Must** allow more than one Owner. **Must** allow only an Owner to grant or revoke Owner. **Must Not** allow the last Owner to be removed, including by deleting that user.
 * **Must** let only an Owner reset an Owner's password or rename an Owner. Anyone else receives `access.owner_change`.
 * **May** let an Admin reset or rename another Admin. **Must Not** treat that as an Owner change.
-* **Must** give Admin every global permission and no project permission.
+* **Must** give Admin every global permission except Run SQL queries, and no project permission.
 * **Must** give every person a global role. Member is the default and holds View projects, the global create and edit permissions for issues and schedules, and the global Create comments permission. Granting Owner or Admin replaces Member. Removing the last of those assigns Member again.
 * **Must** offer Editor as a global role that holds View projects and the global create, edit, and delete permissions for issues, schedules, and sprints, plus Create comments and Delete comments. Editor does not include creating or deleting projects or users. Selecting Editor replaces Member and Custom. Selecting Owner or Admin replaces Editor. Clearing Editor assigns Member again. Work inside a project still needs the matching project permission.
 * **Must** offer Custom as a global role with no permissions of its own. A person who is Custom has only the direct grants saved for them. Selecting Custom replaces Member. Selecting Owner or Admin replaces Custom. Clearing Custom assigns Member again.
