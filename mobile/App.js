@@ -4887,6 +4887,13 @@ const IMPACT_OPTIONS = [
   { id: "medium", title: "Medium" },
   { id: "low", title: "Low" },
 ];
+const RISK_ASSESSMENT_OPTIONS = [
+  { id: "", title: "None" },
+  { id: "critical", title: "Critical" },
+  { id: "high", title: "High" },
+  { id: "medium", title: "Medium" },
+  { id: "low", title: "Low" },
+];
 
 function confirmLeaveIssue(onLeave, onStay) {
   const prompt = leaveIssuePrompt();
@@ -4922,6 +4929,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   const [status, setStatus] = useState("todo");
   const [priority, setPriority] = useState("p4");
   const [impact, setImpact] = useState("");
+  const [riskAssessment, setRiskAssessment] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [assigneeQuery, setAssigneeQuery] = useState("");
   const [assigneeCommitted, setAssigneeCommitted] = useState("");
@@ -5084,6 +5092,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         status,
         priority,
         impact,
+        riskAssessment,
         assigneeId: assigneeId ? Number(assigneeId) : null,
         approverId: approverId ? Number(approverId) : null,
         parent: parentIssue,
@@ -5156,6 +5165,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
       <Dropdown label="Status" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
       <Dropdown label="Priority" value={priority} options={PRIORITY_OPTIONS} onChange={setPriority} />
       <Dropdown label="Impact" value={impact} options={IMPACT_OPTIONS} onChange={setImpact} />
+      <Dropdown label="Risk assessment" value={riskAssessment} options={RISK_ASSESSMENT_OPTIONS} onChange={setRiskAssessment} />
       <LookupField
         label="Assignee"
         placeholder="Unassigned"
@@ -5411,6 +5421,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
   const [status, setStatus] = useState(issue.status || "todo");
   const [priority, setPriority] = useState(issue.priority || "p4");
   const [impact, setImpact] = useState(issue.impact || "");
+  const [riskAssessment, setRiskAssessment] = useState(issue.risk_assessment || "");
   const openedAssignee = assigneeOpening(issue, library, page);
   const [assigneeId, setAssigneeId] = useState(issue.assignee_id ? String(issue.assignee_id) : "");
   const [assigneeQuery, setAssigneeQuery] = useState(openedAssignee);
@@ -5632,6 +5643,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       status,
       priority,
       impact,
+      riskAssessment,
       assigneeId: assigneeId ? Number(assigneeId) : null,
       approverId: approverId ? Number(approverId) : null,
       parent: parent
@@ -5713,6 +5725,10 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       <Text style={styles.label}>Impact</Text>
       {IMPACT_OPTIONS.map((item) => (
         <Choice key={item.id || "none"} selected={impact === item.id} title={item.title} onPress={() => setImpact(item.id)} />
+      ))}
+      <Text style={styles.label}>Risk assessment</Text>
+      {RISK_ASSESSMENT_OPTIONS.map((item) => (
+        <Choice key={item.id || "none"} selected={riskAssessment === item.id} title={item.title} onPress={() => setRiskAssessment(item.id)} />
       ))}
       <LookupField
         label="Assignee"
@@ -8618,6 +8634,7 @@ function IssueDetail({
           <DetailLine label="Status" value={page.statusLabel} />
           <DetailLine label="Priority" value={page.priorityLabel} />
           <DetailLine label="Impact" value={page.impactLabel} />
+          <DetailLine label="Risk assessment" value={page.riskAssessmentLabel} />
           <DetailLine label="Assignee" value={page.assignee} />
           <DetailLine label="Approver" value={page.approver} />
           <DetailLine label="Reporter" value={page.reporter} />

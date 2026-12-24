@@ -664,6 +664,7 @@ def create_issue_from_page(
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
     impact: Annotated[str, Form()] = "",
+    risk_assessment: Annotated[str, Form()] = "",
     parent_id: Annotated[str, Form()] = "",
     parent_query: Annotated[str, Form()] = "",
     assignee_id: Annotated[str, Form()] = "",
@@ -725,6 +726,7 @@ def create_issue_from_page(
                 status=status,
                 priority=priority,
                 impact=impact,
+                risk_assessment=risk_assessment,
                 parent_label=_parent_label(
                     session,
                     project.id,
@@ -784,6 +786,7 @@ def create_issue_from_page(
             status=status,
             priority=priority,
             impact=issue_service.parse_impact(impact),
+            risk_assessment=issue_service.parse_risk_assessment(risk_assessment),
             parent_id=chosen_parent,
             reporter_id=(
                 None if chrome.current_user is None else chrome.current_user.id
@@ -830,6 +833,7 @@ def create_issue(
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
     impact: Annotated[str, Form()] = "",
+    risk_assessment: Annotated[str, Form()] = "",
     parent_id: Annotated[str, Form()] = "",
     parent_query: Annotated[str, Form()] = "",
     assignee_id: Annotated[str, Form()] = "",
@@ -890,6 +894,7 @@ def create_issue(
             status=status,
             priority=priority,
             impact=issue_service.parse_impact(impact),
+            risk_assessment=issue_service.parse_risk_assessment(risk_assessment),
             parent_id=chosen_parent,
             reporter_id=_optional_id(reporter_id),
             assignee_id=_posted_user(session, assignee_id, assignee_query),
@@ -1011,6 +1016,30 @@ def update_issue_impact(
             session,
             issue_id,
             impact=issue_service.parse_impact(impact),
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/risk-assessment",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_risk_assessment(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    risk_assessment: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            risk_assessment=issue_service.parse_risk_assessment(risk_assessment),
             actor_name=_actor_name(chrome),
         )
     except DomainError as exc:

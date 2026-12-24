@@ -87,6 +87,15 @@
                   {% endfor %}
                 </select>
               </p>
+              <p>
+                <label for="issue-risk-assessment">Risk assessment</label>
+                <select id="issue-risk-assessment" name="risk_assessment">
+                  <option value=""{% if not draft.risk_assessment %} selected{% endif %}>None</option>
+                  {% for value in risk_assessments %}
+                  <option value="{{ value.value }}"{% if draft.risk_assessment == value.value %} selected{% endif %}>{{ value | label }}</option>
+                  {% endfor %}
+                </select>
+              </p>
               <div class="keel-field keel-fields__full">
                 <label for="issue-assignee">Assignee</label>
                 <span class="keel-control-row">

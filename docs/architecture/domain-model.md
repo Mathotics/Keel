@@ -55,6 +55,7 @@ The single work entity. Its **type** distinguishes an Epic, a Story, or a Subtas
 * Type — one of *Epic*, *Story*, *Subtask*.
 * Priority — one of *P1 — Highest*, *P2 — Critical*, *P3 — Major*, *P4 — Minor*, *P5 — Trivial*; every issue has one, defaulting to *P4 — Minor* ([ADR 030](../adr/ADR-030.md)).
 * Optional impact — one of *Critical*, *High*, *Medium*, *Low*, unset until someone sets it ([Issue impact](../adr/issue-impact.md)).
+* Optional risk assessment — one of *Critical*, *High*, *Medium*, *Low*, unset until someone sets it ([Issue risk assessment](../adr/issue-risk-assessment.md)).
 * Optional approver — a user named on the issue, unset until someone sets it. The field stores the person and does not start an approval ([Issue approver](../adr/issue-approver.md)).
 * Number — a per-project sequence which, with the project's key, names the issue (see [ADR 012](../adr/issue-realization.md)).
 * Status — one of the shared workflow statuses (see Status).

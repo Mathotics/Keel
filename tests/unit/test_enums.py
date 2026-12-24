@@ -2,9 +2,11 @@ from keel.domain.enums import (
     INITIAL_PRIORITY,
     IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     impacts_in_rank_order,
     label,
     priorities_in_rank_order,
+    risk_assessments_in_rank_order,
 )
 
 
@@ -34,3 +36,16 @@ def test_impact_rank_runs_from_critical_to_low() -> None:
     assert label(IssueImpact.HIGH) == "High"
     assert label(IssueImpact.MEDIUM) == "Medium"
     assert label(IssueImpact.LOW) == "Low"
+
+
+def test_risk_assessment_rank_runs_from_critical_to_low() -> None:
+    assert [item.value for item in risk_assessments_in_rank_order()] == [
+        "critical",
+        "high",
+        "medium",
+        "low",
+    ]
+    assert label(IssueRiskAssessment.CRITICAL) == "Critical"
+    assert label(IssueRiskAssessment.HIGH) == "High"
+    assert label(IssueRiskAssessment.MEDIUM) == "Medium"
+    assert label(IssueRiskAssessment.LOW) == "Low"

@@ -36,6 +36,17 @@ function impactLabel(impact) {
   return IMPACT_LABELS[impact] || impact;
 }
 
+const RISK_ASSESSMENT_LABELS = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+function riskAssessmentLabel(risk) {
+  return RISK_ASSESSMENT_LABELS[risk] || risk;
+}
+
 const SYMBOLS = {
   USD: "$",
   EUR: "€",
@@ -433,6 +444,9 @@ function issuePage({
     statusLabel: statusLabel(issue.status),
     priorityLabel: priorityLabel(issue.priority),
     impactLabel: issue.impact ? impactLabel(issue.impact) : "None",
+    riskAssessmentLabel: issue.risk_assessment
+      ? riskAssessmentLabel(issue.risk_assessment)
+      : "None",
     assignee: personName(users, issue.assignee_id, "Unassigned"),
     approver: personName(users, issue.approver_id, "None"),
     reporter: personName(users, issue.reporter_id, "None"),
@@ -555,6 +569,7 @@ module.exports = {
   linkEnds,
   parseMarkdown,
   impactLabel,
+  riskAssessmentLabel,
   priorityLabel,
   savedIssueId,
   typeLabel,

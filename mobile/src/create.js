@@ -67,6 +67,19 @@ function parseImpact(raw) {
   return { value: text };
 }
 
+const RISK_ASSESSMENTS = new Set(["critical", "high", "medium", "low"]);
+
+function parseRiskAssessment(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) {
+    return { value: null };
+  }
+  if (!RISK_ASSESSMENTS.has(text)) {
+    return { error: "Risk assessment must be Critical, High, Medium, or Low." };
+  }
+  return { value: text };
+}
+
 function parseBusinessValue(raw) {
   const text = String(raw ?? "").trim();
   if (!text) {
@@ -176,6 +189,10 @@ function prepareCreate(input) {
   if (impact.error) {
     return impact;
   }
+  const riskAssessment = parseRiskAssessment(input.riskAssessment);
+  if (riskAssessment.error) {
+    return riskAssessment;
+  }
   const currency = input.currency || "USD";
   const planned = parseCost(input.plannedValue, currency);
   if (planned.error) {
@@ -219,6 +236,7 @@ function prepareCreate(input) {
       status: input.status || "todo",
       priority: input.priority || "p4",
       impact: impact.value,
+      risk_assessment: riskAssessment.value,
       assignee_id: input.assigneeId || null,
       approver_id: input.approverId || null,
       parent_id: parent ? parent.id : null,
@@ -251,6 +269,7 @@ function prepareUpdate(input) {
     status: input.status,
     priority: input.priority,
     impact: input.impact,
+    riskAssessment: input.riskAssessment,
     assigneeId: input.assigneeId,
     approverId: input.approverId,
     parent: input.parent,
@@ -312,6 +331,9 @@ function prepareUpdate(input) {
   }
   if ((draft.impact ?? null) !== (issue.impact ?? null)) {
     changes.impact = draft.impact;
+  }
+  if ((draft.risk_assessment ?? null) !== (issue.risk_assessment ?? null)) {
+    changes.risk_assessment = draft.risk_assessment;
   }
   if ((draft.assignee_id ?? null) !== (issue.assignee_id ?? null)) {
     changes.assignee_id = draft.assignee_id;

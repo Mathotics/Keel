@@ -37,6 +37,7 @@ Goal-level journeys for the v1 features. All journeys are performed by the **own
 * **Record the target release.** A user sets an optional target release on an issue. It stays blank until they name a release, and they can change it later from the issue page or the phone ([Issue target release](../adr/issue-target-release.md)).
 * **Record the business value.** A user sets an optional business value on an issue. It stays unset until they enter a whole number, and they can change it later from the issue page or the phone ([Issue business value](../adr/issue-business-value.md)).
 * **Record the impact.** A user sets an optional impact on an issue. It stays unset until they pick Critical, High, Medium, or Low, and they can change it later from the issue page or the phone ([Issue impact](../adr/issue-impact.md)).
+* **Record the risk assessment.** A user sets an optional risk assessment on an issue. It stays unset until they pick Critical, High, Medium, or Low, and they can change it later from the issue page or the phone ([Issue risk assessment](../adr/issue-risk-assessment.md)).
 * **Name an approver.** A user names an optional approver on an issue. It stays unset until they pick a person, and they can change it later from the issue page or the phone. Naming someone does not send the issue for approval ([Issue approver](../adr/issue-approver.md)).
 * **File an issue quickly.** A user opens Create from the menu, picks a project and type, types a title, and lands on the new issue to fill in the rest. A double click or a repeated post of that form still files one issue ([One create per submit](../adr/one-create-per-submit.md)).
 * **Find work by name.** A user types an issue key, a title, or other text in the menu and jumps to that item, or sees a short list of matches, without scanning the board.
@@ -89,7 +90,7 @@ Goal-level journeys for the v1 features. All journeys are performed by the **own
 
 ## Issue history
 
-* **See how an issue got here.** A user opens an issue and reads a short trail of status, assignee, sprint, estimate, remaining, time spent, story points, business value, due date, parent, type, title, description, definition of done, location, target release, and impact changes — who, when, from → to — without relying on comments ([ADR 025](../adr/ADR-025.md), [Issue definition of done](../adr/issue-definition-of-done.md), [Issue location](../adr/issue-location.md), [Issue target release](../adr/issue-target-release.md), [Issue business value](../adr/issue-business-value.md), [Issue impact](../adr/issue-impact.md)).
+* **See how an issue got here.** A user opens an issue and reads a short trail of status, assignee, sprint, estimate, remaining, time spent, story points, business value, due date, parent, type, title, description, definition of done, location, target release, impact, and risk assessment changes — who, when, from → to — without relying on comments ([ADR 025](../adr/ADR-025.md), [Issue definition of done](../adr/issue-definition-of-done.md), [Issue location](../adr/issue-location.md), [Issue target release](../adr/issue-target-release.md), [Issue business value](../adr/issue-business-value.md), [Issue impact](../adr/issue-impact.md), [Issue risk assessment](../adr/issue-risk-assessment.md)).
 
 ## Time estimates
 

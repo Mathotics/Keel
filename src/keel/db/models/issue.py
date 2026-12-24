@@ -22,13 +22,20 @@ from keel.domain.enums import (
     INITIAL_STATUS,
     IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
 )
 
 
 def _enum_column(
-    enum: type[IssueType] | type[IssueStatus] | type[IssuePriority] | type[IssueImpact],
+    enum: (
+        type[IssueType]
+        | type[IssueStatus]
+        | type[IssuePriority]
+        | type[IssueImpact]
+        | type[IssueRiskAssessment]
+    ),
     name: str,
 ) -> Enum:
     """Store the lowercase value, guarded by a CHECK rather than a native type."""
@@ -139,6 +146,11 @@ class Issue(Base):
     )
     impact: Mapped[IssueImpact | None] = mapped_column(
         _enum_column(IssueImpact, "ck_issues_impact"),
+        default=None,
+        nullable=True,
+    )
+    risk_assessment: Mapped[IssueRiskAssessment | None] = mapped_column(
+        _enum_column(IssueRiskAssessment, "ck_issues_risk_assessment"),
         default=None,
         nullable=True,
     )

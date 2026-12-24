@@ -9,6 +9,7 @@ from keel.domain.enums import (
     INITIAL_PRIORITY,
     IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
     RecurrenceFreq,
@@ -389,6 +390,27 @@ def test_impact_is_recorded(
     assert [(event.field, event.from_value, event.to_value) for event in events] == [
         ("impact", "none", "High"),
         ("impact", "High", "none"),
+    ]
+
+
+def test_risk_assessment_is_recorded(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(
+        session, issue_id, risk_assessment=IssueRiskAssessment.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, risk_assessment=IssueRiskAssessment.HIGH, actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, risk_assessment=None, actor_name="Ada"
+    )
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("risk assessment", "none", "High"),
+        ("risk assessment", "High", "none"),
     ]
 
 

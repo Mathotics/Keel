@@ -26,6 +26,15 @@ class IssueImpact(StrEnum):
     LOW = "low"
 
 
+class IssueRiskAssessment(StrEnum):
+    """Declaration order is rank: Critical is highest, Low is lowest."""
+
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
 class IssueStatus(StrEnum):
     """Declaration order is the workflow order the board renders in."""
 
@@ -120,6 +129,10 @@ _LABELS = {
     IssueImpact.HIGH: "High",
     IssueImpact.MEDIUM: "Medium",
     IssueImpact.LOW: "Low",
+    IssueRiskAssessment.CRITICAL: "Critical",
+    IssueRiskAssessment.HIGH: "High",
+    IssueRiskAssessment.MEDIUM: "Medium",
+    IssueRiskAssessment.LOW: "Low",
     IssueStatus.TODO: "To Do",
     IssueStatus.IN_PROGRESS: "In Progress",
     IssueStatus.IN_REVIEW: "In Review",
@@ -164,6 +177,7 @@ Labeled = (
     IssueType
     | IssuePriority
     | IssueImpact
+    | IssueRiskAssessment
     | IssueStatus
     | SprintState
     | SprintCadence
@@ -195,6 +209,10 @@ def priorities_in_rank_order() -> tuple[IssuePriority, ...]:
 
 def impacts_in_rank_order() -> tuple[IssueImpact, ...]:
     return tuple(IssueImpact)
+
+
+def risk_assessments_in_rank_order() -> tuple[IssueRiskAssessment, ...]:
+    return tuple(IssueRiskAssessment)
 
 
 def sprint_states_in_lifecycle_order() -> tuple[SprintState, ...]:

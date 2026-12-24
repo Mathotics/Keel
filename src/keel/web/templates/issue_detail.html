@@ -119,6 +119,22 @@
           </dd>
         </div>
         <div class="keel-fact">
+          <dt>Risk assessment</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/risk-assessment" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-risk-assessment">Risk assessment</label>
+              <select id="issue-risk-assessment" name="risk_assessment">
+                <option value=""{% if issue.risk_assessment is none %} selected{% endif %}>None</option>
+                {% for value in risk_assessments %}
+                <option value="{{ value.value }}"{% if issue.risk_assessment == value %} selected{% endif %}>{{ value | label }}</option>
+                {% endfor %}
+              </select>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
+        <div class="keel-fact">
           <dt>Assignee</dt>
           <dd>
             <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/assignee" data-keel-autosubmit{% if not can_update_issue %} inert{% endif %}>

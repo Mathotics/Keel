@@ -16,6 +16,7 @@ from keel.domain.enums import (
     INITIAL_STATUS,
     IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
     SprintState,
@@ -204,6 +205,7 @@ def create_issue(
     status: IssueStatus = INITIAL_STATUS,
     priority: IssuePriority = INITIAL_PRIORITY,
     impact: IssueImpact | None = None,
+    risk_assessment: IssueRiskAssessment | None = None,
     parent_id: int | None = None,
     reporter_id: int | None = None,
     assignee_id: int | None = None,
@@ -256,6 +258,7 @@ def create_issue(
         status=status,
         priority=priority,
         impact=impact,
+        risk_assessment=risk_assessment,
         reporter_id=reporter_id,
         assignee_id=assignee_id,
         approver_id=approver_id,
@@ -315,6 +318,7 @@ def update_issue(
     status: IssueStatus | None = None,
     priority: IssuePriority | None = None,
     impact: IssueImpact | None | object = UNSET,
+    risk_assessment: IssueRiskAssessment | None | object = UNSET,
     parent_id: int | None | object = UNSET,
     assignee_id: int | None | object = UNSET,
     approver_id: int | None | object = UNSET,
@@ -423,6 +427,13 @@ def update_issue(
             history_service.impact_label(impact),  # type: ignore[arg-type]
         )
         issue.impact = impact  # type: ignore[assignment]
+    if risk_assessment is not UNSET and risk_assessment != issue.risk_assessment:
+        _note(
+            history_service.FIELD_RISK_ASSESSMENT,
+            history_service.risk_assessment_label(issue.risk_assessment),
+            history_service.risk_assessment_label(risk_assessment),  # type: ignore[arg-type]
+        )
+        issue.risk_assessment = risk_assessment  # type: ignore[assignment]
     if parent_id is not UNSET and parent_id != issue.parent_id:
         old_parent = history_service.parent_label(session, issue.parent_id)
         new_parent = history_service.parent_label(session, parent_id)  # type: ignore[arg-type]
@@ -964,6 +975,19 @@ def parse_impact(raw: str) -> IssueImpact | None:
     except ValueError as exc:
         raise InvalidIssueError(
             "Impact must be Critical, High, Medium, or Low.",
+        ) from exc
+
+
+def parse_risk_assessment(raw: str) -> IssueRiskAssessment | None:
+    """A blank box is unset. Anything other than a known rank is refused."""
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return IssueRiskAssessment(text)
+    except ValueError as exc:
+        raise InvalidIssueError(
+            "Risk assessment must be Critical, High, Medium, or Low.",
         ) from exc
 
 

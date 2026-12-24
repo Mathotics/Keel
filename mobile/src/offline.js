@@ -1,4 +1,4 @@
-const { commentView, formatMinutes, formatMoney, formatWhen, impactLabel, issuePage, priorityLabel, typeLabel } = require("./issue");
+const { commentView, formatMinutes, formatMoney, formatWhen, impactLabel, issuePage, priorityLabel, riskAssessmentLabel, typeLabel } = require("./issue");
 const { retargetIssue, retargetSeries } = require("./reminders");
 const { cadenceSummary } = require("./series");
 const { statusLabel } = require("./work");
@@ -36,6 +36,7 @@ function issueCreateBody(raw, clientKey) {
     status: raw.status,
     priority: raw.priority,
     impact: raw.impact ?? null,
+    risk_assessment: raw.risk_assessment ?? null,
     parent_id: raw.parent_id || null,
     sprint_id: raw.sprint_id || null,
     assignee_id: raw.assignee_id || null,
@@ -621,6 +622,7 @@ function reuseQueuedCreate(store, pending, draft, clientKey) {
     status: draft.status || "todo",
     priority: draft.priority || "p4",
     impact: draft.impact ?? null,
+    risk_assessment: draft.risk_assessment ?? null,
     parent_id: draft.parent_id || null,
     sprint_id: draft.sprint_id || null,
     assignee_id: draft.assignee_id || null,
@@ -688,6 +690,7 @@ function queueCreate(store, draft) {
     status: draft.status || "todo",
     priority: draft.priority || "p4",
     impact: draft.impact ?? null,
+    risk_assessment: draft.risk_assessment ?? null,
     parent_id: draft.parent_id || null,
     sprint_id: draft.sprint_id || null,
     reporter_id: null,
@@ -1196,6 +1199,7 @@ const QUEUE_FIELD = {
   status: "Status",
   priority: "Priority",
   impact: "Impact",
+  risk_assessment: "Risk assessment",
   assignee_id: "Assignee",
   approver_id: "Approver",
   parent_id: "Parent",
@@ -1275,6 +1279,9 @@ function queueValue(store, key, value, currency) {
   if (key === "impact") {
     return value ? impactLabel(value) : "None";
   }
+  if (key === "risk_assessment") {
+    return value ? riskAssessmentLabel(value) : "None";
+  }
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return value == null ? "None" : `${value}m`;
   }
@@ -1335,6 +1342,7 @@ const CONFLICT_FIELDS = [
   ["status", "Status"],
   ["priority", "Priority"],
   ["impact", "Impact"],
+  ["risk_assessment", "Risk assessment"],
   ["assignee_id", "Assignee"],
   ["approver_id", "Approver"],
   ["parent_id", "Parent"],
@@ -1361,6 +1369,9 @@ function conflictFieldValue(store, issue, key, value) {
   }
   if (key === "impact") {
     return value ? impactLabel(value) : "None";
+  }
+  if (key === "risk_assessment") {
+    return value ? riskAssessmentLabel(value) : "None";
   }
   if (key === "estimate_minutes" || key === "remaining_minutes" || key === "spent_minutes") {
     return formatMinutes(value);

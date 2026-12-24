@@ -9,6 +9,7 @@ from keel.domain.enums import (
     INITIAL_STATUS,
     IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
 )
@@ -25,6 +26,7 @@ class IssueCreate(BaseModel):
     status: IssueStatus = INITIAL_STATUS
     priority: IssuePriority = INITIAL_PRIORITY
     impact: IssueImpact | None = None
+    risk_assessment: IssueRiskAssessment | None = None
     parent_id: int | None = None
     sprint_id: int | None = None
     assignee_id: int | None = None
@@ -60,6 +62,7 @@ class IssueUpdate(BaseModel):
     status: IssueStatus | None = None
     priority: IssuePriority | None = None
     impact: IssueImpact | None = None
+    risk_assessment: IssueRiskAssessment | None = None
     parent_id: int | None = None
     sprint_id: int | None = None
     assignee_id: int | None = None
@@ -127,6 +130,7 @@ class IssueRead(BaseModel):
     status: IssueStatus
     priority: IssuePriority
     impact: IssueImpact | None
+    risk_assessment: IssueRiskAssessment | None
     parent_id: int | None
     sprint_id: int | None
     reporter_id: int | None
@@ -178,6 +182,7 @@ class IssueRead(BaseModel):
             status=issue.status,
             priority=issue.priority,
             impact=issue.impact,
+            risk_assessment=issue.risk_assessment,
             parent_id=issue.parent_id,
             sprint_id=issue.sprint_id,
             reporter_id=issue.reporter_id,

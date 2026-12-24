@@ -100,6 +100,7 @@ test("assembles a read-only issue page", () => {
   assert.equal(page.reporter, "None");
   assert.equal(page.priorityLabel, "P3 — Major");
   assert.equal(page.impactLabel, "None");
+  assert.equal(page.riskAssessmentLabel, "None");
   assert.equal(page.estimate, "1h");
   assert.equal(page.remaining, "None");
   assert.equal(page.spent, "30m");

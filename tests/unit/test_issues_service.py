@@ -10,6 +10,7 @@ from keel.domain.enums import (
     INITIAL_STATUS,
     IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
 )
@@ -611,6 +612,33 @@ def test_impact_is_an_optional_rank_on_the_issue(
     assert issue_service.parse_impact(" critical ") is IssueImpact.CRITICAL
     with pytest.raises(InvalidIssueError):
         issue_service.parse_impact("urgent")
+
+
+def test_risk_assessment_is_an_optional_rank_on_the_issue(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.risk_assessment is None
+    issue = issue_service.get_issue(
+        session,
+        make(
+            session,
+            project,
+            title="Likely",
+            risk_assessment=IssueRiskAssessment.HIGH,
+        ),
+    )
+    assert issue.risk_assessment is IssueRiskAssessment.HIGH
+    cleared = issue_service.update_issue(session, issue.id, risk_assessment=None)
+    assert cleared.risk_assessment is None
+    assert issue_service.parse_risk_assessment("") is None
+    assert (
+        issue_service.parse_risk_assessment(" critical ")
+        is IssueRiskAssessment.CRITICAL
+    )
+    with pytest.raises(InvalidIssueError):
+        issue_service.parse_risk_assessment("urgent")
 
 
 def test_business_value_is_a_whole_number_on_the_issue(

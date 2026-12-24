@@ -11,6 +11,7 @@ from keel.domain.duration import format_minutes
 from keel.domain.enums import (
     IssueImpact,
     IssuePriority,
+    IssueRiskAssessment,
     IssueStatus,
     IssueType,
     label,
@@ -37,6 +38,7 @@ FIELD_PARENT = "parent"
 FIELD_TYPE = "type"
 FIELD_PRIORITY = "priority"
 FIELD_IMPACT = "impact"
+FIELD_RISK_ASSESSMENT = "risk assessment"
 FIELD_TITLE = "title"
 FIELD_DESCRIPTION = "description"
 FIELD_DEFINITION_OF_DONE = "definition of done"
@@ -175,6 +177,12 @@ def priority_label(value: IssuePriority) -> str:
 
 
 def impact_label(value: IssueImpact | None) -> str:
+    if value is None:
+        return NONE
+    return label(value)
+
+
+def risk_assessment_label(value: IssueRiskAssessment | None) -> str:
     if value is None:
         return NONE
     return label(value)

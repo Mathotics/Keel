@@ -239,6 +239,37 @@ def test_impact_defaults_to_unset_and_round_trips(
     assert refused.status_code == 422
 
 
+def test_risk_assessment_defaults_to_unset_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["risk_assessment"] is None
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"risk_assessment": "high"},
+    ).json()
+    assert updated["risk_assessment"] == "high"
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"risk_assessment": None},
+    ).json()
+    assert cleared["risk_assessment"] is None
+
+    seeded = create_issue(
+        client, project_id, title="Likely", risk_assessment="critical"
+    )
+    assert seeded["risk_assessment"] == "critical"
+
+    refused = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"risk_assessment": "urgent"},
+    )
+    assert refused.status_code == 422
+
+
 def test_business_value_defaults_to_unset_and_round_trips(
     client: TestClient,
     project_id: int,
@@ -533,6 +564,7 @@ def test_effort_round_trips_as_minutes(client: TestClient, project_id: int) -> N
     assert issue["story_points"] is None
     assert issue["business_value"] is None
     assert issue["impact"] is None
+    assert issue["risk_assessment"] is None
     assert issue["approver_id"] is None
     assert issue["rollup"]["estimate_minutes"] == 90
     assert issue["rollup"]["descendants"] == 0

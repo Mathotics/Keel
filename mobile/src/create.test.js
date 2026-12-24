@@ -228,6 +228,16 @@ test("an impact change is the only field sent", () => {
   );
 });
 
+test("a risk assessment change is the only field sent", () => {
+  const prepared = prepareUpdate(updateInput({ riskAssessment: "high" }));
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.changes, { risk_assessment: "high" });
+  assert.match(
+    prepareUpdate(updateInput({ riskAssessment: "urgent" })).error,
+    /Risk assessment must be Critical, High, Medium, or Low/,
+  );
+});
+
 test("a business value change is the only field sent", () => {
   const prepared = prepareUpdate(updateInput({ businessValue: "13" }));
   assert.equal(prepared.error, null);
