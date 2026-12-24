@@ -24,6 +24,9 @@
     if (action === "heading" || action === "quote" || action === "bullet" || action === "number") {
       return editPrefix(value, start, end, action);
     }
+    if (action === "table") {
+      return editTable(value, start, end);
+    }
     return { value: value, start: start, end: end };
   }
 
@@ -39,7 +42,123 @@
       link: linkState(value, start, end),
       bullet: block.lines.some((line) => lineKind(line) === "bullet"),
       number: block.lines.some((line) => lineKind(line) === "number"),
+      table: tableAt(value, start),
     };
+  }
+
+  function editTable(value, start, end) {
+    if (tableAt(value, start)) {
+      return { value: value, start: start, end: end };
+    }
+    const table = "| Header | Header |\n| --- | --- |\n|  |  |";
+    const before = value.slice(0, start);
+    const after = value.slice(end);
+    let prefix = "";
+    let suffix = "";
+    if (before && !before.endsWith("\n\n")) {
+      prefix = before.endsWith("\n") ? "\n" : "\n\n";
+    }
+    if (after && !after.startsWith("\n\n")) {
+      suffix = after.startsWith("\n") ? "\n" : "\n\n";
+    }
+    const inserted = prefix + table + suffix;
+    const caret = start + prefix.length + 2;
+    return {
+      value: before + inserted + after,
+      start: caret,
+      end: caret + "Header".length,
+    };
+  }
+
+  function tableAt(value, offset) {
+    const lines = value.split("\n");
+    let cursor = 0;
+    let lineIndex = 0;
+    for (let index = 0; index < lines.length; index += 1) {
+      const next = cursor + lines[index].length;
+      if (offset <= next || index === lines.length - 1) {
+        lineIndex = index;
+        break;
+      }
+      cursor = next + 1;
+    }
+    return tableBlock(lines, lineIndex);
+  }
+
+  function tableBlock(lines, lineIndex) {
+    for (let start = 0; start < lines.length - 1; start += 1) {
+      if (!tableCells(lines[start]) || !validDelimiter(lines[start + 1], tableCells(lines[start]).length)) {
+        continue;
+      }
+      if (start > 0 && lines[start - 1].trim() !== "") {
+        continue;
+      }
+      let end = start + 2;
+      while (end < lines.length && lines[end].trim() && tableCells(lines[end])) {
+        end += 1;
+      }
+      if (lineIndex >= start && lineIndex < end) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function tableCells(line) {
+    if (line.search(/\S/) > 3) {
+      return null;
+    }
+    const stripped = line.trim();
+    if (stripped.indexOf("|") === -1) {
+      return null;
+    }
+    const cells = [];
+    let current = "";
+    let inCode = false;
+    for (let index = 0; index < stripped.length; index += 1) {
+      const char = stripped.charAt(index);
+      if (char === "\\" && index + 1 < stripped.length) {
+        current += char + stripped.charAt(index + 1);
+        index += 1;
+        continue;
+      }
+      if (char === "`") {
+        inCode = !inCode;
+        current += char;
+        continue;
+      }
+      if (char === "|" && !inCode) {
+        cells.push(current);
+        current = "";
+        continue;
+      }
+      current += char;
+    }
+    cells.push(current);
+    if (stripped.charAt(0) === "|") {
+      cells.shift();
+    }
+    if (stripped.charAt(stripped.length - 1) === "|" && stripped.slice(-2) !== "\\|" && cells.length && cells[cells.length - 1] === "") {
+      cells.pop();
+    }
+    return cells.length ? cells : null;
+  }
+
+  function validDelimiter(line, columns) {
+    const cells = delimiterCells(line);
+    if (!cells || cells.length !== columns) {
+      return false;
+    }
+    return cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
+  }
+
+  function delimiterCells(line) {
+    const cells = tableCells(line);
+    if (cells) {
+      return cells;
+    }
+    const stripped = line.trim();
+    return /^:?-+:?$/.test(stripped) ? [stripped] : null;
   }
 
   function editPrefix(value, start, end, kind) {

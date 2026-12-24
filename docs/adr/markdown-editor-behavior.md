@@ -5,6 +5,8 @@
 
 > **Amendment (2026-12-22).** KEEL-253. While Preview is open, an edit that completes Markdown syntax replaces that text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, typing `- ` or `* ` starts a bullet, and typing `1. ` starts a numbered item. A closed code span or a closed italic span, marked with a single asterisk or an underscore, displays as the formatted text. A closed fence of three backticks displays as a multiline code block, and `#`, `-`, `*`, and newlines inside that fence stay literal. A heading, quote, or list on its own line becomes that block, including a line after a line break. The caret sits just after a completed code span, bold, italic, link, or fence, so the next character is plain text. The rest of Preview stays in place. Enter still follows the Enter rows, and Preview does not become a second source field. Write still does not live-preview.
 
+> **Amendment (2026-12-24).** KEEL-253. The editor and the renderer accept GitHub Flavored Markdown tables. A header row followed by a delimiter row of at least three hyphens per column becomes a table. Outer pipes may be present or omitted. A blank line keeps the table apart from a paragraph or list before it, and a following paragraph or list stays outside the table. `:---`, `:---:`, and `---:` set left, center, and right alignment. The toolbar Table button inserts a starter table in Write and in Preview.
+
 ## Background
 
 [ADR 017](markdown-descriptions-and-comments.md) renders description, definition of done, and comment bodies as sanitized Markdown. KEEL-216 added one Write / Preview editor for those fields. The behavior was discovered while fixing the editor, and the short amendment on ADR 017 does not record the cases that broke: a heading that looked bold, inline marks forced onto their own lines, a check that saved on blur, a caret click that erased formatting already written, and list buttons that did nothing in Preview.
@@ -56,7 +58,7 @@ KEEL-222 asks for a quieter idle state on the fields that save with Check and Ca
 ### Chrome, save, and cancel
 
 * **Must** show Write and Preview tabs at the same size as the field label, not larger.
-* **Must** show a toolbar for Heading, Bold, Italic, Quote, Code, Link, Bulleted list, and Numbered list.
+* **Must** show a toolbar for Heading, Bold, Italic, Quote, Code, Link, Bulleted list, Numbered list, and Table.
 * **Must** show "Markdown is supported."
 * **Must** put Check and Cancel on the hint row, on the right, when the field would otherwise save as soon as the user clicks outside it, or when those buttons replace a submit or Add comment button.
 * **Must** leave Check inactive until the text differs from the text that was loaded. Changing it back, or Cancel, makes Check inactive again.
@@ -70,7 +72,7 @@ KEEL-222 asks for a quieter idle state on the fields that save with Check and Ca
 * **Must** show the Markdown source in Write.
 * **Must** show that source rendered in Preview, through the same sanitizer as ADR 017, and **Must** accept edits there.
 * **Must** write Preview edits back into the Markdown source.
-* **Must** replace completed Markdown in the current Preview text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, typing `- ` or `* ` starts a bullet, and typing `1. ` starts a numbered item. Closing a code span with a second backtick becomes code. Closing an italic span with a second asterisk or a second underscore becomes italic. Closing a fence of three backticks becomes a multiline code block. Incomplete syntax stays raw until it is complete.
+* **Must** replace completed Markdown in the current Preview text with the formatted element. Typing `# ` starts a heading, typing `> ` starts a quote, typing `- ` or `* ` starts a bullet, and typing `1. ` starts a numbered item. Closing a code span with a second backtick becomes code. Closing an italic span with a second asterisk or a second underscore becomes italic. Closing a fence of three backticks becomes a multiline code block. A header row followed by a delimiter row of at least three hyphens becomes a table. Incomplete syntax stays raw until it is complete.
 * **Must** leave `#`, `-`, `*`, and newlines unchanged while the caret is inside an open fence. Those marks become a heading, list, or italic only after the fence is closed or the caret is outside it.
 * **Must** treat a heading, quote, or list on its own line as that block, including a line that follows a line break inside a paragraph.
 * **Must** leave the rest of Preview in place when that replacement runs. Enter still follows the Enter rows. Preview does not become a second source field, and a keystroke does not reload the whole field.
@@ -161,6 +163,10 @@ Each row is the requirement for that action in that situation. Button states nam
 | Preview | Number button pressed | Middle of a normal line | None | That line becomes a numbered item. A number shows. | `Paint the door` → `1. Paint the door` |
 | Preview | Number button pressed | Inside a numbered item | Number | Removes the number from that item. | `1. Paint the ^door` → `Paint the ^door` |
 | Preview | Number button pressed | Inside a bullet item | Bullet | Converts that list to numbers. Numbers show. | `- Paint the door` → `1. Paint the door` |
+| Write | Table button pressed | Empty text | None | Inserts a two-column starter table. The caret selects the first header. | `^` → a table with `Header` cells |
+| Write | Table button pressed | Caret already inside a table | Table | Leaves that table as it is. | `\| a \| b \|` stays a table |
+| Preview | Table button pressed | Empty text | None | A two-column table is ready for the text typed next. | `^` → a table with `Header` cells |
+| Preview | Table button pressed | Caret already inside a table | Table | Leaves that table as it is. | caret in a cell stays in that table |
 
 A highlight that covers several lines uses the same rule on each line, except Code: a highlight that covers more than one line becomes one fenced code block. Several highlighted blocks in Preview become one list, one item per block. Enter in Preview inserts a line break, except inside a heading, a quote, a list item, or a code block. Inside a heading, or inside a list item that already has text before the caret, the Enter rows apply. Inside a quote, Enter starts another quoted line when the current line has text, and the next Enter on that empty quoted line leaves the quote. Enter on an empty list item leaves the list and puts the caret on a new line below it. At the start of a quote or list item, Enter removes that marker. Inside a code block, Enter keeps the block. At the end of a multiline code block, when nothing follows that block, Right arrow moves the caret out of the block.
 

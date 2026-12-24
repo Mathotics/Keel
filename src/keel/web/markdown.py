@@ -11,6 +11,12 @@ from markupsafe import Markup
 _FENCE = re.compile(r"^( {0,3})(`{3,}|~{3,})")
 _QUOTE_LINE = re.compile(r"^[ ]{0,3}>")
 _QUOTE_BREAK = "<!-- keel-quote-break -->"
+_DELIM_CELL = re.compile(r"^:?-{3,}:?$")
+_DELIM_ATTEMPT = re.compile(r"^:?-+:?$")
+_ALIGN_STYLE = re.compile(
+    r'\sstyle="text-align:\s*(left|center|right);?"',
+    re.IGNORECASE,
+)
 
 _EXTENSIONS = ("fenced_code", "tables", "nl2br", "sane_lists")
 _ALLOWED_TAGS = frozenset(
@@ -91,13 +97,174 @@ def _separate_blockquote_gaps(text: str) -> str:
     return "\n".join(separated)
 
 
+def _table_cells(line: str) -> list[str] | None:
+    """Split a table row on pipes that are not escaped or inside code."""
+    if len(line) - len(line.lstrip()) > 3:
+        return None
+    stripped = line.strip()
+    if "|" not in stripped:
+        return None
+    cells: list[str] = []
+    current: list[str] = []
+    in_code = False
+    index = 0
+    while index < len(stripped):
+        char = stripped[index]
+        if char == "\\" and index + 1 < len(stripped):
+            current.append(stripped[index : index + 2])
+            index += 2
+            continue
+        if char == "`":
+            in_code = not in_code
+            current.append(char)
+            index += 1
+            continue
+        if char == "|" and not in_code:
+            cells.append("".join(current))
+            current = []
+            index += 1
+            continue
+        current.append(char)
+        index += 1
+    cells.append("".join(current))
+    if stripped.startswith("|"):
+        cells = cells[1:]
+    if stripped.endswith("|") and not stripped.endswith("\\|") and cells:
+        if cells[-1] == "":
+            cells = cells[:-1]
+    return cells or None
+
+
+def _delimiter_cells(line: str) -> list[str] | None:
+    cells = _table_cells(line)
+    if cells is not None:
+        return cells
+    stripped = line.strip()
+    if _DELIM_ATTEMPT.match(stripped):
+        return [stripped]
+    return None
+
+
+def _delimiter_attempt(line: str) -> bool:
+    cells = _delimiter_cells(line)
+    if cells is None:
+        return False
+    return all(_DELIM_ATTEMPT.match(cell.strip()) for cell in cells)
+
+
+def _valid_delimiter(line: str, columns: int) -> bool:
+    cells = _delimiter_cells(line)
+    if cells is None or len(cells) != columns:
+        return False
+    return all(_DELIM_CELL.match(cell.strip()) for cell in cells)
+
+
+def _escape_splitting_pipes(line: str) -> str:
+    escaped: list[str] = []
+    in_code = False
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\" and index + 1 < len(line):
+            escaped.append(line[index : index + 2])
+            index += 2
+            continue
+        if char == "`":
+            in_code = not in_code
+            escaped.append(char)
+            index += 1
+            continue
+        if char == "|" and not in_code:
+            escaped.append("\\|")
+            index += 1
+            continue
+        escaped.append(char)
+        index += 1
+    return "".join(escaped)
+
+
+def _prepare_tables(text: str) -> str:
+    """Keep GFM tables, and leave near-miss delimiter rows as plain text.
+
+    A table starts after a blank line, or at the start of the note. Each
+    delimiter cell needs at least three hyphens. A following paragraph or
+    list stays outside the table even when the blank line after it is missing.
+    """
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = normalized.split("\n")
+    prepared: list[str] = []
+    in_fence = False
+    fence_mark = ""
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        fence = _FENCE.match(line)
+        if not in_fence and fence:
+            in_fence = True
+            fence_mark = fence.group(2)[0]
+            prepared.append(line)
+            index += 1
+            continue
+        if in_fence:
+            prepared.append(line)
+            indented = len(line) - len(line.lstrip())
+            if indented <= 3 and line.lstrip().startswith(fence_mark * 3):
+                in_fence = False
+            index += 1
+            continue
+        header = _table_cells(line)
+        next_line = lines[index + 1] if index + 1 < len(lines) else None
+        previous_blank = index == 0 or lines[index - 1].strip() == ""
+        if (
+            header
+            and next_line is not None
+            and previous_blank
+            and _delimiter_attempt(next_line)
+        ):
+            if _valid_delimiter(next_line, len(header)):
+                end = index + 2
+                while (
+                    end < len(lines)
+                    and lines[end].strip()
+                    and _table_cells(
+                        lines[end],
+                    )
+                ):
+                    end += 1
+                prepared.extend(lines[index:end])
+                if end < len(lines) and lines[end].strip() != "":
+                    prepared.append("")
+                index = end
+                continue
+            prepared.append(_escape_splitting_pipes(line))
+            prepared.append(_escape_splitting_pipes(next_line))
+            index += 2
+            continue
+        prepared.append(line)
+        index += 1
+    return "\n".join(prepared)
+
+
+def _keep_table_alignment(html: str) -> str:
+    """Turn Markdown alignment styles into align attributes the sanitizer keeps."""
+
+    def replace(match: re.Match[str]) -> str:
+        align = match.group(1).lower()
+        if align == "left":
+            return ""
+        return f' align="{align}"'
+
+    return _ALIGN_STYLE.sub(replace, html)
+
+
 def render_markdown(text: str) -> Markup:
     """HTML for an issue description or comment; empty source stays empty."""
     if not text.strip():
         return Markup("")
-    html = markdown.markdown(_separate_blockquote_gaps(text), extensions=_EXTENSIONS)
+    source = _separate_blockquote_gaps(_prepare_tables(text))
+    html = markdown.markdown(source, extensions=_EXTENSIONS)
     cleaned = bleach.clean(
-        html,
+        _keep_table_alignment(html),
         tags=_ALLOWED_TAGS,
         attributes=_ALLOWED_ATTRIBUTES,
         protocols=_ALLOWED_PROTOCOLS,

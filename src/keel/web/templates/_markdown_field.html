@@ -22,6 +22,13 @@
       <button type="button" data-keel-md="link" aria-label="Link" aria-pressed="false">Link</button>
       <button type="button" data-keel-md="bullet" aria-label="Bulleted list" aria-pressed="false">•</button>
       <button type="button" data-keel-md="number" aria-label="Numbered list" aria-pressed="false">1.</button>
+      <button type="button" data-keel-md="table" aria-label="Table" aria-pressed="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1"></rect>
+          <path d="M1.75 6.25h12.5v-2.5a1 1 0 0 0-1-1h-10.5a1 1 0 0 0-1 1z" fill="currentColor" stroke="none"></path>
+          <path d="M1.75 6.25h12.5M1.75 9.75h12.5M6.25 6.25v7M10.25 6.25v7"></path>
+        </svg>
+      </button>
     </span>
   </span>
   <textarea id="{{ field_id }}" class="keel-description" name="{{ name }}" rows="{{ rows|default(6) }}"{% if required %} required{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}>{{ value|default('') }}</textarea>

@@ -1759,6 +1759,22 @@ button.keel-button {
   background: var(--keel-white);
 }
 
+.keel-md__tools button[data-keel-md="table"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.keel-md__tools button[data-keel-md="table"] svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .keel-md__tools button[aria-pressed="true"] {
   background: var(--keel-blue);
   color: var(--keel-white);
@@ -2071,7 +2087,11 @@ button.keel-button {
 }
 
 .keel-markdown table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
   margin: 0.5rem 0;
+  overflow-x: auto;
   border-collapse: collapse;
   font-size: 0.875rem;
 }
@@ -2079,8 +2099,18 @@ button.keel-button {
 .keel-markdown th,
 .keel-markdown td {
   padding: 0.35rem 0.6rem;
-  border-bottom: 1px solid var(--keel-sheet);
+  border: 1px solid var(--keel-sheet);
   text-align: left;
+}
+
+.keel-markdown th[align="center"],
+.keel-markdown td[align="center"] {
+  text-align: center;
+}
+
+.keel-markdown th[align="right"],
+.keel-markdown td[align="right"] {
+  text-align: right;
 }
 
 .keel-markdown th {

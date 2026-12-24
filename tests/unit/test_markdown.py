@@ -61,6 +61,60 @@ def test_fenced_code_and_a_table_become_html() -> None:
     assert "<td>1</td>" in html
 
 
+def test_a_table_keeps_gfm_structure_and_cell_markup() -> None:
+    html = str(
+        render_markdown(
+            "Intro\n\n"
+            "a | b\n"
+            "--- | ---\n"
+            "1 | 2\n\n"
+            "| Left | Center | Right |\n"
+            "| :--- | :---: | ---: |\n"
+            "| **b** | *i* | `c` |\n",
+        ),
+    )
+    assert "<table>" in html
+    assert "<thead>" in html
+    assert "<tbody>" in html
+    assert "<th>a</th>" in html
+    assert "<td>1</td>" in html
+    assert 'align="center"' in html
+    assert 'align="right"' in html
+    assert "<strong>b</strong>" in html
+    assert "<em>i</em>" in html
+    assert "<code>c</code>" in html
+    assert "<p>Intro</p>" in html
+
+
+def test_table_cells_keep_escaped_pipes_and_even_columns() -> None:
+    piped = str(
+        render_markdown(
+            "| `a | b` | c \\| d |\n| --- | --- |\n| 1 | 2 |\n",
+        ),
+    )
+    assert "<code>a | b</code>" in piped
+    assert "c | d" in piped
+    short = str(render_markdown("| a | b | c |\n| --- | --- | --- |\n| 1 |\n"))
+    assert short.count("<td>") == 3
+    long = str(render_markdown("| a | b |\n| --- | --- |\n| 1 | 2 | 3 |\n"))
+    assert long.count("<td>") == 2
+    assert "<td>3</td>" not in long
+
+
+def test_a_table_needs_three_hyphens_and_stays_apart_from_neighbors() -> None:
+    weak = str(render_markdown("| a | b |\n| -- | -- |\n| 1 | 2 |\n"))
+    assert "<table>" not in weak
+    joined = str(render_markdown("para\n| a | b |\n| --- | --- |\n| 1 | 2 |\n"))
+    assert "<table>" not in joined
+    after = str(render_markdown("| a | b |\n| --- | --- |\n| 1 | 2 |\npara\n"))
+    assert "<table>" in after
+    assert "<p>para</p>" in after
+    assert "<td>para</td>" not in after
+    listed = str(render_markdown("| a | b |\n| --- | --- |\n| 1 | 2 |\n- item\n"))
+    assert "<table>" in listed
+    assert "<li>item</li>" in listed
+
+
 def test_event_handlers_are_stripped() -> None:
     html = str(
         render_markdown('<p onclick="alert(1)">ok</p><img src="x" onerror="alert(1)">'),

@@ -21,6 +21,7 @@ function boot(value) {
           <button type="button" data-keel-md="link">Link</button>
           <button type="button" data-keel-md="bullet">•</button>
           <button type="button" data-keel-md="number">1.</button>
+          <button type="button" data-keel-md="table" aria-label="Table"></button>
         </span>
         <textarea>${value}</textarea>
         <span class="keel-md__preview keel-markdown" hidden></span>
@@ -552,6 +553,35 @@ test("preview leaves ordinary typing in the current paragraph", () => {
   assert.equal(box.textarea.value, "Hello there");
   assert.equal(box.preview.querySelectorAll("p").length, 1);
   assert.equal(box.preview.querySelector("h1"), null);
+});
+
+test("preview table button inserts a table and writes the source", () => {
+  const box = previewFrom("", "<p><br></p>");
+  box.preview.contentEditable = "true";
+  press(box.editor, "table");
+  assert.equal(box.preview.querySelectorAll("th").length, 2);
+  assert.equal(box.preview.querySelector("table td") !== null, true);
+  assert.match(box.textarea.value, /\| Header \| Header \|/);
+  assert.match(box.textarea.value, /\| --- \| --- \|/);
+});
+
+test("preview keeps table alignment and escaped pipes in the source", () => {
+  const box = previewFrom(
+    "| L | C | R |\n| :--- | :---: | ---: |\n| a \\| b | c | d |",
+    '<table><thead><tr><th align="left">L</th><th align="center">C</th><th align="right">R</th></tr></thead><tbody><tr><td align="left">a | b</td><td align="center">c</td><td align="right">d</td></tr></tbody></table>',
+  );
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.match(box.textarea.value, /\| :--- \| :---: \| ---: \|/);
+  assert.match(box.textarea.value, /a \\| b/);
+});
+
+test("preview renders a table when the delimiter row is finished", () => {
+  const box = editingPreview("");
+  box.preview.innerHTML = "<p>| a | b |<br>| --- | --- |</p>";
+  caretIn(box.preview, "| a | b || --- | --- |".length);
+  box.preview.dispatchEvent(new box.window.Event("input", { bubbles: true }));
+  assert.equal(box.preview.querySelector("table th").textContent, "a");
+  assert.equal(box.textarea.value, "| a | b |\n| --- | --- |");
 });
 
 test("check stays inactive until the text differs from what was loaded", () => {

@@ -298,6 +298,9 @@
     if (insideOpenFence(preview, selection) || (node.textContent || "").includes("```")) {
       return;
     }
+    if (promoteTable(preview, selection) || appendTableRow(preview, selection)) {
+      return;
+    }
     if (promoteInline(node, selection.anchorOffset)) {
       return;
     }
@@ -658,6 +661,7 @@
       link: !!closestTag(node, "a"),
       bullet: !!closestTag(node, "ul"),
       number: !!closestTag(node, "ol"),
+      table: !!closestTag(node, "table"),
     };
   }
 
@@ -703,6 +707,8 @@
       const opened = togglePreviewLink(preview);
       markBlank(preview);
       return opened ? "dialog" : undefined;
+    } else if (action === "table") {
+      insertPreviewTable(preview);
     }
     markBlank(preview);
   }
@@ -942,7 +948,7 @@
         emitBreak();
         return;
       }
-      if (node.nodeName === "PRE") {
+      if (node.nodeName === "PRE" || node.nodeName === "TABLE") {
         if (text && !text.endsWith("\n")) {
           emitBreak();
         }
@@ -1002,7 +1008,7 @@
         seen += 1;
         return;
       }
-      if (node.nodeName === "PRE") {
+      if (node.nodeName === "PRE" || node.nodeName === "TABLE") {
         if (textWouldBreak(seen)) {
           seen += 1;
         }
@@ -1037,6 +1043,313 @@
 
   function textWouldBreak(seen) {
     return seen > 0;
+  }
+
+  function promoteTable(preview, selection) {
+    if (closestTag(selection.anchorNode, "table, pre, code, a")) {
+      return false;
+    }
+    const full = plainTextFromNode(preview, null, 0);
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = full.split("\n");
+    const caretLine = before.split("\n").length - 1;
+    const found = tableAround(lines, caretLine);
+    if (!found) {
+      return false;
+    }
+    const start = plainOffsetOfLine(full, found.start);
+    const end = plainOffsetOfLine(full, found.end - 1) + lines[found.end - 1].length;
+    const startPoint = pointAtPlainOffset(preview, start);
+    const endPoint = pointAtPlainOffset(preview, end);
+    if (!startPoint || !endPoint) {
+      return false;
+    }
+    const range = preview.ownerDocument.createRange();
+    range.setStart(startPoint.node, startPoint.offset);
+    range.setEnd(endPoint.node, endPoint.offset);
+    range.deleteContents();
+    const table = tableFromLines(preview.ownerDocument, lines.slice(found.start, found.end));
+    range.insertNode(table);
+    liftTable(preview, table);
+    placeCaretAtEnd(table.querySelector("th, td") || table);
+    return true;
+  }
+
+  function appendTableRow(preview, selection) {
+    if (closestTag(selection.anchorNode, "table, pre, code, a")) {
+      return false;
+    }
+    const full = plainTextFromNode(preview, null, 0);
+    const before = plainTextFromNode(preview, selection.anchorNode, selection.anchorOffset);
+    const lines = full.split("\n");
+    const caretLine = before.split("\n").length - 1;
+    if (caretLine < 1 || caretLine >= lines.length) {
+      return false;
+    }
+    const cells = tableCells(lines[caretLine]);
+    if (!cells || lines[caretLine - 1] !== "\u0000") {
+      return false;
+    }
+    const tables = preview.querySelectorAll("table");
+    const table = tables[tables.length - 1];
+    if (!table) {
+      return false;
+    }
+    const columns = table.querySelectorAll("tr")[0].children.length;
+    const body = table.tBodies[0] || table.appendChild(preview.ownerDocument.createElement("tbody"));
+    body.appendChild(tableRow(preview.ownerDocument, padCells(cells, columns), "td", alignmentsOf(table)));
+    const start = plainOffsetOfLine(full, caretLine);
+    const end = start + lines[caretLine].length;
+    const startPoint = pointAtPlainOffset(preview, start);
+    const endPoint = pointAtPlainOffset(preview, end);
+    if (startPoint && endPoint) {
+      const range = preview.ownerDocument.createRange();
+      range.setStart(startPoint.node, startPoint.offset);
+      range.setEnd(endPoint.node, endPoint.offset);
+      range.deleteContents();
+    }
+    placeCaretAtEnd(body.lastElementChild.lastElementChild || table);
+    return true;
+  }
+
+  function tableAround(lines, caretLine) {
+    for (let start = 0; start < lines.length - 1; start += 1) {
+      const header = tableCells(lines[start]);
+      if (!header || !validDelimiter(lines[start + 1], header.length)) {
+        continue;
+      }
+      if (start > 0 && lines[start - 1].trim() !== "") {
+        continue;
+      }
+      let end = start + 2;
+      while (end < lines.length && lines[end].trim() && tableCells(lines[end])) {
+        end += 1;
+      }
+      if (caretLine >= start && caretLine < end) {
+        return { start: start, end: end };
+      }
+    }
+    return null;
+  }
+
+  function tableFromLines(doc, lines) {
+    const header = tableCells(lines[0]) || [];
+    const aligns = delimiterAligns(lines[1], header.length);
+    const table = doc.createElement("table");
+    const head = doc.createElement("thead");
+    head.appendChild(tableRow(doc, header, "th", aligns));
+    table.appendChild(head);
+    const body = doc.createElement("tbody");
+    for (const line of lines.slice(2)) {
+      body.appendChild(tableRow(doc, padCells(tableCells(line) || [], header.length), "td", aligns));
+    }
+    table.appendChild(body);
+    return table;
+  }
+
+  function tableRow(doc, cells, tag, aligns) {
+    const row = doc.createElement("tr");
+    cells.forEach((text, index) => {
+      const cell = doc.createElement(tag);
+      if (aligns[index] === "center" || aligns[index] === "right") {
+        cell.setAttribute("align", aligns[index]);
+      }
+      fillTableCell(cell, text);
+      row.appendChild(cell);
+    });
+    return row;
+  }
+
+  function fillTableCell(cell, text) {
+    const value = text.replace(/\\\|/g, "|").trim();
+    if (!value) {
+      cell.appendChild(cell.ownerDocument.createElement("br"));
+      return;
+    }
+    cell.textContent = value;
+    formatCellMarkdown(cell);
+  }
+
+  function formatCellMarkdown(cell) {
+    const patterns = [
+      { re: /`([^`\n]+)`/, tag: "code" },
+      { re: /\*\*([^*\n]+)\*\*/, tag: "strong" },
+      { re: /(^|[^*])\*([^*\n]+)\*(?!\*)/, tag: "em", group: 2 },
+      { re: /(^|[^_])_([^_\n]+)_(?!_)/, tag: "em", group: 2 },
+      { re: /\[([^\]\n]+)\]\(([^)\n]+)\)/, tag: "a" },
+    ];
+    let guard = 0;
+    while (guard < 20) {
+      guard += 1;
+      const textNode = firstTextNode(cell);
+      if (!textNode) {
+        return;
+      }
+      const text = textNode.textContent;
+      let matched = false;
+      for (const pattern of patterns) {
+        const match = text.match(pattern.re);
+        if (!match) {
+          continue;
+        }
+        const start = match.index + (pattern.group ? match[1].length : 0);
+        const end = match.index + match[0].length;
+        const inner = pattern.group ? match[pattern.group] : match[1];
+        const element = cell.ownerDocument.createElement(pattern.tag);
+        if (pattern.tag === "a") {
+          element.setAttribute("href", match[2]);
+          element.textContent = match[1];
+        } else {
+          element.textContent = inner;
+        }
+        replaceTextRange(textNode, start, end, element);
+        matched = true;
+        break;
+      }
+      if (!matched) {
+        return;
+      }
+    }
+  }
+
+  function firstTextNode(root) {
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    return walker.nextNode();
+  }
+
+  function liftTable(preview, table) {
+    const parent = table.parentNode;
+    if (!parent || parent === preview || !/^(P|DIV)$/.test(parent.tagName)) {
+      return;
+    }
+    if (!parent.textContent.replace(/\u200b/g, "").trim() && parent.childNodes.length === 1) {
+      parent.replaceWith(table);
+      return;
+    }
+    parent.after(table);
+    if (!parent.textContent.replace(/\u200b/g, "").trim()) {
+      parent.remove();
+    }
+  }
+
+  function insertPreviewTable(preview) {
+    const selection = window.getSelection();
+    const node = selection && selection.anchorNode;
+    if (node && closestTag(node, "table")) {
+      return;
+    }
+    const table = tableFromLines(preview.ownerDocument, [
+      "| Header | Header |",
+      "| --- | --- |",
+      "|  |  |",
+    ]);
+    if (!preview.textContent.replace(/\u200b/g, "").trim() && !preview.querySelector("table, ul, ol, pre, blockquote")) {
+      preview.replaceChildren(table);
+    } else if (node && preview.contains(node)) {
+      const block = closestTag(node, "p,div,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre,table") || preview;
+      if (block === preview) {
+        preview.appendChild(table);
+      } else {
+        block.after(table);
+      }
+    } else {
+      preview.appendChild(table);
+    }
+    const header = table.querySelector("th");
+    const range = preview.ownerDocument.createRange();
+    range.selectNodeContents(header);
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  }
+
+  function tableCells(line) {
+    if (!line || line === "\u0000" || line.search(/\S/) > 3) {
+      return null;
+    }
+    const stripped = line.trim();
+    if (stripped.indexOf("|") === -1) {
+      return null;
+    }
+    const cells = [];
+    let current = "";
+    let inCode = false;
+    for (let index = 0; index < stripped.length; index += 1) {
+      const char = stripped.charAt(index);
+      if (char === "\\" && index + 1 < stripped.length) {
+        current += char + stripped.charAt(index + 1);
+        index += 1;
+        continue;
+      }
+      if (char === "`") {
+        inCode = !inCode;
+        current += char;
+        continue;
+      }
+      if (char === "|" && !inCode) {
+        cells.push(current);
+        current = "";
+        continue;
+      }
+      current += char;
+    }
+    cells.push(current);
+    if (stripped.charAt(0) === "|") {
+      cells.shift();
+    }
+    if (stripped.charAt(stripped.length - 1) === "|" && stripped.slice(-2) !== "\\|" && cells.length && cells[cells.length - 1] === "") {
+      cells.pop();
+    }
+    return cells.length ? cells : null;
+  }
+
+  function validDelimiter(line, columns) {
+    const cells = delimiterCells(line);
+    if (!cells || cells.length !== columns) {
+      return false;
+    }
+    return cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
+  }
+
+  function delimiterCells(line) {
+    const cells = tableCells(line);
+    if (cells) {
+      return cells;
+    }
+    const stripped = (line || "").trim();
+    return /^:?-+:?$/.test(stripped) ? [stripped] : null;
+  }
+
+  function delimiterAligns(line, columns) {
+    const cells = delimiterCells(line) || [];
+    const aligns = [];
+    for (let index = 0; index < columns; index += 1) {
+      const cell = (cells[index] || "").trim();
+      if (cell.startsWith(":") && cell.endsWith(":")) {
+        aligns.push("center");
+      } else if (cell.endsWith(":")) {
+        aligns.push("right");
+      } else if (cell.startsWith(":")) {
+        aligns.push("left");
+      } else {
+        aligns.push("");
+      }
+    }
+    return aligns;
+  }
+
+  function alignmentsOf(table) {
+    const header = table.querySelector("tr");
+    return [...header.children].map((cell) => cellAlign(cell));
+  }
+
+  function padCells(cells, columns) {
+    const next = cells.slice(0, columns);
+    while (next.length < columns) {
+      next.push("");
+    }
+    return next;
   }
 
   function endsWithBreak(root, seen) {
@@ -1729,14 +2042,47 @@
     const cells = (row) =>
       [...row.children].map((cell) => inlineMarkdown(cell).replace(/\|/g, "\\|").replace(/\n/g, " ").trim());
     const header = cells(rows[0]);
+    const aligns = [...rows[0].children].map((cell, index) => delimiterForAlign(cellAlign(cell) || cellAlign(rows[1] && rows[1].children[index])));
     const lines = [
       "| " + header.join(" | ") + " |",
-      "| " + header.map(() => "---").join(" | ") + " |",
+      "| " + aligns.join(" | ") + " |",
     ];
     for (const row of rows.slice(1)) {
-      lines.push("| " + cells(row).join(" | ") + " |");
+      const rowCells = cells(row);
+      while (rowCells.length < header.length) {
+        rowCells.push("");
+      }
+      lines.push("| " + rowCells.slice(0, header.length).join(" | ") + " |");
     }
     return lines.join("\n");
+  }
+
+  function cellAlign(cell) {
+    if (!cell) {
+      return "";
+    }
+    const align = (cell.getAttribute("align") || "").toLowerCase();
+    if (align === "center" || align === "right" || align === "left") {
+      return align;
+    }
+    const styled = ((cell.style && cell.style.textAlign) || "").toLowerCase();
+    if (styled === "center" || styled === "right" || styled === "left") {
+      return styled;
+    }
+    return "";
+  }
+
+  function delimiterForAlign(align) {
+    if (align === "center") {
+      return ":---:";
+    }
+    if (align === "right") {
+      return "---:";
+    }
+    if (align === "left") {
+      return ":---";
+    }
+    return "---";
   }
 
   function restoreCaret(caret, textarea) {
