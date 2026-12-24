@@ -411,6 +411,7 @@ function issuePage({
     descriptionText: issue.description || "",
     definitionOfDoneText: issue.definition_of_done || "",
     location: (issue.location || "").trim() || "None",
+    targetRelease: (issue.target_release || "").trim() || "None",
     type: issue.type,
     priority: issue.priority,
     parentId: issue.parent_id || null,

@@ -143,6 +143,41 @@ def test_location_defaults_to_blank_and_round_trips(
     assert too_long.status_code == 422
 
 
+def test_target_release_defaults_to_blank_and_round_trips(
+    client: TestClient,
+    project_id: int,
+) -> None:
+    issue = create_issue(client, project_id)
+    assert issue["target_release"] == ""
+
+    updated = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"target_release": "  2026.12  "},
+    ).json()
+    assert updated["target_release"] == "2026.12"
+
+    cleared = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"target_release": "   "},
+    ).json()
+    assert cleared["target_release"] == ""
+
+    seeded = create_issue(client, project_id, title="Seeded", target_release="Spring")
+    assert seeded["target_release"] == "Spring"
+
+    history = client.get(f"/api/v1/issues/{issue['id']}/history").json()
+    assert [(row["field"], row["from_value"], row["to_value"]) for row in history] == [
+        ("target release", "none", "2026.12"),
+        ("target release", "2026.12", "none"),
+    ]
+
+    too_long = client.patch(
+        f"/api/v1/issues/{issue['id']}",
+        json={"target_release": "x" * 301},
+    )
+    assert too_long.status_code == 422
+
+
 def test_the_reporter_defaults_to_the_acting_user(
     client: TestClient,
     project_id: int,

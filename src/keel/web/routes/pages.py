@@ -64,6 +64,7 @@ class IssueDraft:
     description: str = ""
     definition_of_done: str = ""
     location: str = ""
+    target_release: str = ""
     status: IssueStatus = IssueStatus.TODO
     priority: IssuePriority = INITIAL_PRIORITY
     parent_label: str = ""

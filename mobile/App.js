@@ -4911,6 +4911,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
   const [description, setDescription] = useState("");
   const [definitionOfDone, setDefinitionOfDone] = useState("");
   const [location, setLocation] = useState("");
+  const [targetRelease, setTargetRelease] = useState("");
   const [status, setStatus] = useState("todo");
   const [priority, setPriority] = useState("p4");
   const [assigneeId, setAssigneeId] = useState("");
@@ -5056,6 +5057,7 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         description,
         definitionOfDone,
         location,
+        targetRelease,
         status,
         priority,
         assigneeId: assigneeId ? Number(assigneeId) : null,
@@ -5165,6 +5167,12 @@ function CreateIssue({ account, library, busy, seed, onCancel, onFile }) {
         value={location}
         onChange={setLocation}
         placeholder="Where will this happen?"
+      />
+      <Field
+        label="Target Release"
+        value={targetRelease}
+        onChange={setTargetRelease}
+        placeholder="Which release is this for?"
       />
       <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
       <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
@@ -5343,6 +5351,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
   const [description, setDescription] = useState(issue.description || "");
   const [definitionOfDone, setDefinitionOfDone] = useState(issue.definition_of_done || "");
   const [location, setLocation] = useState(issue.location || "");
+  const [targetRelease, setTargetRelease] = useState(issue.target_release || "");
   const [status, setStatus] = useState(issue.status || "todo");
   const [priority, setPriority] = useState(issue.priority || "p4");
   const openedAssignee = assigneeOpening(issue, library, page);
@@ -5542,6 +5551,7 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
       description,
       definitionOfDone,
       location,
+      targetRelease,
       status,
       priority,
       assigneeId: assigneeId ? Number(assigneeId) : null,
@@ -5669,6 +5679,12 @@ function EditIssue({ account, issue, library, page, project, onCancel, onSave })
         value={location}
         onChange={setLocation}
         placeholder="Where will this happen?"
+      />
+      <Field
+        label="Target Release"
+        value={targetRelease}
+        onChange={setTargetRelease}
+        placeholder="Which release is this for?"
       />
       <Field label="Estimate" value={estimate} onChange={setEstimate} placeholder="1h 30m" />
       <Field label="Remaining" value={remaining} onChange={setRemaining} placeholder="45m" />
@@ -8510,6 +8526,7 @@ function IssueDetail({
           <DetailLine label="Start" value={page.start} />
           <DetailLine label="Due" value={page.due} />
           <DetailLine label="Location" value={page.location} />
+          <DetailLine label="Target Release" value={page.targetRelease} />
           <DetailLine label="Estimate" value={page.estimate} />
           <DetailLine label="Remaining" value={page.remaining} />
           <DetailLine label="Time spent" value={page.spent} />

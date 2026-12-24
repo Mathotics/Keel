@@ -126,6 +126,10 @@
                 <label for="issue-location">Location</label>
                 <input id="issue-location" name="location" type="text" maxlength="300" placeholder="Where will this happen?" value="{{ draft.location }}"/>
               </p>
+              <p class="keel-fields__full">
+                <label for="issue-target-release">Target Release</label>
+                <input id="issue-target-release" name="target_release" type="text" maxlength="300" placeholder="Which release is this for?" value="{{ draft.target_release }}"/>
+              </p>
               <p>
                 <label for="issue-start">Start date</label>
                 <input id="issue-start" name="start_at" type="datetime-local" data-keel-range="start" value="{{ draft.start_at }}"/>

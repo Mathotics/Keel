@@ -12,7 +12,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Project](#project), [Issue key](#issue-key), [Issue type](#issue-type), [Status](#status), [Priority](#priority), [Sprint](#sprint), [Parent](#parent), [Label](#label), [Comment](#comment), [Dependency](#dependency), [Series](#series).
 
-**How it works.** An issue belongs to one project. It starts in *To Do* at priority *P4 — Minor*. Creating one takes the next number from that project's counter in the same transaction; the number is never reused. A parent, when set, must be in the same project and must be the legal type for the child. Description, definition of done, and location are blank until someone writes them. Estimate, time spent, remaining time, story points, the three cost amounts, start, due, sprint, and assignee stay unset until set. Deleting an issue that still has children is refused. Deleting a childless issue removes its comments, field history, label links, and every dependency that names it.
+**How it works.** An issue belongs to one project. It starts in *To Do* at priority *P4 — Minor*. Creating one takes the next number from that project's counter in the same transaction; the number is never reused. A parent, when set, must be in the same project and must be the legal type for the child. Description, definition of done, location, and target release are blank until someone writes them. Estimate, time spent, remaining time, story points, the three cost amounts, start, due, sprint, and assignee stay unset until set. Deleting an issue that still has children is refused. Deleting a childless issue removes its comments, field history, label links, and every dependency that names it.
 
 ### Issue key
 
@@ -86,6 +86,14 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **How it works.** Blank until set, at most 300 characters, and shown as typed. A change is a history line. A series recipe does not copy a location onto new issues.
 
+### Target release
+
+**Definition.** An optional short text on an issue naming the release the work is aimed at.
+
+**Relates to.** [Issue](#issue).
+
+**How it works.** Blank until set, at most 300 characters, and shown as typed. A change is a history line. A series recipe does not copy a target release onto new issues.
+
 ### Comment
 
 **Definition.** A note attached to an issue, capturing discussion over time.
@@ -100,7 +108,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Issue](#issue), [User](#user).
 
-**How it works.** The tracked fields are status, assignee, sprint, estimate, remaining, time spent, story points, due date, parent, type, title, description, definition of done, priority, labels, location, planned value, earned value, and actual cost. Who, from, and to are snapshotted labels, so a later rename does not rewrite old lines. It is the changelog of one issue, not a log of every HTTP request. That log is the [request log](#request-log).
+**How it works.** The tracked fields are status, assignee, sprint, estimate, remaining, time spent, story points, due date, parent, type, title, description, definition of done, priority, labels, location, target release, planned value, earned value, and actual cost. Who, from, and to are snapshotted labels, so a later rename does not rewrite old lines. It is the changelog of one issue, not a log of every HTTP request. That log is the [request log](#request-log).
 
 ### Label
 
@@ -290,7 +298,7 @@ Stored tokens below are the lowercase values on the database and the JSON API. T
 
 **Relates to.** [Occurrence](#occurrence), [Series item](#series-item), [Spawn mode](#spawn-mode), [Sprint basis](#sprint-basis), [Look-ahead](#look-ahead), [Project](#project).
 
-**How it works.** A series belongs to one project and stores a title, description, issue type, priority, labels, an optional assignee, and an optional parent for the root. Cadence is daily, weekly, monthly, or yearly, with an interval of at least 1, a start date, and an optional end by date or by count. State is `active`, `paused`, or `stopped`. Pause creates nothing further. Resume continues. Delete removes the recipe and leaves spawned issues in place. Leftover `stopped` rows are treated as deleted. Priority and labels are copied onto each new issue. Cost, definition of done, location, comments, and dependency links are not copied; new issues start with those unset.
+**How it works.** A series belongs to one project and stores a title, description, issue type, priority, labels, an optional assignee, and an optional parent for the root. Cadence is daily, weekly, monthly, or yearly, with an interval of at least 1, a start date, and an optional end by date or by count. State is `active`, `paused`, or `stopped`. Pause creates nothing further. Resume continues. Delete removes the recipe and leaves spawned issues in place. Leftover `stopped` rows are treated as deleted. Priority and labels are copied onto each new issue. Cost, definition of done, location, target release, comments, and dependency links are not copied; new issues start with those unset.
 
 ### Series item
 

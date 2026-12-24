@@ -259,6 +259,27 @@ test("a location rides along on create and edit", () => {
   assert.deepEqual(cleared.changes, { location: "" });
 });
 
+test("a target release rides along on create and edit", () => {
+  const prepared = prepareCreate({
+    title: "Paint",
+    projectId: 3,
+    targetRelease: "  2026.12  ",
+  });
+  assert.equal(prepared.draft.target_release, "2026.12");
+
+  const edited = prepareUpdate(updateInput({ targetRelease: "Spring" }));
+  assert.equal(edited.error, null);
+  assert.deepEqual(edited.changes, { target_release: "Spring" });
+
+  const cleared = prepareUpdate(
+    updateInput({
+      targetRelease: "   ",
+      issue: { ...savedIssue, target_release: "Spring" },
+    }),
+  );
+  assert.deepEqual(cleared.changes, { target_release: "" });
+});
+
 test("existing children block a type the server would refuse", () => {
   const prepared = prepareUpdate(updateInput({ type: "subtask", childTypes: ["story"] }));
   assert.match(prepared.error, /Existing story children/);

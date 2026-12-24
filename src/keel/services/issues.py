@@ -35,6 +35,7 @@ from keel.services import projects as project_service
 
 MAX_TITLE_LENGTH = 300
 MAX_LOCATION_LENGTH = 300
+MAX_TARGET_RELEASE_LENGTH = 300
 UNSET = object()
 _CLIENT_KEY = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 _DUPLICATE_SUBMIT = "That create was already used. Reload the page and try again."
@@ -198,6 +199,7 @@ def create_issue(
     description: str = "",
     definition_of_done: str = "",
     location: str = "",
+    target_release: str = "",
     status: IssueStatus = INITIAL_STATUS,
     priority: IssuePriority = INITIAL_PRIORITY,
     parent_id: int | None = None,
@@ -244,6 +246,7 @@ def create_issue(
         description=description.strip(),
         definition_of_done=definition_of_done.strip(),
         location=_clean_location(location),
+        target_release=_clean_target_release(target_release),
         status=status,
         priority=priority,
         reporter_id=reporter_id,
@@ -299,6 +302,7 @@ def update_issue(
     description: str | None = None,
     definition_of_done: str | None = None,
     location: str | None = None,
+    target_release: str | None = None,
     status: IssueStatus | None = None,
     priority: IssuePriority | None = None,
     parent_id: int | None | object = UNSET,
@@ -377,6 +381,15 @@ def update_issue(
                 history_service.text_label(cleaned_location),
             )
             issue.location = cleaned_location
+    if target_release is not None:
+        cleaned_release = _clean_target_release(target_release)
+        if cleaned_release != issue.target_release:
+            _note(
+                history_service.FIELD_TARGET_RELEASE,
+                history_service.text_label(issue.target_release),
+                history_service.text_label(cleaned_release),
+            )
+            issue.target_release = cleaned_release
     if status is not None and status is not issue.status:
         _note(
             history_service.FIELD_STATUS,
@@ -878,6 +891,10 @@ def _clean_title(title: str) -> str:
 
 def _clean_location(location: str) -> str:
     return location.strip()[:MAX_LOCATION_LENGTH]
+
+
+def _clean_target_release(target_release: str) -> str:
+    return target_release.strip()[:MAX_TARGET_RELEASE_LENGTH]
 
 
 def parse_story_points(raw: str) -> int | None:

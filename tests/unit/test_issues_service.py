@@ -277,6 +277,29 @@ def test_location_is_blank_until_set_and_is_trimmed(
     assert cleared.location == ""
 
 
+def test_target_release_is_blank_until_set_and_is_trimmed(
+    session: Session,
+    project: Project,
+) -> None:
+    fresh = issue_service.get_issue(session, make(session, project))
+    assert fresh.target_release == ""
+    seeded = issue_service.get_issue(
+        session,
+        make(session, project, title="Seeded", target_release="  2026.12  "),
+    )
+    assert seeded.target_release == "2026.12"
+    updated = issue_service.update_issue(
+        session,
+        fresh.id,
+        target_release="  Spring  ",
+    )
+    assert updated.target_release == "Spring"
+    same = issue_service.update_issue(session, fresh.id, target_release="Spring")
+    assert same.target_release == "Spring"
+    cleared = issue_service.update_issue(session, fresh.id, target_release="  ")
+    assert cleared.target_release == ""
+
+
 def test_priority_can_be_set_and_filtered(session: Session, project: Project) -> None:
     blocker = make(session, project, title="Blocker", priority=IssuePriority.P1)
     make(session, project, title="Ordinary")

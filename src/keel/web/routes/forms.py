@@ -660,6 +660,7 @@ def create_issue_from_page(
     description: Annotated[str, Form()] = "",
     definition_of_done: Annotated[str, Form()] = "",
     location: Annotated[str, Form()] = "",
+    target_release: Annotated[str, Form()] = "",
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
     parent_id: Annotated[str, Form()] = "",
@@ -716,6 +717,7 @@ def create_issue_from_page(
                 description=description,
                 definition_of_done=definition_of_done,
                 location=location,
+                target_release=target_release,
                 status=status,
                 priority=priority,
                 parent_label=_parent_label(
@@ -771,6 +773,7 @@ def create_issue_from_page(
             description=description,
             definition_of_done=definition_of_done,
             location=location,
+            target_release=target_release,
             status=status,
             priority=priority,
             parent_id=chosen_parent,
@@ -813,6 +816,7 @@ def create_issue(
     description: Annotated[str, Form()] = "",
     definition_of_done: Annotated[str, Form()] = "",
     location: Annotated[str, Form()] = "",
+    target_release: Annotated[str, Form()] = "",
     status: Annotated[IssueStatus, Form()] = IssueStatus.TODO,
     priority: Annotated[IssuePriority, Form()] = INITIAL_PRIORITY,
     parent_id: Annotated[str, Form()] = "",
@@ -868,6 +872,7 @@ def create_issue(
             description=description,
             definition_of_done=definition_of_done,
             location=location,
+            target_release=target_release,
             status=status,
             priority=priority,
             parent_id=chosen_parent,
@@ -1037,6 +1042,30 @@ def update_issue_location(
             session,
             issue_id,
             location=location,
+            actor_name=_actor_name(chrome),
+        )
+    except DomainError as exc:
+        session.rollback()
+        return _back(here, exc.message)
+    return _back(here)
+
+
+@router.post(
+    "/issues/{issue_id}/target-release",
+    dependencies=[Depends(guard_issue_page(Permission.EDIT_ISSUES))],
+)
+def update_issue_target_release(
+    session: SessionDep,
+    chrome: ChromeDep,
+    issue_id: int,
+    target_release: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    here = _issue_here(session, issue_id)
+    try:
+        issue_service.update_issue(
+            session,
+            issue_id,
+            target_release=target_release,
             actor_name=_actor_name(chrome),
         )
     except DomainError as exc:

@@ -173,6 +173,7 @@ function prepareCreate(input) {
     .map((label) => label.trim())
     .filter(Boolean);
   const location = String(input.location || "").trim().slice(0, 300);
+  const targetRelease = String(input.targetRelease || "").trim().slice(0, 300);
   return {
     error: null,
     draft: {
@@ -182,6 +183,7 @@ function prepareCreate(input) {
       description: String(input.description || ""),
       definition_of_done: String(input.definitionOfDone || ""),
       location,
+      target_release: targetRelease,
       status: input.status || "todo",
       priority: input.priority || "p4",
       assignee_id: input.assigneeId || null,
@@ -210,6 +212,7 @@ function prepareUpdate(input) {
     description: input.description,
     definitionOfDone: input.definitionOfDone,
     location: input.location,
+    targetRelease: input.targetRelease,
     status: input.status,
     priority: input.priority,
     assigneeId: input.assigneeId,
@@ -259,6 +262,9 @@ function prepareUpdate(input) {
   }
   if ((draft.location || "") !== (issue.location || "")) {
     changes.location = draft.location;
+  }
+  if ((draft.target_release || "") !== (issue.target_release || "")) {
+    changes.target_release = draft.target_release;
   }
   if (draft.status !== issue.status) {
     changes.status = draft.status;

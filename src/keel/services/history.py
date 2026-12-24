@@ -32,6 +32,7 @@ FIELD_TITLE = "title"
 FIELD_DESCRIPTION = "description"
 FIELD_DEFINITION_OF_DONE = "definition of done"
 FIELD_LOCATION = "location"
+FIELD_TARGET_RELEASE = "target release"
 FIELD_LABELS = "labels"
 
 UNASSIGNED = "Unassigned"

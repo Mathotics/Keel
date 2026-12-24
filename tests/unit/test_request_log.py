@@ -260,6 +260,11 @@ def test_capture_describes_records_without_secrets(session: Session) -> None:
     assert located == "KEEL-1 location none → The shed"
 
     token = begin_capture()
+    issue_service.update_issue(session, issue.id, target_release="2026.12")
+    released = finish_capture(token)
+    assert released == "KEEL-1 target release none → 2026.12"
+
+    token = begin_capture()
     issue_service.update_issue(session, issue.id, title="x" * 400)
     long_note = finish_capture(token)
     assert long_note is not None

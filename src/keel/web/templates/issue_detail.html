@@ -212,6 +212,17 @@
             </form>
           </dd>
         </div>
+        <div class="keel-fact keel-fact--wide">
+          <dt>Target Release</dt>
+          <dd>
+            <form class="keel-form keel-form--inline" method="post" action="/web/issues/{{ issue.id }}/target-release" data-keel-autosubmit{% if not can_edit_issue %} inert{% endif %}>
+              {% include "_csrf.html" %}
+              <label class="keel-visually-hidden" for="issue-target-release">Target Release</label>
+              <input id="issue-target-release" name="target_release" type="text" maxlength="300" value="{{ issue.target_release }}" placeholder="Which release is this for?"/>
+              <button class="keel-autosubmit__fallback" type="submit">Save</button>
+            </form>
+          </dd>
+        </div>
       </dl>
 
       <div class="keel-fact-group">

@@ -284,6 +284,25 @@ def test_location_is_recorded_and_a_repeat_is_quiet(
     ]
 
 
+def test_target_release_is_recorded_and_a_repeat_is_quiet(
+    session: Session,
+    project: Project,
+) -> None:
+    issue_id = _story(session, project)
+    issue_service.update_issue(
+        session, issue_id, target_release="2026.12", actor_name="Ada"
+    )
+    issue_service.update_issue(
+        session, issue_id, target_release="2026.12", actor_name="Ada"
+    )
+    issue_service.update_issue(session, issue_id, target_release="", actor_name="Ada")
+    events = history_service.list_history(session, issue_id)
+    assert [(event.field, event.from_value, event.to_value) for event in events] == [
+        ("target release", "none", "2026.12"),
+        ("target release", "2026.12", "none"),
+    ]
+
+
 def test_several_fields_append_several_lines(
     session: Session,
     project: Project,

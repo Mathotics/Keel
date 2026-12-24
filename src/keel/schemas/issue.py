@@ -20,6 +20,7 @@ class IssueCreate(BaseModel):
     description: str = ""
     definition_of_done: str = ""
     location: str = Field(default="", max_length=300)
+    target_release: str = Field(default="", max_length=300)
     status: IssueStatus = INITIAL_STATUS
     priority: IssuePriority = INITIAL_PRIORITY
     parent_id: int | None = None
@@ -51,6 +52,7 @@ class IssueUpdate(BaseModel):
     description: str | None = None
     definition_of_done: str | None = None
     location: str | None = Field(default=None, max_length=300)
+    target_release: str | None = Field(default=None, max_length=300)
     status: IssueStatus | None = None
     priority: IssuePriority | None = None
     parent_id: int | None = None
@@ -114,6 +116,7 @@ class IssueRead(BaseModel):
     description: str
     definition_of_done: str
     location: str
+    target_release: str
     status: IssueStatus
     priority: IssuePriority
     parent_id: int | None
@@ -161,6 +164,7 @@ class IssueRead(BaseModel):
             description=issue.description,
             definition_of_done=issue.definition_of_done,
             location=issue.location,
+            target_release=issue.target_release,
             status=issue.status,
             priority=issue.priority,
             parent_id=issue.parent_id,

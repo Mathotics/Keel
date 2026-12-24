@@ -101,6 +101,7 @@ def test_issue_migrations_include_due_at(migrated: KeelSettings) -> None:
     assert "spent_minutes" in columns
     assert "story_points" in columns
     assert "location" in columns
+    assert "target_release" in columns
     assert any("planned value" in check["sqltext"] for check in history_checks), (
         history_checks
     )
@@ -111,6 +112,9 @@ def test_issue_migrations_include_due_at(migrated: KeelSettings) -> None:
         history_checks
     )
     assert any("'location'" in check["sqltext"] for check in history_checks), (
+        history_checks
+    )
+    assert any("'target release'" in check["sqltext"] for check in history_checks), (
         history_checks
     )
     priority = next(column for column in issue_columns if column["name"] == "priority")

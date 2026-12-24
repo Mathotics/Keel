@@ -48,6 +48,7 @@ def test_find_on_ten_thousand_issues_stays_fast(session: Session) -> None:
             "description": TOKEN if number == SCALE else "",
             "definition_of_done": "",
             "location": "",
+            "target_release": "",
             "status": "todo",
             "priority": "p4",
             "created_at": moment,

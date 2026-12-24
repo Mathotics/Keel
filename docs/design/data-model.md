@@ -194,6 +194,7 @@ Indexes and constraints:
 | `description` | TEXT | not null, default `''` |
 | `definition_of_done` | TEXT | not null, default `''` |
 | `location` | TEXT | not null, default `''`, at most 300 characters |
+| `target_release` | TEXT | not null, default `''`, at most 300 characters |
 | `status` | TEXT | not null, default `'todo'`, `CHECK` in (`todo`, `in_progress`, `in_review`, `blocked`, `done`, `cancelled`) |
 | `priority` | TEXT | not null, default `'p4'`, `CHECK` in (`p1`, `p2`, `p3`, `p4`, `p5`) |
 | `parent_id` | INTEGER | nullable, references `issues(id)` `ON DELETE RESTRICT` |
@@ -309,7 +310,7 @@ Index: `ix_comments_issue_created` on (`issue_id`, `created_at`).
 | `id` | INTEGER | primary key |
 | `issue_id` | INTEGER | not null, references `issues(id)` `ON DELETE CASCADE` |
 | `actor_name` | TEXT | not null |
-| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `labels`, `location`, `planned value`, `earned value`, `actual cost`) |
+| `field` | TEXT | not null, `CHECK` in (`status`, `assignee`, `sprint`, `estimate`, `remaining`, `time spent`, `story points`, `due date`, `parent`, `type`, `title`, `description`, `definition of done`, `priority`, `labels`, `location`, `planned value`, `earned value`, `actual cost`, `target release`) |
 | `from_value` | TEXT | not null |
 | `to_value` | TEXT | not null |
 | `created_at` | TIMESTAMP | not null |
@@ -333,7 +334,7 @@ One row per signed-in HTTP request ([Log tracker](../adr/log-tracker.md)). The p
 
 Indexes: `ix_request_logs_created_id` on (`created_at`, `id`), `ix_request_logs_user_created` on (`user_id`, `created_at`). `actor_name` is a snapshot so a later rename does not rewrite old lines.
 
-Substring search uses FTS5 trigram virtual tables, kept in step with the source rows by triggers ([Page JSON collections and index search text](../adr/paged-json-collections.md)): `issue_search` (title, description, definition of done, location, issue key), `comment_search` (body, plus the issue id), `project_search`, `sprint_search`, `user_search`, and `request_log_search` (path). A needle shorter than three characters still uses `LIKE`.
+Substring search uses FTS5 trigram virtual tables, kept in step with the source rows by triggers ([Page JSON collections and index search text](../adr/paged-json-collections.md)): `issue_search` (title, description, definition of done, location, target release, issue key), `comment_search` (body, plus the issue id), `project_search`, `sprint_search`, `user_search`, and `request_log_search` (path). A needle shorter than three characters still uses `LIKE`.
 
 ### labels
 
@@ -418,6 +419,7 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0044` | `projects.readme` |
 | `0045` | `note_sections` and `note_pages` |
 | `0046` | `note_comments` |
+| `0047` | `issues.target_release` and `target release` on `issue_history.field` |
 
 ## Related documents
 
