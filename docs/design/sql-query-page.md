@@ -7,7 +7,7 @@ KEEL-254 asks for a page where a person who holds Run SQL queries can write one 
 * One signed-in call accepts SQL: `POST /api/v1/query`.
 * The call requires Run SQL queries. Every Owner holds it. No other role includes it until someone grants it.
 * One read-only command is accepted. A write, a second command, or a secret column is refused with no rows.
-* Results are limited to rows the caller can already see. `omitted` says that some rows were left out, without naming a hidden project.
+* Results are limited to rows the caller can already see. `omitted` says that the database holds rows hidden from the caller. It is the same for every command, so it cannot reveal a hidden value.
 * Admin rows come back only to an Owner.
 * The Log tracker records who, when, and the result. The SQL text is not stored.
 * There is no phone screen for this work unless a later issue asks for one. The same page serves a narrow window.

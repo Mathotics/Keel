@@ -3,6 +3,8 @@
 * **Status:** Accepted
 * **Date:** 2026-11-14
 
+> **Amendment (2026-12-25).** The left-out signal does not depend on the submitted command. For anyone who is not an Owner, it is set when any stored row is hidden from that person, worked out from table row counts before the command runs. The command never runs against rows the caller may not see, so neither the signal nor an error can answer a question about a hidden value.
+
 ## Background
 
 KEEL-53 asks for a way to ask the server’s database a question in SQL and get information back. The examples are cross-project counts: issues whose title contains a word, and issues assigned to someone in a date range when they also have a label. Keel already reads and writes the database for its own pages and API. This call is a separate layer for the person using Keel. Role checks already decide which projects appear in the project list and which parts of a project a person can open ([Role-based access](role-based-access.md)). The Log tracker already records signed-in calls and leaves request bodies out ([Log tracker](log-tracker.md)). The app’s own database access stays as it is ([SQLite, SQLAlchemy, and Alembic](sqlite-sqlalchemy-alembic.md)).

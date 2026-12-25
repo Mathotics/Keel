@@ -107,18 +107,12 @@ def run_query(
     command = _accepted_command(sql)
     source = _sqlite(session)
     scope = _scope(session, actor)
+    table_list = asks_for_table_list(command)
+    omitted = not scope.owner and _rows_hidden(source, scope, table_list=table_list)
     visible = _snapshot(source, scope, table_list_only=False)
-    full: sqlite3.Connection | None = None
     runner = visible
     try:
-        if not scope.owner:
-            full = _snapshot(
-                source,
-                scope,
-                table_list_only=False,
-                hide_rows=False,
-            )
-        if asks_for_table_list(command) and not scope.owner:
+        if table_list and not scope.owner:
             runner = _snapshot(source, scope, table_list_only=True)
         columns, visible_rows, _ignored = _execute(
             runner,
@@ -126,15 +120,6 @@ def run_query(
             max_rows=0,
             max_seconds=settings.query_max_seconds,
         )
-        omitted = False
-        if full is not None:
-            _full_columns, full_rows, _full_truncated = _execute(
-                full,
-                command,
-                max_rows=0,
-                max_seconds=settings.query_max_seconds,
-            )
-            omitted = full_rows != visible_rows
         truncated = (
             settings.query_max_rows > 0 and len(visible_rows) > settings.query_max_rows
         )
@@ -149,8 +134,6 @@ def run_query(
         visible.close()
         if runner is not visible:
             runner.close()
-        if full is not None:
-            full.close()
 
 
 def _accepted_command(sql: str) -> str:
@@ -211,12 +194,46 @@ def _sqlite(session: Session) -> sqlite3.Connection:
     return dbapi
 
 
+def _rows_hidden(
+    source: sqlite3.Connection,
+    scope: _Scope,
+    *,
+    table_list: bool,
+) -> bool:
+    """True when filtering leaves out any stored row, or any table from a list.
+
+    Worked out from row counts alone, so the caller's SQL never sees a row
+    it is not allowed to read.
+    """
+    for name, _sql, _kind in _source_tables(source):
+        if _is_shadow(name):
+            continue
+        work = name not in ADMIN_TABLES
+        if table_list and (not work or not _can_query(name, scope)):
+            return True
+        where, params = _filter(name, scope) if work else ("0", ())
+        if where == "1":
+            continue
+        table = _quote(name)
+        total = source.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        if not total:
+            continue
+        if where == "0":
+            return True
+        kept = source.execute(
+            f"SELECT COUNT(*) FROM {table} WHERE {where}",
+            params,
+        ).fetchone()[0]
+        if kept < total:
+            return True
+    return False
+
+
 def _snapshot(
     source: sqlite3.Connection,
     scope: _Scope,
     *,
     table_list_only: bool,
-    hide_rows: bool = True,
 ) -> sqlite3.Connection:
     memory = sqlite3.connect(":memory:")
     memory.row_factory = sqlite3.Row
@@ -233,7 +250,7 @@ def _snapshot(
             continue
         where = "1"
         params: tuple[object, ...] = ()
-        if scope.owner or not hide_rows:
+        if scope.owner:
             where, params = "1", ()
         elif not work:
             where, params = "0", ()

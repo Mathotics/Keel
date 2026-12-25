@@ -244,7 +244,7 @@ Source and target may belong to different projects; each entry carries its issue
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/v1/query/schema` | Tables and columns the caller may query. Requires Run SQL queries. Secret columns and sensitive tables are left out. Does not accept SQL |
-| `POST` | `/api/v1/query` | Run one read-only SQL command — `{sql}`. Requires Run SQL queries. Returns `{columns, rows, omitted, truncated}`. `omitted` is true when any row was left out, without naming a hidden project or counting hidden rows. `truncated` is true when a configured row maximum cut the visible listing. A write, a second command, or a secret column is refused with no rows. The SQL text is not stored |
+| `POST` | `/api/v1/query` | Run one read-only SQL command — `{sql}`. Requires Run SQL queries. Returns `{columns, rows, omitted, truncated}`. `omitted` is true when the caller is not an Owner and the database holds any row they may not see, worked out from table row counts before the command runs. It does not depend on the command, so it cannot be used to test a hidden value, and it does not name a hidden project or count hidden rows. `truncated` is true when a configured row maximum cut the visible listing. A write, a second command, or a secret column is refused with no rows. The SQL text is not stored |
 
 ## Errors
 

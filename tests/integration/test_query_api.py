@@ -100,6 +100,48 @@ def test_granted_member_sees_only_visible_issue_rows(client: TestClient) -> None
     assert "HIDE" not in response.text
 
 
+def test_hidden_rows_cannot_be_probed_through_omitted_or_errors(
+    client: TestClient,
+) -> None:
+    hidden = client.post("/api/v1/projects", json={"key": "HIDE", "name": "Hidden"})
+    create_issue(client, int(hidden.json()["id"]), title="Secret work")
+    visible = client.post("/api/v1/projects", json={"key": "SHOW", "name": "Shown"})
+    visible_id = int(visible.json()["id"])
+    create_issue(client, visible_id, title="Open work")
+    ada = _ada(client)
+    role = client.post(
+        f"/web/projects/{visible_id}/access/{ada['id']}",
+        data={"role": "viewer"},
+        follow_redirects=False,
+    )
+    assert role.status_code == 303, role.text
+    _grant_query(client, ada["id"])
+    _sign_in(client, "ada", ADA_PASSWORD)
+
+    probe = "SELECT 1 WHERE EXISTS (SELECT 1 FROM issues WHERE title = '{}')"
+    present = client.post("/api/v1/query", json={"sql": probe.format("Secret work")})
+    absent = client.post("/api/v1/query", json={"sql": probe.format("No such work")})
+    assert present.status_code == 200, present.text
+    assert absent.status_code == 200, absent.text
+    assert present.json() == absent.json()
+
+    admin_probe = "SELECT 1 WHERE (SELECT COUNT(*) FROM users) > {}"
+    low = client.post("/api/v1/query", json={"sql": admin_probe.format(0)})
+    high = client.post("/api/v1/query", json={"sql": admin_probe.format(1000)})
+    assert low.json() == high.json()
+
+    error_probe = client.post(
+        "/api/v1/query",
+        json={
+            "sql": (
+                "SELECT json(CASE WHEN EXISTS (SELECT 1 FROM issues "
+                "WHERE title = 'Secret work') THEN '{' ELSE '1' END) AS j"
+            ),
+        },
+    )
+    assert error_probe.status_code == 200, error_probe.text
+
+
 def test_write_and_secret_queries_are_refused_without_echo(
     client: TestClient,
 ) -> None:
