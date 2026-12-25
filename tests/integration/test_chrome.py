@@ -108,6 +108,7 @@ def test_section_links_sit_beside_the_logo(client: TestClient) -> None:
         < nav.index(">Charts<")
         < nav.index('href="/gantt"')
         < nav.index('href="/wbs"')
+        < nav.index('href="/query"')
     )
     charts = nav.split('class="keel-charts"', 1)[1].split("</details>", 1)[0]
     assert ">Gantt<" in charts

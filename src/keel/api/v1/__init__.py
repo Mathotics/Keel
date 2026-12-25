@@ -13,6 +13,7 @@ from keel.api.v1 import (
     notifications,
     profile,
     projects,
+    query,
     recovery,
     reminders,
     series,
@@ -38,3 +39,4 @@ router.include_router(series.router)
 router.include_router(dependencies.router)
 router.include_router(comments.router)
 router.include_router(find.router)
+router.include_router(query.router)

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from keel.db.models import RolePermission
 from keel.domain.access import (
+    ADMIN_PERMISSIONS,
     GLOBAL_PERMISSIONS,
     PROJECT_PERMISSIONS,
     ROLE_PERMISSIONS,
@@ -124,7 +125,14 @@ def test_member_can_see_projects_and_create_and_edit_issues_and_schedules() -> N
 def test_admin_holds_every_global_permission_and_no_project_bypass() -> None:
     is_owner, held = effective_global(frozenset({RoleCode.ADMIN}), frozenset())
     assert is_owner is False
-    assert held == frozenset(GLOBAL_PERMISSIONS)
+    assert held == ADMIN_PERMISSIONS
+    assert Permission.RUN_QUERY not in held
+    granted, granted_held = effective_global(
+        frozenset({RoleCode.ADMIN}),
+        frozenset({Permission.RUN_QUERY}),
+    )
+    assert granted is False
+    assert Permission.RUN_QUERY in granted_held
     bypass, project = effective_project(
         frozenset({RoleCode.ADMIN}),
         frozenset(),

@@ -14,6 +14,7 @@ from keel.web.routes import (
     pages,
     project_access,
     projects,
+    query,
     recovery,
     reminders,
     schedules,
@@ -28,6 +29,7 @@ router.include_router(notifications.router)
 router.include_router(reminders.router)
 router.include_router(recovery.router)
 router.include_router(admin.router)
+router.include_router(query.router)
 router.include_router(access.router)
 router.include_router(pages.router)
 router.include_router(search.router)

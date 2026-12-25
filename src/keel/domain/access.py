@@ -50,6 +50,7 @@ class Permission(StrEnum):
     DELETE_USERS = "delete_users"
     RENAME_USERS = "rename_users"
     RESET_USER_PASSWORDS = "reset_user_passwords"
+    RUN_QUERY = "run_query"
     VIEW_ISSUES = "view_issues"
     VIEW_BACKLOG = "view_backlog"
     VIEW_BOARD = "view_board"
@@ -159,6 +160,7 @@ LABELS: dict[Permission, str] = {
     Permission.DELETE_USERS: "Delete users",
     Permission.RENAME_USERS: "Rename users",
     Permission.RESET_USER_PASSWORDS: "Reset another user's password",
+    Permission.RUN_QUERY: "Run SQL queries",
     Permission.VIEW_ISSUES: "View issues",
     Permission.VIEW_BACKLOG: "View backlog",
     Permission.VIEW_BOARD: "View board",
@@ -216,6 +218,7 @@ GLOBAL_PERMISSIONS: tuple[Permission, ...] = (
     Permission.DELETE_USERS,
     Permission.RENAME_USERS,
     Permission.RESET_USER_PASSWORDS,
+    Permission.RUN_QUERY,
 )
 
 PROJECT_PERMISSIONS: tuple[Permission, ...] = tuple(
@@ -267,9 +270,15 @@ NECESSARY_GLOBAL: dict[Permission, Permission] = {
     Permission.DELETE_SPRINTS: Permission.MAY_DELETE_SPRINTS,
 }
 
+# Admin holds every global permission except running SQL. That grant is Owner
+# by default, and anyone else receives it only when it is granted directly.
+ADMIN_PERMISSIONS: frozenset[Permission] = frozenset(GLOBAL_PERMISSIONS) - {
+    Permission.RUN_QUERY,
+}
+
 ROLE_PERMISSIONS: dict[RoleCode, frozenset[Permission]] = {
     RoleCode.OWNER: frozenset(),
-    RoleCode.ADMIN: frozenset(GLOBAL_PERMISSIONS),
+    RoleCode.ADMIN: ADMIN_PERMISSIONS,
     RoleCode.EDITOR: frozenset(
         {
             Permission.VIEW_PROJECTS,

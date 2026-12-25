@@ -10,6 +10,7 @@ DEFAULT_ORDER: tuple[str, ...] = (
     "board",
     "calendar",
     "charts",
+    "query",
     "backlog",
     "sprints",
     "schedules",
@@ -24,6 +25,7 @@ LABELS = {
     "board": "Board",
     "calendar": "Calendar",
     "charts": "Charts",
+    "query": "Query",
     "backlog": "Backlog",
     "sprints": "Sprints",
     "schedules": "Schedules",
@@ -160,6 +162,8 @@ def _href(key: str, project_key: str | None) -> str:
         return f"/projects/{project_key}/wbs" if project_key else "/wbs"
     if key == "links":
         return f"/projects/{project_key}/links" if project_key else "/links"
+    if key == "query":
+        return "/query"
     if key == "backlog":
         return f"/projects/{project_key}/backlog"
     if key == "sprints":

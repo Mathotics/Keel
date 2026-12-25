@@ -239,6 +239,13 @@ Source and target may belong to different projects; each entry carries its issue
 | `PUT` | `/api/v1/notifications/phone/token` | Register a phone token |
 | `DELETE` | `/api/v1/notifications/phone/token` | Forget a phone token |
 
+## Query
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/query/schema` | Tables and columns the caller may query. Requires Run SQL queries. Secret columns and sensitive tables are left out. Does not accept SQL |
+| `POST` | `/api/v1/query` | Run one read-only SQL command — `{sql}`. Requires Run SQL queries. Returns `{columns, rows, omitted, truncated}`. `omitted` is true when the caller is not an Owner and the database holds any row they may not see, worked out from table row counts before the command runs. It does not depend on the command, so it cannot be used to test a hidden value, and it does not name a hidden project or count hidden rows. `truncated` is true when a configured row maximum cut the visible listing. A write, a second command, or a secret column is refused with no rows. The SQL text is not stored |
+
 ## Errors
 
 Missing resources return 404 and request-shape failures return FastAPI's standard 422. Domain rule violations return 409 with a coded body ([ADR 010](../adr/versioned-json-api.md)):
@@ -293,6 +300,11 @@ Codes are stable and append-only; a new rule gets a new code rather than reusing
 | `user.password_mismatch` | 422 | The two new passwords differ |
 | `user.current_password` | 422 | The current password is wrong |
 | `user.invalid_token_label` | 422 | A token label is blank or over 100 characters |
+| `query.not_read_only` | 409 | The query call was not one read-only command |
+| `query.multiple_statements` | 409 | The query call contained more than one command |
+| `query.secret_column` | 409 | The query asked for a password hash, API token, or session cookie |
+| `query.timeout` | 409 | The query exceeded the configured time maximum |
+| `query.invalid` | 409 | The query could not be run |
 
 ## Form routes
 

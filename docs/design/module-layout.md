@@ -30,6 +30,7 @@ src/keel/
     graph.py            blocks-graph cycle detection
     rollup.py           subtree effort and progress arithmetic
     labels.py           label name normalization
+    query.py            read-only SQL shape, secret columns, sensitive tables
 
   db/
     __init__.py
@@ -73,6 +74,7 @@ src/keel/
     history.py
     request_log.py      signed-in request log, change notes, retention
     labels.py
+    query.py            one read-only SQL call, limited to visible rows
 
   schemas/
     __init__.py
@@ -86,6 +88,7 @@ src/keel/
     note.py
     label.py
     board.py
+    query.py
 
   api/
     __init__.py
@@ -105,6 +108,7 @@ src/keel/
       dependencies.py
       comments.py
       notes.py
+      query.py
 
   web/
     __init__.py
@@ -118,6 +122,7 @@ src/keel/
       __init__.py
       pages.py          home inbox, create, license
       admin.py          log tracker page
+      query.py          SQL query page
       search.py         GET /search
       projects.py
       issues.py
