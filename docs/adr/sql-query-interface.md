@@ -32,7 +32,7 @@ A person can answer those questions only by opening issues one by one. There is 
 
 ### Out-of-Scope
 
-* A page, a top-bar link, or a phone screen for typing SQL. That is a later issue.
+* A page, a top-bar link, or a phone screen for typing SQL. That is a later issue, recorded in [SQL query page](sql-query-page.md).
 * Saving queries, or a second call that also accepts SQL.
 * Replacing the way Keel’s own pages and API read and write the database.
 * Changing which projects or issue fields a person can open outside this call.

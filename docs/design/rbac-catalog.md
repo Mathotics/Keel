@@ -43,7 +43,7 @@ The project access page is `/projects/{key}/access`. The project page links to i
 * **Delete users.** Requires View users. A person still cannot delete their own user. Deleting an Owner follows the Owner rules above.
 * **Rename users.** Requires View users. Renaming an Owner requires the actor to be an Owner. An Admin may rename another Admin.
 * **Reset another user's password.** Requires View users. It does not change the signed-in person's own password. Resetting an Owner requires the actor to be an Owner. An Admin may reset another Admin.
-* **Run SQL queries.** Submit one read-only SQL command on `POST /api/v1/query`. Every Owner holds it. No other role includes it until someone grants it. Results are limited to rows the caller can already see. A password hash, API token, or session cookie is refused even for an Owner.
+* **Run SQL queries.** Open `/query`, list the visible schema, and submit one read-only SQL command on `POST /api/v1/query`. Every Owner holds it. No other role includes it until someone grants it. Results are limited to rows the caller can already see. A password hash, API token, or session cookie is refused even for an Owner.
 * **Create issues.** Requires View projects. Necessary before creating an issue in a project. It does not create issues in every project.
 * **Edit issues.** Requires View projects. Necessary before editing issue fields in a project. It does not edit issues in every project. Updating status, assignee, or sprint placement is a separate project permission and has no global gate.
 * **Delete issues.** Requires View projects. Necessary before deleting an issue in a project. It does not delete issues in every project.

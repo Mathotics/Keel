@@ -46,6 +46,18 @@ ADMIN_TABLES: frozenset[str] = frozenset(
     },
 )
 
+# Credential and session tables. The schema sidebar never lists them.
+SENSITIVE_TABLES: frozenset[str] = frozenset(
+    {
+        "api_tokens",
+        "auth_sessions",
+        "password_reset_tokens",
+        "login_failures",
+        "phone_devices",
+        "phone_topics",
+    },
+)
+
 READ_STARTERS: frozenset[str] = frozenset({"select", "with", "explain"})
 
 WRITE_WORDS: frozenset[str] = frozenset(
@@ -76,6 +88,12 @@ def is_secret_column(name: str | None) -> bool:
     if name is None:
         return False
     return name.lower() in SECRET_COLUMNS
+
+
+def is_sensitive_table(name: str | None) -> bool:
+    if name is None:
+        return False
+    return name.lower() in SENSITIVE_TABLES
 
 
 def asks_for_secret(sql: str) -> bool:

@@ -10,3 +10,17 @@ class QueryRead(BaseModel):
     rows: list[list[object]]
     omitted: bool
     truncated: bool
+
+
+class QueryColumnRead(BaseModel):
+    name: str
+    type: str
+
+
+class QueryTableRead(BaseModel):
+    name: str
+    columns: list[QueryColumnRead]
+
+
+class QuerySchemaRead(BaseModel):
+    tables: list[QueryTableRead]

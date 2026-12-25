@@ -21,6 +21,7 @@ from keel.domain.query import (
     asks_for_secret,
     asks_for_table_list,
     is_secret_column,
+    is_sensitive_table,
     one_read_command,
 )
 from keel.services.access import Access, project_ids_holding
@@ -56,6 +57,18 @@ class QueryResult:
 
 
 @dataclass(frozen=True)
+class SchemaColumn:
+    name: str
+    type: str
+
+
+@dataclass(frozen=True)
+class SchemaTable:
+    name: str
+    columns: tuple[SchemaColumn, ...]
+
+
+@dataclass(frozen=True)
 class _Scope:
     owner: bool
     listed: frozenset[int] | None
@@ -65,6 +78,23 @@ class _Scope:
     boards: frozenset[int] | None
     links: frozenset[int] | None
     notes: frozenset[int] | None
+
+
+def visible_schema(session: Session, actor: Access) -> tuple[SchemaTable, ...]:
+    """Tables and columns this person may see in the query sidebar."""
+    source = _sqlite(session)
+    scope = _scope(session, actor)
+    tables: list[SchemaTable] = []
+    for name, _sql, _kind in _source_tables(source):
+        if not _sidebar_table(name, scope):
+            continue
+        columns = tuple(
+            SchemaColumn(name=column, type=col_type)
+            for column, col_type in _table_columns(source, name)
+            if not is_secret_column(column)
+        )
+        tables.append(SchemaTable(name=name, columns=columns))
+    return tuple(tables)
 
 
 def run_query(
@@ -300,6 +330,24 @@ def _copy_table(
 def _fts_columns(source: sqlite3.Connection, name: str) -> list[str]:
     return [
         str(row[1])
+        for row in source.execute(f"PRAGMA table_info({_quote(name)})").fetchall()
+    ]
+
+
+def _sidebar_table(name: str, scope: _Scope) -> bool:
+    if _is_shadow(name) or name in _FTS_TABLES or is_sensitive_table(name):
+        return False
+    if name in ADMIN_TABLES and not scope.owner:
+        return False
+    return _can_query(name, scope)
+
+
+def _table_columns(
+    source: sqlite3.Connection,
+    name: str,
+) -> list[tuple[str, str]]:
+    return [
+        (str(row[1]), str(row[2] or ""))
         for row in source.execute(f"PRAGMA table_info({_quote(name)})").fetchall()
     ]
 

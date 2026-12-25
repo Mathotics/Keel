@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Query{% endblock %}
+{% block body_class %}keel-query-page{% endblock %}
+{% block scripts %}
+    {{ super() }}
+    <script src="/assets/js/query.js" defer></script>
+{% endblock %}
+{% block main %}
+      <h1>Query</h1>
+      <p class="keel-note">One read-only SQL command. Results are limited to rows you can already see.</p>
+      <div class="keel-query" data-keel-query>
+        <aside class="keel-query__schema" aria-label="Schema">
+          <h2>Schema</h2>
+          {% if schema %}
+          <ul class="keel-query__tables">
+            {% for table in schema %}
+            <li>
+              <details>
+                <summary data-keel-table="{{ table.name }}">{{ table.name }}</summary>
+                <ul>
+                  {% for column in table.columns %}
+                  <li>
+                    <button type="button" class="keel-query__insert" data-keel-insert="{{ column.name }}">{{ column.name }}</button>
+                    <span class="keel-query__type">{{ column.type or "ANY" }}</span>
+                  </li>
+                  {% endfor %}
+                </ul>
+              </details>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="keel-note">No tables are available to query.</p>
+          {% endif %}
+        </aside>
+        <div class="keel-query__work">
+          <form class="keel-query__form" method="post" action="/web/query" data-keel-query-form>
+            {% include "_csrf.html" %}
+            <div class="keel-query__toolbar">
+              <button class="keel-button" type="submit" data-keel-run>Run Query</button>
+              <button type="button" data-keel-clear>Clear</button>
+              <button type="button" data-keel-format>Format SQL</button>
+              <label class="keel-query__history-label">
+                History
+                <select data-keel-history>
+                  <option value="">Last 10 queries</option>
+                </select>
+              </label>
+            </div>
+            <div class="keel-query__editor" data-keel-editor>
+              <div class="keel-query__gutter" data-keel-gutter aria-hidden="true">1</div>
+              <pre class="keel-query__highlight" data-keel-highlight aria-hidden="true"></pre>
+              <label class="keel-visually-hidden" for="keel-query-sql">SQL</label>
+              <textarea id="keel-query-sql" name="sql" rows="10" spellcheck="false" data-keel-sql>{{ sql }}</textarea>
+              <ul class="keel-query__suggest" data-keel-suggest hidden></ul>
+            </div>
+          </form>
+          <div class="keel-query__status" data-keel-loading hidden>Running query…</div>
+          <div class="keel-query__tabs" data-keel-tabs>
+            <div class="keel-query__tablist" role="tablist" aria-label="Query output">
+              <button type="button" class="keel-query__tab" id="keel-query-tab-results" role="tab" aria-controls="keel-query-panel-results" aria-selected="true" data-keel-tab="results">Results</button>
+              <button type="button" class="keel-query__tab" id="keel-query-tab-messages" role="tab" aria-controls="keel-query-panel-messages" aria-selected="false" data-keel-tab="messages">Messages</button>
+            </div>
+            <section class="keel-query__panel" id="keel-query-panel-results" data-keel-panel="results" role="tabpanel" aria-labelledby="keel-query-tab-results">
+              <div class="keel-query__exports">
+                <button class="keel-button" type="button" data-keel-csv disabled>Download CSV</button>
+                <button class="keel-button" type="button" data-keel-json disabled>Download JSON</button>
+              </div>
+              <div class="keel-query__table-wrap" data-keel-results>
+                {% if result %}
+                <table>
+                  <thead>
+                    <tr>
+                      {% for column in result.columns %}
+                      <th>{{ column }}</th>
+                      {% endfor %}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in result.rows %}
+                    <tr>
+                      {% for cell in row %}
+                      <td>{% if cell is none %}{% else %}{{ cell }}{% endif %}</td>
+                      {% endfor %}
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+                {% if not result.rows %}
+                <p class="keel-note">The query returned no rows.</p>
+                {% endif %}
+                {% else %}
+                <p class="keel-note">Run a query to see rows here.</p>
+                {% endif %}
+              </div>
+              <div class="keel-query__pager" data-keel-pager hidden>
+                <button type="button" data-keel-prev>Previous</button>
+                <span data-keel-page></span>
+                <button type="button" data-keel-next>Next</button>
+              </div>
+            </section>
+            <section class="keel-query__panel" id="keel-query-panel-messages" data-keel-panel="messages" role="tabpanel" aria-labelledby="keel-query-tab-messages" hidden>
+              <dl class="keel-query__messages" data-keel-messages>
+                {% if error %}
+                <div>
+                  <dt>Error</dt>
+                  <dd>{{ error }}</dd>
+                </div>
+                {% elif result %}
+                <div>
+                  <dt>Rows returned</dt>
+                  <dd>{{ result.rows|length }}</dd>
+                </div>
+                <div>
+                  <dt>Rows left out</dt>
+                  <dd>{{ "Yes" if result.omitted else "No" }}</dd>
+                </div>
+                <div>
+                  <dt>Listing cut short</dt>
+                  <dd>{{ "Yes" if result.truncated else "No" }}</dd>
+                </div>
+                {% else %}
+                <div>
+                  <dt>Status</dt>
+                  <dd>No query has been run yet.</dd>
+                </div>
+                {% endif %}
+              </dl>
+            </section>
+          </div>
+        </div>
+      </div>
+{% endblock %}

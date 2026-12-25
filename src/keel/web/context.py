@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from keel.db.models import User
 from keel.db.session import get_session
+from keel.domain.access import Permission
 from keel.domain.currency import DEFAULT_CURRENCY, SYMBOLS
 from keel.domain.duration import format_minutes
 from keel.domain.enums import INITIAL_PRIORITY, label
@@ -183,6 +184,8 @@ def page_context(request: Request, chrome: Chrome, **extra: Any) -> dict[str, An
     key = getattr(project, "key", None)
     project_key = key if isinstance(key, str) else None
     nav_items = links_for(parse_order(request.cookies.get(NAV_COOKIE)), project_key)
+    if not chrome.access.allows(Permission.RUN_QUERY.value):
+        nav_items = [item for item in nav_items if item.key != "query"]
     context: dict[str, Any] = {
         "request": request,
         "version": package_version(),
