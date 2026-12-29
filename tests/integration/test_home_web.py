@@ -539,7 +539,8 @@ def test_home_lists_completed_today_last(client: TestClient) -> None:
 
     page = client.get("/")
     headings = re.findall(r"<h2>([^<]+)</h2>", page.text)
-    assert headings[-1] == "Completed today"
+    assert "Completed today" in headings
+    assert headings[headings.index("Completed today") + 1] == "Widgets"
     assert "<h2>Assigned to me</h2>" not in page.text
     assert "Nothing assigned to you right now." not in page.text
     completed = page.text.split("<h2>Completed today</h2>", 1)[1]

@@ -14,6 +14,7 @@ SECRET_COLUMNS: frozenset[str] = frozenset(
         "token_hash",
         "token",
         "topic",
+        "sql_encrypted",
     },
 )
 

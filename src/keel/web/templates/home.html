@@ -4,6 +4,7 @@
 {% block scripts %}
     {{ super() }}
     <script src="/assets/js/inbox.js" defer></script>
+    <script src="/assets/js/widgets.js" defer></script>
 {% endblock %}
 {% block main %}
       <h1>Home</h1>
@@ -129,5 +130,156 @@
           <button type="submit">Add</button>
         </p>
       </form>
+      {% endif %}
+
+      {% if can_add_widget or widget_cards %}
+      <section class="keel-widgets" data-keel-widgets>
+        <div class="keel-widgets__head">
+          <h2>Widgets</h2>
+          {% if can_add_widget %}
+          <a class="keel-button" href="/?widget=new" data-keel-widget-open>Add Widget</a>
+          {% endif %}
+        </div>
+        {% if widget_form %}
+        <dialog class="keel-widget-form" data-keel-widget-dialog open>
+          <form method="post" action="{% if widget_form.id %}/web/widgets/{{ widget_form.id }}{% else %}/web/widgets{% endif %}">
+            {% include "_csrf.html" %}
+            <h3>{% if widget_form.id %}Edit widget{% else %}Add Widget{% endif %}</h3>
+            <p>
+              <label for="widget-title">Title</label>
+              <input id="widget-title" name="title" value="{{ widget_form.title }}" required maxlength="200"/>
+            </p>
+            <p>
+              <label for="widget-sql">SQL</label>
+              <textarea id="widget-sql" name="sql" rows="6" required>{{ widget_form.sql }}</textarea>
+            </p>
+            <p>
+              <label for="widget-row-limit">Row limit</label>
+              <input id="widget-row-limit" name="row_limit" type="number" min="1" max="500" value="{{ widget_form.row_limit }}"/>
+            </p>
+            <p>
+              <label for="widget-refresh">Auto-refresh seconds</label>
+              <input id="widget-refresh" name="refresh_seconds" type="number" min="0" max="3600" value="{{ widget_form.refresh_seconds }}"/>
+            </p>
+            <p>
+              <label for="widget-width">Width</label>
+              <select id="widget-width" name="width">
+                <option value="1"{% if widget_form.width == 1 %} selected{% endif %}>1</option>
+                <option value="2"{% if widget_form.width == 2 %} selected{% endif %}>2</option>
+              </select>
+              <label for="widget-height">Height</label>
+              <select id="widget-height" name="height">
+                <option value="1"{% if widget_form.height == 1 %} selected{% endif %}>1</option>
+                <option value="2"{% if widget_form.height == 2 %} selected{% endif %}>2</option>
+              </select>
+            </p>
+            <input type="hidden" name="widget_type" value="sql_table"/>
+            <input type="hidden" name="widget_id" value="{{ widget_form.id }}"/>
+            <p class="keel-widget-form__actions">
+              <button class="keel-button" type="submit">Save</button>
+              <button type="submit" formaction="/web/widgets/preview">Test Query</button>
+              <a href="/">Cancel</a>
+            </p>
+          </form>
+          {% if preview_error %}
+          <p class="keel-error" role="alert">{{ preview_error }}</p>
+          {% elif preview_result %}
+          <div class="keel-table-scroll">
+            <table class="keel-table">
+              <thead>
+                <tr>
+                  {% for column in preview_result.columns %}
+                  <th>{{ column }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in preview_rows %}
+                <tr>
+                  {% for cell in row %}
+                  <td>{{ cell }}</td>
+                  {% endfor %}
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ preview_result.columns|length }}">No rows.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endif %}
+        </dialog>
+        {% endif %}
+        {% if not widget_cards %}
+        <p class="keel-lede">No widgets yet.</p>
+        {% else %}
+        <div class="keel-widget-grid" data-keel-widget-grid>
+          {% for card in widget_cards %}
+          {% set widget = card.widget %}
+          <article class="keel-widget keel-widget--w{{ widget.layout.width }} keel-widget--h{{ widget.layout.height }}" data-keel-widget="{{ widget.id }}" data-keel-refresh="{{ widget.refresh_seconds }}" data-keel-row-limit="{{ widget.row_limit or '' }}">
+            <header class="keel-widget__head">
+              <h3 data-keel-widget-handle>{{ widget.title }}</h3>
+              <div class="keel-widget__tools">
+                <form method="post" action="/web/widgets/{{ widget.id }}/move">
+                  {% include "_csrf.html" %}
+                  <button name="direction" value="up">Up</button>
+                  <button name="direction" value="down">Down</button>
+                </form>
+                <form method="post" action="/web/widgets/{{ widget.id }}/resize">
+                  {% include "_csrf.html" %}
+                  <input type="hidden" name="width" value="{% if widget.layout.width == 1 %}2{% else %}1{% endif %}"/>
+                  <button type="submit">{% if widget.layout.width == 1 %}Widen{% else %}Narrow{% endif %}</button>
+                </form>
+                <form method="post" action="/web/widgets/{{ widget.id }}/resize">
+                  {% include "_csrf.html" %}
+                  <input type="hidden" name="height" value="{% if widget.layout.height == 1 %}2{% else %}1{% endif %}"/>
+                  <button type="submit">{% if widget.layout.height == 1 %}Taller{% else %}Shorter{% endif %}</button>
+                </form>
+                <a href="/?widget={{ widget.id }}">Edit</a>
+                <a href="/" data-keel-widget-refresh="{{ widget.id }}">Refresh</a>
+                <form method="post" action="/web/widgets/{{ widget.id }}/delete">
+                  {% include "_csrf.html" %}
+                  <button type="submit">Delete</button>
+                </form>
+              </div>
+            </header>
+            <div class="keel-widget__body" data-keel-widget-body>
+              {% if card.error %}
+              <p class="keel-error" role="alert">{{ card.error }}</p>
+              {% elif card.result %}
+              <div class="keel-table-scroll">
+                <table class="keel-table" data-keel-widget-table>
+                  <thead>
+                    <tr>
+                      {% for column in card.result.columns %}
+                      <th><button type="button" data-keel-sort="{{ loop.index0 }}">{{ column }}</button></th>
+                      {% endfor %}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in card.rows %}
+                    <tr>
+                      {% for cell in row %}
+                      <td>{{ "" if cell is none else cell }}</td>
+                      {% endfor %}
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="{{ card.result.columns|length }}">No rows.</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% if card.result.omitted %}
+              <p class="keel-note">Some rows are hidden.</p>
+              {% endif %}
+              {% if card.result.truncated or (widget.row_limit and card.result.rows|length > widget.row_limit) %}
+              <p class="keel-note">The listing was cut to the row limit.</p>
+              {% endif %}
+              {% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </section>
       {% endif %}
 {% endblock %}

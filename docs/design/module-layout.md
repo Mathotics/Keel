@@ -52,6 +52,7 @@ src/keel/
       dependency.py
       comment.py
       note.py
+      widget.py
 
   services/
     __init__.py
@@ -75,6 +76,8 @@ src/keel/
     request_log.py      signed-in request log, change notes, retention
     labels.py
     query.py            one read-only SQL call, limited to visible rows
+    widgets.py          saved home widgets for the signed-in person
+    widget_crypto.py    encrypt saved widget SQL at rest
 
   schemas/
     __init__.py
@@ -89,6 +92,7 @@ src/keel/
     label.py
     board.py
     query.py
+    widget.py
 
   api/
     __init__.py
@@ -109,6 +113,7 @@ src/keel/
       comments.py
       notes.py
       query.py
+      widgets.py
 
   web/
     __init__.py
@@ -123,6 +128,7 @@ src/keel/
       pages.py          home inbox, create, license
       admin.py          log tracker page
       query.py          SQL query page
+      widgets.py        home widget form posts
       search.py         GET /search
       projects.py
       issues.py

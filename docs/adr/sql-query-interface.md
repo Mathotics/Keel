@@ -4,6 +4,8 @@
 * **Date:** 2026-11-14
 
 > **Amendment (2026-12-25).** The left-out signal does not depend on the submitted command. For anyone who is not an Owner, it is set when any stored row is hidden from that person, worked out from table row counts before the command runs. The command never runs against rows the caller may not see, so neither the signal nor an error can answer a question about a hidden value.
+>
+> **Amendment (2026-12-28).** [Home page widgets](home-page-widgets.md) stores a saved widget's SQL encrypted at rest. A one-off query command is still not stored. `sql_encrypted` is a secret column, and a query of `user_widgets` returns only the caller's rows.
 
 ## Background
 

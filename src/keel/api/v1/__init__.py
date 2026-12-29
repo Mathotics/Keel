@@ -19,6 +19,7 @@ from keel.api.v1 import (
     series,
     sprints,
     users,
+    widgets,
 )
 
 router = APIRouter(prefix="/api/v1")
@@ -40,3 +41,4 @@ router.include_router(dependencies.router)
 router.include_router(comments.router)
 router.include_router(find.router)
 router.include_router(query.router)
+router.include_router(widgets.router)

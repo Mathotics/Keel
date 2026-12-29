@@ -85,7 +85,7 @@ def test_the_home_page_resolves_the_caller_once(
     assert page.status_code == 200
     assert lookups["count"] == 1
     assert listed["count"] == 0
-    assert len(statements) == 14, "\n".join(statements)
+    assert len(statements) == 15, "\n".join(statements)
 
 
 def test_a_project_page_names_the_assignee_without_listing_every_user(
