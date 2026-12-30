@@ -44,7 +44,7 @@ test("a completion timestamp uses the phone's local day", () => {
   assert.equal(localCalendarDay("2026-10-14T15:00:00", 240), "2026-10-14");
 });
 
-test("empty sections stay hidden and the same issue can sit in more than one", () => {
+test("empty sections stay on the page and the same issue can sit in more than one", () => {
   const view = inboxView({
     library: library(),
     userId: 4,
@@ -63,11 +63,15 @@ test("empty sections stay hidden and the same issue can sit in more than one", (
     "Due or overdue",
     "Due this week",
     "Due this month",
+    "Starting or started",
     "Assigned to me",
     "Blocked",
     "In the active sprint",
+    "Waiting this cycle",
+    "Completed today",
   ]);
   assert.equal(view.sections[0].rows[0].blockers, 2);
+  assert.equal(view.sections.find((section) => section.key === "starting").rows.length, 0);
   assert.equal(view.sections.every((section) => section.needsConnection), false);
   assert.equal(view.empty, "");
 });
@@ -105,7 +109,8 @@ test("done work stays in the active sprint and completed today, not in assigned"
   const names = Object.fromEntries(view.sections.map((section) => [section.key, section.rows.map((row) => row.key)]));
   assert.deepEqual(names.sprint, ["KEEL-9", "KEEL-8"]);
   assert.deepEqual(names.completed, ["KEEL-9"]);
-  assert.equal(names.assigned, undefined);
+  assert.equal(view.sections.find((section) => section.key === "completed").rows[0].completedOn, "2026-10-14");
+  assert.deepEqual(names.assigned, []);
 });
 
 test("offline shows saved sprint issues and marks sections that need more", () => {
@@ -124,8 +129,8 @@ test("offline shows saved sprint issues and marks sections that need more", () =
   assert.equal(due.rows[0].key, "KEEL-9");
   assert.equal(sprint.needsConnection, false);
   assert.equal(waiting.rows[0].key, "KEEL-9");
-  assert.equal(view.sections.some((section) => section.key === "completed"), false);
-  assert.equal(view.sections.some((section) => section.key === "week"), false);
+  assert.deepEqual(view.sections.find((section) => section.key === "completed").rows, []);
+  assert.deepEqual(view.sections.find((section) => section.key === "week").rows, []);
 });
 
 test("a waiting local issue keeps the phone's status", () => {

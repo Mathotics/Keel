@@ -25,15 +25,15 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { loadBacklog, loadBoards, loadCalendarIssues, loadCatalog, loadCompletedAt, loadGanttLinks, loadInboxIssues, loadIssueDetail, loadProfile, loadProjectSprints, loadSnapshots, login, read, readAll, renameLabel, requestPasswordReset, requestUsername, revokeToken, send } from "./src/api";
+import { canRunQuery, loadBacklog, loadBoards, loadCalendarIssues, loadCatalog, loadCompletedAt, loadGanttLinks, loadInboxIssues, loadIssueDetail, loadProfile, loadProjectSprints, loadSnapshots, loadWidgets, login, read, readAll, renameLabel, requestPasswordReset, requestUsername, revokeToken, runQuery, send } from "./src/api";
 import { backlogView } from "./src/backlog";
 import { boardView } from "./src/board";
 import { calendarView, focusForView, moveFocus } from "./src/calendar";
 import { ganttView, focusForView as ganttFocusForView, moveFocus as ganttMoveFocus } from "./src/gantt";
 import { linkMap } from "./src/linkmap";
 import { wbsView } from "./src/wbs";
-import { arrangeInbox, blankLayout, hideSection, homeKey, moveSection, parseLayout, showSection } from "./src/home";
 import { inboxView } from "./src/inbox";
+import { NO_WIDGETS, QUERY_DENIED, SQL_TABLE, defaultWidgets, foldId, foldStoreKey, homeCards, missingInbox, movedIds, nextSort, parseFolded, parseSqlCache, parseWidgets, resizedLayout, sqlCacheKey, widgetsKey } from "./src/widgets";
 import { findView } from "./src/find";
 import { blankFilter, filterMenus, labelOptions, peopleOptions, projectOptions, sprintOptions, toggleChoice } from "./src/filters";
 import { BASES, DELETE_BODY, DELETE_TITLE, DELETED, FREQS, MONTHS, PRIORITIES, SCOPES, SPAWNS, WEEKDAYS, blankItem, blankRecipe, childTypeOf, parentChoices, prepareRecipe, recipeFromSeries, seriesView } from "./src/series";
@@ -263,7 +263,13 @@ export default function App() {
   const [scheduleNotice, setScheduleNotice] = useState("");
   const [listFilter, setListFilter] = useState(blankFilter);
   const [filterSprints, setFilterSprints] = useState([]);
-  const [homeLayout, setHomeLayout] = useState(null);
+  const [homeWidgets, setHomeWidgets] = useState(null);
+  const [homeFolded, setHomeFolded] = useState([]);
+  const [homeSorts, setHomeSorts] = useState({});
+  const [sqlResults, setSqlResults] = useState({});
+  const sqlResultsRef = useRef({});
+  const [canAddSql, setCanAddSql] = useState(false);
+  const [widgetForm, setWidgetForm] = useState(null);
   const accountRef = useRef(null);
   const phaseRef = useRef("booting");
   const openedPushRef = useRef(false);
@@ -1153,7 +1159,9 @@ export default function App() {
     const userId = String(result.userId);
     if (userId !== currentAccount.userId) {
       await SecureStore.setItemAsync(USER_ID_KEY, userId);
-      setAccount({ ...currentAccount, userId });
+      const signed = { ...currentAccount, userId };
+      accountRef.current = signed;
+      setAccount(signed);
     }
     await persistLibrary(userId, nextStore);
     librarySyncedAt.current = Date.now();
@@ -1218,6 +1226,48 @@ export default function App() {
     });
   }
 
+  async function refreshSqlWidgets(currentAccount, widgets, replaceAll = false) {
+    const next = replaceAll ? {} : { ...sqlResultsRef.current };
+    for (const widget of widgets || []) {
+      if (widget.widget_type !== SQL_TABLE || !widget.id) {
+        continue;
+      }
+      try {
+        const result = await runQuery(currentAccount.origin, currentAccount.token, widget.sql);
+        next[widget.id] = {
+          columns: result.columns || [],
+          rows: result.rows || [],
+          omitted: Boolean(result.omitted),
+          truncated: Boolean(result.truncated),
+          error: "",
+        };
+      } catch (err) {
+        if (err.status === 401) {
+          throw err;
+        }
+        next[widget.id] = {
+          columns: [],
+          rows: [],
+          omitted: false,
+          truncated: false,
+          error: err.status === 403 ? QUERY_DENIED : err.message || FAILED,
+        };
+      }
+    }
+    await rememberSqlResults(currentAccount.userId, next);
+  }
+
+  async function refreshWidgets(currentAccount) {
+    if (forcedOffline() || !currentAccount.userId) {
+      return homeWidgets || defaultWidgets();
+    }
+    const widgets = await loadWidgets(currentAccount.origin, currentAccount.token);
+    await rememberWidgets(currentAccount.userId, widgets || []);
+    setCanAddSql(await canRunQuery(currentAccount.origin, currentAccount.token));
+    await refreshSqlWidgets(currentAccount, widgets || [], true);
+    return widgets || [];
+  }
+
   async function refreshInbox(currentAccount, currentLibrary) {
     if (forcedOffline() || !currentAccount.userId) {
       return;
@@ -1235,6 +1285,7 @@ export default function App() {
       const times = await loadCompletedAt(currentAccount.origin, currentAccount.token, issues);
       setRemoteIssues(issues.map((issue) => ({ ...issue, completedOn: times[issue.id] || null })));
       setInboxMode("online");
+      await refreshWidgets(currentAccount);
       setWorkError("");
     } catch (err) {
       if (err.status === 401) {
@@ -2890,24 +2941,54 @@ export default function App() {
   useEffect(() => {
     const userId = account && account.userId;
     if (!userId) {
-      setHomeLayout(account ? blankLayout() : null);
+      setHomeWidgets(account ? defaultWidgets() : null);
+      setHomeFolded([]);
+      setHomeSorts({});
+      sqlResultsRef.current = {};
+      setSqlResults({});
+      setCanAddSql(false);
+      setWidgetForm(null);
       return undefined;
     }
     let active = true;
-    AsyncStorage.getItem(homeKey(userId)).then((raw) => {
-      if (active) {
-        setHomeLayout(parseLayout(raw));
+    Promise.all([
+      AsyncStorage.getItem(widgetsKey(userId)),
+      AsyncStorage.getItem(foldStoreKey(userId)),
+      AsyncStorage.getItem(sqlCacheKey(userId)),
+    ]).then(([widgetsRaw, foldedRaw, sqlRaw]) => {
+      if (!active) {
+        return;
       }
+      setHomeWidgets(parseWidgets(widgetsRaw) || defaultWidgets());
+      setHomeFolded(parseFolded(foldedRaw));
+      const cachedSql = parseSqlCache(sqlRaw);
+      sqlResultsRef.current = cachedSql;
+      setSqlResults(cachedSql);
     });
     return () => {
       active = false;
     };
   }, [account && account.userId]);
 
-  async function rememberHome(next) {
-    setHomeLayout(next);
-    if (account && account.userId) {
-      await AsyncStorage.setItem(homeKey(account.userId), JSON.stringify(next));
+  async function rememberWidgets(userId, widgets) {
+    setHomeWidgets(widgets);
+    if (userId) {
+      await AsyncStorage.setItem(widgetsKey(userId), JSON.stringify(widgets));
+    }
+  }
+
+  async function rememberFolded(userId, folded) {
+    setHomeFolded(folded);
+    if (userId) {
+      await AsyncStorage.setItem(foldStoreKey(userId), JSON.stringify(folded));
+    }
+  }
+
+  async function rememberSqlResults(userId, results) {
+    sqlResultsRef.current = results;
+    setSqlResults(results);
+    if (userId) {
+      await AsyncStorage.setItem(sqlCacheKey(userId), JSON.stringify(results));
     }
   }
 
@@ -2940,8 +3021,11 @@ export default function App() {
       try {
         if (!knownOffline()) {
           const next = await refreshLibrary(account, store);
-          if (active && account.userId) {
-            await refreshInbox(account, next || store);
+          const current = accountRef.current && accountRef.current.userId
+            ? accountRef.current
+            : account;
+          if (active && current.userId) {
+            await refreshInbox(current, next || store);
           }
         }
       } catch (err) {
@@ -3636,19 +3720,169 @@ export default function App() {
           account={account}
           busy={busy}
           error={workError}
-          inbox={
+          cards={
             account.userId && libraryReady
-              ? arrangeInbox(inboxView({
+              ? homeCards({
+                  widgets: homeWidgets,
+                  inbox: inboxView({
+                    library,
+                    userId: Number(account.userId),
+                    today: localToday(),
+                    remote: inboxMode === "online" ? remoteIssues || [] : null,
+                    offsetMinutes: new Date().getTimezoneOffset(),
+                  }),
+                  folded: homeFolded,
+                  sorts: homeSorts,
+                  sqlResults,
+                  online: inboxMode === "online",
+                })
+              : null
+          }
+          inboxBanner={
+            account.userId && libraryReady
+              ? inboxView({
                   library,
                   userId: Number(account.userId),
                   today: localToday(),
                   remote: inboxMode === "online" ? remoteIssues || [] : null,
                   offsetMinutes: new Date().getTimezoneOffset(),
-                }), homeLayout || blankLayout())
-              : null
+                }).banner
+              : ""
           }
-          layout={homeLayout}
-          onLayout={rememberHome}
+          needsConnection={
+            account.userId && libraryReady
+              ? inboxView({
+                  library,
+                  userId: Number(account.userId),
+                  today: localToday(),
+                  remote: inboxMode === "online" ? remoteIssues || [] : null,
+                  offsetMinutes: new Date().getTimezoneOffset(),
+                }).needsConnection
+              : ""
+          }
+          canAddSql={canAddSql}
+          missing={missingInbox(homeWidgets || defaultWidgets())}
+          form={widgetForm}
+          onForm={setWidgetForm}
+          onFold={async (card) => {
+            const key = card.foldKey;
+            const next = homeFolded.includes(key)
+              ? homeFolded.filter((item) => item !== key)
+              : [...homeFolded, key];
+            await rememberFolded(account.userId, next);
+          }}
+          onSort={(card, column) => {
+            setHomeSorts((current) => ({
+              ...current,
+              [card.foldKey]: nextSort(current[card.foldKey], column),
+            }));
+          }}
+          onMove={async (card, direction) => {
+            if (!card.widget.id) {
+              setWorkError("This widget needs a connection.");
+              return;
+            }
+            try {
+              const widgets = await send(account.origin, account.token, "PUT", "/api/v1/widgets/order", {
+                ids: movedIds(homeWidgets || [], card.widget.id, direction),
+              });
+              await rememberWidgets(account.userId, widgets || []);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
+          onResize={async (card, field) => {
+            if (!card.widget.id) {
+              setWorkError("This widget needs a connection.");
+              return;
+            }
+            try {
+              await send(account.origin, account.token, "PATCH", `/api/v1/widgets/${card.widget.id}`, {
+                layout: resizedLayout(card.widget.layout, field),
+              });
+              await refreshWidgets(account);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
+          onDelete={async (card) => {
+            if (!card.widget.id) {
+              setWorkError("This widget needs a connection.");
+              return;
+            }
+            try {
+              await send(account.origin, account.token, "DELETE", `/api/v1/widgets/${card.widget.id}`);
+              await refreshWidgets(account);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
+          onSaveWidget={async (draft) => {
+            try {
+              const payload = {
+                widget_type: draft.widget_type,
+                title: draft.title,
+                sql: draft.sql,
+                row_limit: draft.row_limit ? Number(draft.row_limit) : null,
+                refresh_seconds: draft.refresh_seconds ? Number(draft.refresh_seconds) : 0,
+              };
+              if (draft.id) {
+                await send(account.origin, account.token, "PATCH", `/api/v1/widgets/${draft.id}`, {
+                  title: draft.title,
+                  sql: draft.inbox ? undefined : draft.sql,
+                  row_limit: draft.inbox ? undefined : payload.row_limit,
+                  refresh_seconds: draft.inbox ? undefined : payload.refresh_seconds,
+                });
+              } else {
+                await send(account.origin, account.token, "POST", "/api/v1/widgets", payload);
+              }
+              setWidgetForm(null);
+              await refreshWidgets(account);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
+          onRefreshWidget={async (card) => {
+            try {
+              if (card.inbox) {
+                await refreshInbox(account, library);
+                return;
+              }
+              await refreshSqlWidgets(account, [card.widget]);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
           onCreate={() => {
             listPhase.current = "home";
             setMessage("");
@@ -6958,9 +7192,31 @@ function GanttScreen({
   );
 }
 
+function sortMark(sort, column) {
+  if (!sort || sort.column !== column) {
+    return "";
+  }
+  return sort.direction === "desc" ? " ↓" : " ↑";
+}
+
+function blankWidgetForm(canAddSql, missing) {
+  const first = missing && missing[0];
+  return {
+    id: null,
+    inbox: !canAddSql,
+    widget_type: canAddSql ? SQL_TABLE : first ? first.key : "",
+    title: canAddSql ? "" : first ? first.title : "",
+    sql: "",
+    row_limit: "",
+    refresh_seconds: "0",
+  };
+}
+
 function Home({
   account,
-  inbox,
+  cards,
+  inboxBanner,
+  needsConnection,
   busy,
   error,
   refreshing,
@@ -6977,11 +7233,19 @@ function Home({
   onCalendar,
   onSettings,
   onSignOut,
-  layout,
-  onLayout,
+  canAddSql,
+  missing,
+  form,
+  onForm,
+  onFold,
+  onSort,
+  onMove,
+  onResize,
+  onDelete,
+  onSaveWidget,
+  onRefreshWidget,
 }) {
   const [openStatus, setOpenStatus] = useState(null);
-  const visible = inbox ? inbox.sections.map((section) => section.key) : [];
   return (
     <ScrollView
       contentContainerStyle={styles.workContent}
@@ -6989,89 +7253,178 @@ function Home({
       style={styles.work}
     >
 
-      {inbox === null && !error ? <ActivityIndicator color="#0068B0" /> : null}
+      {cards === null && !error ? <ActivityIndicator color="#0068B0" /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {inbox && inbox.banner ? <Text style={styles.message}>{inbox.banner}</Text> : null}
-      {inbox && inbox.empty ? <Text style={styles.message}>{inbox.empty}</Text> : null}
-      {inbox && inbox.allHidden ? <Text style={styles.message}>{inbox.allHidden}</Text> : null}
-      {inbox
-        ? inbox.sections.map((section) => (
-            <View key={section.key} style={styles.project}>
-              <Text style={styles.projectName}>{section.title}</Text>
+      {inboxBanner ? <Text style={styles.message}>{inboxBanner}</Text> : null}
+      {cards ? (
+        <View style={styles.toolbarActions}>
+          <TextButton
+            label="Add Widget"
+            onPress={() => onForm(blankWidgetForm(canAddSql, missing))}
+            disabled={busy || (!canAddSql && !(missing && missing.length))}
+          />
+        </View>
+      ) : null}
+      {form ? (
+        <View style={styles.project}>
+          <Text style={styles.projectName}>{form.id ? "Edit widget" : "Add Widget"}</Text>
+          {!form.id ? (
+            <View>
+              <Text style={styles.label}>Type</Text>
               <View style={styles.toolbarActions}>
-                <TextButton
-                  label="Up"
-                  onPress={() => onLayout(moveSection(layout, visible, section.key, "up"))}
-                  disabled={busy}
-                />
-                <TextButton
-                  label="Down"
-                  onPress={() => onLayout(moveSection(layout, visible, section.key, "down"))}
-                  disabled={busy}
-                />
-                <TextButton
-                  label="Remove"
-                  onPress={() => onLayout(hideSection(layout, section.key))}
-                  disabled={busy}
-                />
-              </View>
-              {section.needsConnection ? <Text style={styles.message}>{inbox.needsConnection}</Text> : null}
-              {section.rows.map((row) => (
-                <View key={`${section.key}-${row.id}`} style={styles.issue}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => onOpenIssue(row.id)}
-                  >
-                    <Text style={styles.issueKey}>
-                      {row.key || "New"}
-                      {row.projectKey ? ` · ${row.projectKey}` : ""}
-                    </Text>
-                    <Text style={styles.issueTitle}>{row.title}</Text>
-                    {row.blockers ? (
-                      <Text style={styles.issueStatus}>Blocked by {row.blockers}</Text>
-                    ) : null}
-                    {row.pending ? <Text style={styles.pending}>{NOT_ON_SERVER}</Text> : null}
-                  </Pressable>
+                {canAddSql ? (
                   <TextButton
-                    label={row.statusLabel}
-                    onPress={() => setOpenStatus(openStatus === `${section.key}-${row.id}` ? null : `${section.key}-${row.id}`)}
+                    label={form.widget_type === SQL_TABLE ? "● SQL Query Table" : "SQL Query Table"}
+                    onPress={() => onForm({ ...form, inbox: false, widget_type: SQL_TABLE, title: form.inbox ? "" : form.title })}
                     disabled={busy}
                   />
-                  {openStatus === `${section.key}-${row.id}`
-                    ? STATUS_OPTIONS.map((option) => (
-                        <Choice
-                          key={option.id}
-                          selected={row.status === option.id}
-                          title={option.title}
-                          onPress={() => {
-                            setOpenStatus(null);
-                            if (option.id !== row.status) {
-                              onStatus(row.id, option.id);
-                            }
-                          }}
-                        />
-                      ))
-                    : null}
-                </View>
-              ))}
+                ) : null}
+                {(missing || []).map((item) => (
+                  <TextButton
+                    key={item.key}
+                    label={form.widget_type === item.key ? `● ${item.title}` : item.title}
+                    onPress={() => onForm({ ...form, inbox: true, widget_type: item.key, title: item.title, sql: "" })}
+                    disabled={busy}
+                  />
+                ))}
+              </View>
             </View>
-          ))
-        : null}
-      {inbox && inbox.hidden && inbox.hidden.length ? (
-        <View style={styles.project}>
-          <Text style={styles.projectName}>Add a panel</Text>
+          ) : null}
+          <Field label="Title" value={form.title} onChange={(title) => onForm({ ...form, title })} />
+          {!form.inbox ? (
+            <View>
+              <Field label="SQL" value={form.sql} onChange={(sql) => onForm({ ...form, sql })} multiline />
+              <Field label="Row limit" value={String(form.row_limit || "")} onChange={(row_limit) => onForm({ ...form, row_limit })} keyboardType="number-pad" />
+              <Field label="Auto-refresh seconds" value={String(form.refresh_seconds || "0")} onChange={(refresh_seconds) => onForm({ ...form, refresh_seconds })} keyboardType="number-pad" />
+            </View>
+          ) : null}
           <View style={styles.toolbarActions}>
-            {inbox.hidden.map((panel) => (
-              <TextButton
-                key={panel.key}
-                label={panel.title}
-                onPress={() => onLayout(showSection(layout, panel.key))}
-                disabled={busy}
-              />
-            ))}
+            <TextButton label="Save" onPress={() => onSaveWidget(form)} disabled={busy} />
+            <TextButton label="Cancel" onPress={() => onForm(null)} disabled={busy} />
           </View>
         </View>
       ) : null}
+      {cards && !cards.length ? <Text style={styles.message}>{NO_WIDGETS}</Text> : null}
+      {cards
+        ? cards.map((card) => (
+            <View key={card.widget.id || card.widget.widget_type} style={styles.project}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${card.collapsed ? "Expand" : "Minimize"} ${card.widget.title}`}
+                onPress={() => onFold(card)}
+              >
+                <Text style={styles.projectName}>
+                  {card.collapsed ? "▸" : "▾"} {card.widget.title} {card.count}
+                </Text>
+              </Pressable>
+              {card.collapsed ? null : (
+                <View>
+                  <View style={styles.toolbarActions}>
+                    <TextButton label="Up" onPress={() => onMove(card, "up")} disabled={busy} />
+                    <TextButton label="Down" onPress={() => onMove(card, "down")} disabled={busy} />
+                    <TextButton
+                      label={card.widget.layout && card.widget.layout.width === 1 ? "Widen" : "Narrow"}
+                      onPress={() => onResize(card, "width")}
+                      disabled={busy}
+                    />
+                    <TextButton
+                      label={card.widget.layout && card.widget.layout.height === 1 ? "Taller" : "Shorter"}
+                      onPress={() => onResize(card, "height")}
+                      disabled={busy}
+                    />
+                    <TextButton
+                      label="Edit"
+                      onPress={() => onForm({
+                        id: card.widget.id,
+                        inbox: card.inbox,
+                        widget_type: card.widget.widget_type,
+                        title: card.widget.title,
+                        sql: card.widget.sql || "",
+                        row_limit: card.widget.row_limit == null ? "" : String(card.widget.row_limit),
+                        refresh_seconds: String(card.widget.refresh_seconds || 0),
+                      })}
+                      disabled={busy || !card.widget.id}
+                    />
+                    <TextButton label="Refresh" onPress={() => onRefreshWidget(card)} disabled={busy} />
+                    <TextButton label="Delete" onPress={() => onDelete(card)} disabled={busy} />
+                  </View>
+                  {card.needsConnection && card.inbox ? <Text style={styles.message}>{needsConnection}</Text> : null}
+                  {card.error ? <Text style={styles.error}>{card.error}</Text> : null}
+                  <View style={styles.toolbarActions}>
+                    {(card.inbox ? card.columns : (card.columns || []).map((column, index) => [index, column])).map((entry) => {
+                      const column = card.inbox ? entry[0] : entry[0];
+                      const label = card.inbox ? entry[1] : entry[1];
+                      return (
+                        <TextButton
+                          key={String(column)}
+                          label={`${label}${sortMark(card.sort, column)}`}
+                          onPress={() => onSort(card, column)}
+                          disabled={busy}
+                        />
+                      );
+                    })}
+                  </View>
+                  {card.inbox
+                    ? card.rows.map((row) => (
+                        <View key={`${card.foldKey}-${row.id}`} style={styles.issue}>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => onOpenIssue(row.id)}
+                          >
+                            <Text style={styles.issueKey}>
+                              {row.key || "New"}
+                              {row.typeLabel ? ` · ${row.typeLabel}` : ""}
+                              {row.priorityLabel ? ` · ${row.priorityLabel}` : ""}
+                            </Text>
+                            <Text style={styles.issueTitle}>{row.title}</Text>
+                            <Text style={styles.issueStatus}>
+                              {[row.projectKey, row.startOn, card.extra === "due" ? row.dueOn : "", card.extra === "sprint" ? row.sprintName : "", card.extra === "occurrence" ? row.occurrenceOn : "", card.extra === "completed" ? row.completedOn : ""]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </Text>
+                            {row.blockers ? (
+                              <Text style={styles.issueStatus}>Blocked by {row.blockers}</Text>
+                            ) : null}
+                            {row.pending ? <Text style={styles.pending}>{NOT_ON_SERVER}</Text> : null}
+                          </Pressable>
+                          <TextButton
+                            label={row.statusLabel}
+                            onPress={() => setOpenStatus(openStatus === `${card.foldKey}-${row.id}` ? null : `${card.foldKey}-${row.id}`)}
+                            disabled={busy}
+                          />
+                          {openStatus === `${card.foldKey}-${row.id}`
+                            ? STATUS_OPTIONS.map((option) => (
+                                <Choice
+                                  key={option.id}
+                                  selected={row.status === option.id}
+                                  title={option.title}
+                                  onPress={() => {
+                                    setOpenStatus(null);
+                                    if (option.id !== row.status) {
+                                      onStatus(row.id, option.id);
+                                    }
+                                  }}
+                                />
+                              ))
+                            : null}
+                        </View>
+                      ))
+                    : card.rows.map((row, rowIndex) => (
+                        <View key={`${card.foldKey}-sql-${rowIndex}`} style={styles.issue}>
+                          <Text style={styles.issueTitle}>
+                            {(card.columns || []).map((column, index) => `${column}: ${row[index] == null ? "" : String(row[index])}`).join(" · ")}
+                          </Text>
+                        </View>
+                      ))}
+                  {card.inbox && !card.rows.length ? <Text style={styles.message}>No rows.</Text> : null}
+                  {!card.inbox && !card.error && !card.rows.length ? <Text style={styles.message}>No rows.</Text> : null}
+                  {card.omitted ? <Text style={styles.message}>Some rows are hidden.</Text> : null}
+                  {card.truncated ? <Text style={styles.message}>The listing was cut to the row limit.</Text> : null}
+                </View>
+              )}
+            </View>
+          ))
+        : null}
     </ScrollView>
   );
 }

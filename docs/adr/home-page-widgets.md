@@ -38,7 +38,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 
 * A second JSON call that accepts SQL text.
 * Extra widget types beyond the inbox lists and SQL Query Table.
-* A phone-app widget screen.
+* A separate phone-only widget store. The phone app uses the same per-user widgets.
 * Letting one person read another person's widgets, including through the query call.
 * An Owner screen that dumps every person's saved SQL.
 * Storing fold state on the user row. Collapse stays a `keel_inbox` cookie.
@@ -46,7 +46,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 ### Deliverables
 
 * This record.
-* The table, the widget API, the Home widget grid, the default inbox widgets, and the SQL Query Table.
+* The table, the widget API, the Home widget grid, the default inbox widgets, the SQL Query Table, and the phone Home widget screen.
 
 ## Technical Requirements
 
@@ -66,6 +66,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 * **Must** let a person sort an inbox widget by its visible columns. The headings **Must** keep the table header style.
 * **Must** keep every widget on the layout visible, including an inbox widget with no rows.
 * **Must** keep Home usable without JavaScript: Add, Edit, Refresh, Delete, Up, Down, resize, fold, and status Move are forms.
+* **Must** show the same widget list on the phone Home screen: default inbox widgets, SQL Query Table widgets, fold, sort, add, edit, refresh, reorder, resize, and delete. The phone **Must** read and write those widgets through `/api/v1/widgets`. When the phone cannot reach the server it **Must** show the saved widget list and inbox rows.
 * **May** drag to reorder and auto-refresh after the widget script has run.
 * **Must Not** store query result rows on the widget.
 * **Must Not** write SQL text to the Log tracker.

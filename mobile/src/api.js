@@ -232,6 +232,26 @@ async function loadProfile(origin, token) {
   return read(origin, token, "/api/v1/profile");
 }
 
+async function loadWidgets(origin, token) {
+  return read(origin, token, "/api/v1/widgets");
+}
+
+async function canRunQuery(origin, token) {
+  try {
+    await read(origin, token, "/api/v1/query/schema");
+    return true;
+  } catch (error) {
+    if (error.status === 401) {
+      throw error;
+    }
+    return false;
+  }
+}
+
+async function runQuery(origin, token, sql) {
+  return send(origin, token, "POST", "/api/v1/query", { sql });
+}
+
 async function loadBoards(origin, token, projects) {
   return Promise.all(
     (projects || []).map(async (project) => {
@@ -424,6 +444,9 @@ module.exports = {
   loadIssue,
   loadIssueDetail,
   loadProfile,
+  loadWidgets,
+  canRunQuery,
+  runQuery,
   loadProjectSprints,
   loadSnapshots,
   loadWork,
