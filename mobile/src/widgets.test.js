@@ -7,10 +7,8 @@ const {
   foldId,
   homeCards,
   missingInbox,
-  movedIds,
   nextSort,
   parseWidgets,
-  resizedLayout,
   sortInboxRows,
 } = require("./widgets");
 
@@ -73,14 +71,6 @@ test("inbox rows sort by the chosen column and reverse on the next tap", () => {
   assert.deepEqual(sortInboxRows(rows, { column: "title", direction: "desc" }).map((row) => row.title), ["Beta", "Alpha"]);
   assert.deepEqual(nextSort({ column: "title", direction: "asc" }, "title"), { column: "title", direction: "desc" });
   assert.deepEqual(nextSort({ column: "title", direction: "desc" }, "title"), { column: "title", direction: "asc" });
-});
-
-test("up and down swap widget ids and resize toggles a span", () => {
-  const widgets = [widget({ id: 3 }), widget({ id: 8, widget_type: "blocked", title: "Blocked" })];
-  assert.deepEqual(movedIds(widgets, 8, "up"), [8, 3]);
-  assert.deepEqual(movedIds(widgets, 3, "up"), [3, 8]);
-  assert.deepEqual(resizedLayout({ width: 2, height: 1 }, "width"), { width: 1, height: 1 });
-  assert.deepEqual(resizedLayout({ width: 2, height: 1 }, "height"), { width: 2, height: 2 });
 });
 
 test("a SQL widget uses the saved fold key and cached rows", () => {

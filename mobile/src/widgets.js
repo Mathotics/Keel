@@ -262,33 +262,6 @@ function sortSqlRows(rows, sort) {
   });
 }
 
-function movedIds(widgets, id, direction) {
-  const ids = (widgets || []).map((widget) => widget.id);
-  const index = ids.indexOf(id);
-  const neighbour = direction === "up" ? index - 1 : direction === "down" ? index + 1 : -1;
-  if (index < 0 || neighbour < 0 || neighbour >= ids.length) {
-    return ids;
-  }
-  const next = ids.slice();
-  const held = next[index];
-  next[index] = next[neighbour];
-  next[neighbour] = held;
-  return next;
-}
-
-function resizedLayout(layout, field) {
-  const current = layout && typeof layout === "object" ? layout : { width: 1, height: 1 };
-  const width = current.width === 2 ? 2 : 1;
-  const height = current.height === 2 ? 2 : 1;
-  if (field === "width") {
-    return { width: width === 1 ? 2 : 1, height };
-  }
-  if (field === "height") {
-    return { width, height: height === 1 ? 2 : 1 };
-  }
-  return { width, height };
-}
-
 function limitedRows(result, rowLimit) {
   const rows = result && Array.isArray(result.rows) ? result.rows : [];
   if (rowLimit == null) {
@@ -364,12 +337,10 @@ module.exports = {
   foldStoreKey,
   homeCards,
   missingInbox,
-  movedIds,
   nextSort,
   parseFolded,
   parseSqlCache,
   parseWidgets,
-  resizedLayout,
   sortColumns,
   sortInboxRows,
   sortSqlRows,

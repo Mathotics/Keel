@@ -33,7 +33,7 @@ import { ganttView, focusForView as ganttFocusForView, moveFocus as ganttMoveFoc
 import { linkMap } from "./src/linkmap";
 import { wbsView } from "./src/wbs";
 import { inboxView } from "./src/inbox";
-import { NO_WIDGETS, QUERY_DENIED, SQL_TABLE, defaultWidgets, foldId, foldStoreKey, homeCards, missingInbox, movedIds, nextSort, parseFolded, parseSqlCache, parseWidgets, resizedLayout, sqlCacheKey, widgetsKey } from "./src/widgets";
+import { NO_WIDGETS, QUERY_DENIED, SQL_TABLE, defaultWidgets, foldStoreKey, homeCards, missingInbox, nextSort, parseFolded, parseSqlCache, parseWidgets, sqlCacheKey, widgetsKey } from "./src/widgets";
 import { findView } from "./src/find";
 import { blankFilter, filterMenus, labelOptions, peopleOptions, projectOptions, sprintOptions, toggleChoice } from "./src/filters";
 import { BASES, DELETE_BODY, DELETE_TITLE, DELETED, FREQS, MONTHS, PRIORITIES, SCOPES, SPAWNS, WEEKDAYS, blankItem, blankRecipe, childTypeOf, parentChoices, prepareRecipe, recipeFromSeries, seriesView } from "./src/series";
@@ -3777,46 +3777,6 @@ export default function App() {
               [card.foldKey]: nextSort(current[card.foldKey], column),
             }));
           }}
-          onMove={async (card, direction) => {
-            if (!card.widget.id) {
-              setWorkError("This widget needs a connection.");
-              return;
-            }
-            try {
-              const widgets = await send(account.origin, account.token, "PUT", "/api/v1/widgets/order", {
-                ids: movedIds(homeWidgets || [], card.widget.id, direction),
-              });
-              await rememberWidgets(account.userId, widgets || []);
-            } catch (err) {
-              if (err.status === 401) {
-                await clearAccount();
-                setTone("error");
-                setMessage("Sign in.");
-                return;
-              }
-              setWorkError(err.message || FAILED);
-            }
-          }}
-          onResize={async (card, field) => {
-            if (!card.widget.id) {
-              setWorkError("This widget needs a connection.");
-              return;
-            }
-            try {
-              await send(account.origin, account.token, "PATCH", `/api/v1/widgets/${card.widget.id}`, {
-                layout: resizedLayout(card.widget.layout, field),
-              });
-              await refreshWidgets(account);
-            } catch (err) {
-              if (err.status === 401) {
-                await clearAccount();
-                setTone("error");
-                setMessage("Sign in.");
-                return;
-              }
-              setWorkError(err.message || FAILED);
-            }
-          }}
           onDelete={async (card) => {
             if (!card.widget.id) {
               setWorkError("This widget needs a connection.");
@@ -7239,8 +7199,6 @@ function Home({
   onForm,
   onFold,
   onSort,
-  onMove,
-  onResize,
   onDelete,
   onSaveWidget,
   onRefreshWidget,
@@ -7320,18 +7278,6 @@ function Home({
               {card.collapsed ? null : (
                 <View>
                   <View style={styles.toolbarActions}>
-                    <TextButton label="Up" onPress={() => onMove(card, "up")} disabled={busy} />
-                    <TextButton label="Down" onPress={() => onMove(card, "down")} disabled={busy} />
-                    <TextButton
-                      label={card.widget.layout && card.widget.layout.width === 1 ? "Widen" : "Narrow"}
-                      onPress={() => onResize(card, "width")}
-                      disabled={busy}
-                    />
-                    <TextButton
-                      label={card.widget.layout && card.widget.layout.height === 1 ? "Taller" : "Shorter"}
-                      onPress={() => onResize(card, "height")}
-                      disabled={busy}
-                    />
                     <TextButton
                       label="Edit"
                       onPress={() => onForm({

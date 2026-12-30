@@ -4524,6 +4524,14 @@ html:not([data-keel-js="on"]) .keel-query__editor textarea {
   margin: 0;
 }
 
+[data-keel-widgets] .keel-widget__move {
+  display: none;
+}
+
+[data-keel-widgets] [data-keel-widget-handle] {
+  cursor: grab;
+}
+
 .keel-widget__tools .keel-button {
   font: inherit;
   font-size: var(--keel-control-font-size);

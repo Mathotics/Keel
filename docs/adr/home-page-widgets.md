@@ -39,6 +39,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 * A second JSON call that accepts SQL text.
 * Extra widget types beyond the inbox lists and SQL Query Table.
 * A separate phone-only widget store. The phone app uses the same per-user widgets.
+* Reordering or resizing widgets on the phone. Those controls stay on the website.
 * Letting one person read another person's widgets, including through the query call.
 * An Owner screen that dumps every person's saved SQL.
 * Storing fold state on the user row. Collapse stays a `keel_inbox` cookie.
@@ -66,8 +67,8 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 * **Must** let a person sort an inbox widget by its visible columns. The headings **Must** keep the table header style.
 * **Must** keep every widget on the layout visible, including an inbox widget with no rows.
 * **Must** keep Home usable without JavaScript: Add, Edit, Refresh, Delete, Up, Down, resize, fold, and status Move are forms.
-* **Must** show the same widget list on the phone Home screen: default inbox widgets, SQL Query Table widgets, fold, sort, add, edit, refresh, reorder, resize, and delete. The phone **Must** read and write those widgets through `/api/v1/widgets`. When the phone cannot reach the server it **Must** show the saved widget list and inbox rows.
-* **May** drag to reorder and auto-refresh after the widget script has run.
+* **Must** show the same widget list on the phone Home screen: default inbox widgets, SQL Query Table widgets, fold, sort, add, edit, refresh, and delete. The phone **Must** read and write those widgets through `/api/v1/widgets`. When the phone cannot reach the server it **Must** show the saved widget list and inbox rows. The phone **Must Not** offer Up, Down, or resize controls.
+* **May** drag to reorder and auto-refresh after the widget script has run. Up and Down **May** hide after that script has run, the same way the top-bar Up and Down hide after `nav.js`. Resize stays visible.
 * **Must Not** store query result rows on the widget.
 * **Must Not** write SQL text to the Log tracker.
 * **Must Not** use the `keel_home` cookie for Home layout.
@@ -82,7 +83,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 
 ### Technical Stack and Architecture
 
-`user_widgets` lives in SQLite with the rest of Keel. `keel.services.widgets` owns CRUD, seeds the inbox defaults, and encrypts SQL through `keel.services.widget_crypto`. JSON routes sit under `/api/v1/widgets`. Home form posts sit under `/web/widgets`. `GET /` seeds defaults if needed, loads the signed-in person's widgets, fills inbox cards from the personal inbox, decrypts each SQL command, and runs it through the query service so the no-JavaScript page still shows rows. `assets/js/widgets.js` refreshes a SQL card by reading the widget and posting `{sql}` to `/api/v1/query`. Layout is `position` plus a small JSON size. The query snapshot copies only the caller's `user_widgets` rows and drops `sql_encrypted`. Fold still posts to `/web/inbox`.
+`user_widgets` lives in SQLite with the rest of Keel. `keel.services.widgets` owns CRUD, seeds the inbox defaults, and encrypts SQL through `keel.services.widget_crypto`. JSON routes sit under `/api/v1/widgets`. Home form posts sit under `/web/widgets`. `GET /` seeds defaults if needed, loads the signed-in person's widgets, fills inbox cards from the personal inbox, decrypts each SQL command, and runs it through the query service so the no-JavaScript page still shows rows. `assets/js/widgets.js` refreshes a SQL card by reading the widget and posting `{sql}` to `/api/v1/query`. After that script has run, CSS hides the Up and Down forms and a heading drag posts the new order. Layout is `position` plus a small JSON size. The query snapshot copies only the caller's `user_widgets` rows and drops `sql_encrypted`. Fold still posts to `/web/inbox`.
 
 ### UML Diagrams
 

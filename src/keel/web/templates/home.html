@@ -85,7 +85,7 @@
 
       {% macro widget_tools(widget, inbox) %}
       <div class="keel-widget__tools">
-        <form method="post" action="/web/widgets/{{ widget.id }}/move">
+        <form class="keel-widget__move" method="post" action="/web/widgets/{{ widget.id }}/move">
           {% include "_csrf.html" %}
           <button class="keel-button" name="direction" value="up">Up</button>
           <button class="keel-button" name="direction" value="down">Down</button>

@@ -13,6 +13,11 @@ def test_home_shows_add_widget_and_default_inbox_widgets(client: TestClient) -> 
     assert "Assigned to me" in page.text
     assert "No widgets yet." not in page.text
     assert "Create a project" in page.text
+    assert "keel-widget__move" in page.text
+    assert 'name="direction" value="up"' in page.text
+    assert 'name="direction" value="down"' in page.text
+    assert ">Narrow<" in page.text or ">Widen<" in page.text
+    assert 'src="/assets/js/widgets.js"' in page.text
 
 
 def test_home_can_add_refresh_and_delete_a_sql_widget(client: TestClient) -> None:

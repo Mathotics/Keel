@@ -1,5 +1,6 @@
 // Home widgets: refresh through the existing query call, sort a table, drag to
-// reorder, and auto-refresh. Forms stay in the markup when this script does not run.
+// reorder, and auto-refresh. Up and Down stay in the markup and hide after this
+// script has run. Other forms stay when this script does not run.
 (() => {
   const root = document.querySelector("[data-keel-widgets]");
   if (!(root instanceof HTMLElement)) {
