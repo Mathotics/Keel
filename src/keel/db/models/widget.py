@@ -10,12 +10,26 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from keel.db.base import Base
 from keel.db.models.user import utc_now
-from keel.domain.widget import MAX_TITLE_LENGTH
+from keel.domain.widget import INBOX_WIDGET_TYPES, MAX_TITLE_LENGTH, WIDGET_SQL_TABLE
+
+_TYPE_LIST = ", ".join(f"'{kind}'" for kind in (WIDGET_SQL_TABLE, *INBOX_WIDGET_TYPES))
+
+
+class HomeWidgetSeed(Base):
+    """Marks that a person's default inbox widgets have been written once."""
+
+    __tablename__ = "home_widget_seeds"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
 
 
 class UserWidget(Base):
@@ -24,10 +38,17 @@ class UserWidget(Base):
     __tablename__ = "user_widgets"
     __table_args__ = (
         CheckConstraint(
-            "widget_type in ('sql_table')",
+            f"widget_type in ({_TYPE_LIST})",
             name="ck_user_widgets_type",
         ),
         Index("ix_user_widgets_user_position", "user_id", "position"),
+        Index(
+            "uq_user_widgets_inbox_type",
+            "user_id",
+            "widget_type",
+            unique=True,
+            sqlite_where=text("widget_type != 'sql_table'"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

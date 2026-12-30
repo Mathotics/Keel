@@ -11,29 +11,36 @@
       {% if error %}
       <p class="keel-error" role="alert">{{ error }}</p>
       {% endif %}
+      {% if not has_projects %}
+      <p class="keel-lede"><a href="/projects">Create a project</a> to get started.</p>
+      {% endif %}
 
-      {% if inbox.empty %}
-      <p class="keel-lede">Nothing assigned to you right now.{% if not has_projects %} <a href="/projects">Create a project</a> to get started.{% endif %}</p>
-      {% elif not home_panels %}
-      <p class="keel-lede">Every home panel is hidden.</p>
-      {% else %}
+      {% macro sort_header(sorts, column, label) %}
+      <th{% if sorts and sorts[column].aria != "none" %} aria-sort="{{ sorts[column].aria }}"{% endif %}>
+        {% if sorts %}
+        <a class="keel-table__sort" href="{{ sorts[column].href }}">{{ label }}</a>
+        {% else %}
+        {{ label }}
+        {% endif %}
+      </th>
+      {% endmacro %}
 
-      {% macro inbox_rows(section, rows, extra) %}
+      {% macro inbox_rows(section, rows, extra, sorts) %}
       <div class="keel-table-scroll">
       <table class="keel-table">
         <thead>
           <tr>
-            <th>Key</th>
-            <th>Type</th>
-            <th>Priority</th>
-            <th>Title</th>
-            <th>Project</th>
-            <th>Start</th>
-            {% if extra == "due" %}<th>Due</th>{% endif %}
-            {% if extra == "sprint" %}<th>Sprint</th>{% endif %}
-            {% if extra == "occurrence" %}<th>Occurrence</th>{% endif %}
-            {% if extra == "completed" %}<th>Completed</th>{% endif %}
-            <th>Status</th>
+            {{ sort_header(sorts, "key", "Key") }}
+            {{ sort_header(sorts, "type", "Type") }}
+            {{ sort_header(sorts, "priority", "Priority") }}
+            {{ sort_header(sorts, "title", "Title") }}
+            {{ sort_header(sorts, "project", "Project") }}
+            {{ sort_header(sorts, "start", "Start") }}
+            {% if extra == "due" %}{{ sort_header(sorts, "due", "Due") }}{% endif %}
+            {% if extra == "sprint" %}{{ sort_header(sorts, "sprint", "Sprint") }}{% endif %}
+            {% if extra == "occurrence" %}{{ sort_header(sorts, "occurrence", "Occurrence") }}{% endif %}
+            {% if extra == "completed" %}{{ sort_header(sorts, "completed", "Completed") }}{% endif %}
+            {{ sort_header(sorts, "status", "Status") }}
           </tr>
         </thead>
         <tbody>
@@ -68,74 +75,47 @@
               </form>
             </td>
           </tr>
+          {% else %}
+          <tr><td colspan="8">No rows.</td></tr>
           {% endfor %}
         </tbody>
       </table>
       </div>
       {% endmacro %}
 
-      {% macro inbox_section(key, title, rows, extra, section_pager) %}
-      <div class="keel-home-item" data-keel-home-item="{{ key }}">
-      <details class="keel-inbox"{% if key not in collapsed_inbox %} open{% endif %} data-keel-inbox-panel="{{ key }}">
-        <summary>
-          <h2>{{ title }}</h2>
-          <span class="keel-inbox__count">{{ section_pager.window.total }}</span>
-          <span class="keel-inbox__tools">
-            <form class="keel-inbox__move" method="post" action="/web/home/move">
-              {% include "_csrf.html" %}
-              <input type="hidden" name="item" value="{{ key }}"/>
-              <input type="hidden" name="visible" value="{{ home_visible }}"/>
-              <input type="hidden" name="next" value="/"/>
-              <button name="direction" value="up">Up</button>
-              <button name="direction" value="down">Down</button>
-            </form>
-            <form method="post" action="/web/home/hide">
-              {% include "_csrf.html" %}
-              <input type="hidden" name="panel" value="{{ key }}"/>
-              <input type="hidden" name="next" value="/"/>
-              <button type="submit">Remove</button>
-            </form>
-            <form class="keel-inbox__fallback" method="post" action="/web/inbox">
-              {% include "_csrf.html" %}
-              <input type="hidden" name="next" value="/"/>
-              <input type="hidden" name="collapsed" value="{{ inbox_toggle(key) }}"/>
-              <button type="submit">{% if key in collapsed_inbox %}Expand{% else %}Minimize{% endif %}</button>
-            </form>
-          </span>
-        </summary>
-        {{ inbox_rows(key, rows, extra) }}
-        {% with pager=section_pager %}{% include "_pager.html" %}{% endwith %}
-      </details>
+      {% macro widget_tools(widget, inbox) %}
+      <div class="keel-widget__tools">
+        <form method="post" action="/web/widgets/{{ widget.id }}/move">
+          {% include "_csrf.html" %}
+          <button class="keel-button" name="direction" value="up">Up</button>
+          <button class="keel-button" name="direction" value="down">Down</button>
+        </form>
+        <form method="post" action="/web/widgets/{{ widget.id }}/resize">
+          {% include "_csrf.html" %}
+          <input type="hidden" name="width" value="{% if widget.layout.width == 1 %}2{% else %}1{% endif %}"/>
+          <button class="keel-button" type="submit">{% if widget.layout.width == 1 %}Widen{% else %}Narrow{% endif %}</button>
+        </form>
+        <form method="post" action="/web/widgets/{{ widget.id }}/resize">
+          {% include "_csrf.html" %}
+          <input type="hidden" name="height" value="{% if widget.layout.height == 1 %}2{% else %}1{% endif %}"/>
+          <button class="keel-button" type="submit">{% if widget.layout.height == 1 %}Taller{% else %}Shorter{% endif %}</button>
+        </form>
+        <a class="keel-button" href="/?widget={{ widget.id }}">Edit</a>
+        {% if inbox %}
+        <a class="keel-button" href="/">Refresh</a>
+        {% else %}
+        <a class="keel-button" href="/" data-keel-widget-refresh="{{ widget.id }}">Refresh</a>
+        {% endif %}
+        <form method="post" action="/web/widgets/{{ widget.id }}/delete">
+          {% include "_csrf.html" %}
+          <button class="keel-button" type="submit">Delete</button>
+        </form>
       </div>
       {% endmacro %}
-
-      <div data-keel-home-root>
-      {% for key, title, rows, extra, section_pager in home_panels %}
-      {{ inbox_section(key, title, rows, extra, section_pager) }}
-      {% endfor %}
-      </div>
-
-      {% endif %}
-      {% if home_hidden %}
-      <form class="keel-form keel-home-add" method="post" action="/web/home/show">
-        {% include "_csrf.html" %}
-        <input type="hidden" name="next" value="/"/>
-        <p>
-          <label for="home-add">Add a panel</label>
-          <select id="home-add" name="panel">
-            {% for key, title in home_hidden %}
-            <option value="{{ key }}">{{ title }}</option>
-            {% endfor %}
-          </select>
-          <button type="submit">Add</button>
-        </p>
-      </form>
-      {% endif %}
 
       {% if can_add_widget or widget_cards %}
       <section class="keel-widgets" data-keel-widgets>
         <div class="keel-widgets__head">
-          <h2>Widgets</h2>
           {% if can_add_widget %}
           <a class="keel-button" href="/?widget=new" data-keel-widget-open>Add Widget</a>
           {% endif %}
@@ -145,13 +125,29 @@
           <form method="post" action="{% if widget_form.id %}/web/widgets/{{ widget_form.id }}{% else %}/web/widgets{% endif %}">
             {% include "_csrf.html" %}
             <h3>{% if widget_form.id %}Edit widget{% else %}Add Widget{% endif %}</h3>
+            {% if not widget_form.id %}
+            <p>
+              <label for="widget-type">Type</label>
+              <select id="widget-type" name="widget_type">
+                {% if widget_form.can_add_sql %}
+                <option value="sql_table"{% if widget_form.widget_type == "sql_table" %} selected{% endif %}>SQL Query Table</option>
+                {% endif %}
+                {% for key, title in widget_form.missing_inbox %}
+                <option value="{{ key }}"{% if widget_form.widget_type == key %} selected{% endif %}>{{ title }}</option>
+                {% endfor %}
+              </select>
+            </p>
+            {% else %}
+            <input type="hidden" name="widget_type" value="{{ widget_form.widget_type }}"/>
+            {% endif %}
             <p>
               <label for="widget-title">Title</label>
               <input id="widget-title" name="title" value="{{ widget_form.title }}" required maxlength="200"/>
             </p>
+            {% if not widget_form.inbox and (widget_form.id or widget_form.can_add_sql) %}
             <p>
               <label for="widget-sql">SQL</label>
-              <textarea id="widget-sql" name="sql" rows="6" required>{{ widget_form.sql }}</textarea>
+              <textarea id="widget-sql" name="sql" rows="6">{{ widget_form.sql }}</textarea>
             </p>
             <p>
               <label for="widget-row-limit">Row limit</label>
@@ -161,6 +157,7 @@
               <label for="widget-refresh">Auto-refresh seconds</label>
               <input id="widget-refresh" name="refresh_seconds" type="number" min="0" max="3600" value="{{ widget_form.refresh_seconds }}"/>
             </p>
+            {% endif %}
             <p>
               <label for="widget-width">Width</label>
               <select id="widget-width" name="width">
@@ -173,11 +170,12 @@
                 <option value="2"{% if widget_form.height == 2 %} selected{% endif %}>2</option>
               </select>
             </p>
-            <input type="hidden" name="widget_type" value="sql_table"/>
             <input type="hidden" name="widget_id" value="{{ widget_form.id }}"/>
             <p class="keel-widget-form__actions">
               <button class="keel-button" type="submit">Save</button>
+              {% if not widget_form.inbox and (widget_form.id or widget_form.can_add_sql) %}
               <button type="submit" formaction="/web/widgets/preview">Test Query</button>
+              {% endif %}
               <a href="/">Cancel</a>
             </p>
           </form>
@@ -215,67 +213,59 @@
         <div class="keel-widget-grid" data-keel-widget-grid>
           {% for card in widget_cards %}
           {% set widget = card.widget %}
-          <article class="keel-widget keel-widget--w{{ widget.layout.width }} keel-widget--h{{ widget.layout.height }}" data-keel-widget="{{ widget.id }}" data-keel-refresh="{{ widget.refresh_seconds }}" data-keel-row-limit="{{ widget.row_limit or '' }}">
-            <header class="keel-widget__head">
-              <h3 data-keel-widget-handle>{{ widget.title }}</h3>
-              <div class="keel-widget__tools">
-                <form method="post" action="/web/widgets/{{ widget.id }}/move">
-                  {% include "_csrf.html" %}
-                  <button name="direction" value="up">Up</button>
-                  <button name="direction" value="down">Down</button>
-                </form>
-                <form method="post" action="/web/widgets/{{ widget.id }}/resize">
-                  {% include "_csrf.html" %}
-                  <input type="hidden" name="width" value="{% if widget.layout.width == 1 %}2{% else %}1{% endif %}"/>
-                  <button type="submit">{% if widget.layout.width == 1 %}Widen{% else %}Narrow{% endif %}</button>
-                </form>
-                <form method="post" action="/web/widgets/{{ widget.id }}/resize">
-                  {% include "_csrf.html" %}
-                  <input type="hidden" name="height" value="{% if widget.layout.height == 1 %}2{% else %}1{% endif %}"/>
-                  <button type="submit">{% if widget.layout.height == 1 %}Taller{% else %}Shorter{% endif %}</button>
-                </form>
-                <a href="/?widget={{ widget.id }}">Edit</a>
-                <a href="/" data-keel-widget-refresh="{{ widget.id }}">Refresh</a>
-                <form method="post" action="/web/widgets/{{ widget.id }}/delete">
-                  {% include "_csrf.html" %}
-                  <button type="submit">Delete</button>
-                </form>
-              </div>
-            </header>
-            <div class="keel-widget__body" data-keel-widget-body>
-              {% if card.error %}
-              <p class="keel-error" role="alert">{{ card.error }}</p>
-              {% elif card.result %}
-              <div class="keel-table-scroll">
-                <table class="keel-table" data-keel-widget-table>
-                  <thead>
-                    <tr>
-                      {% for column in card.result.columns %}
-                      <th><button type="button" data-keel-sort="{{ loop.index0 }}">{{ column }}</button></th>
+          <article class="keel-widget keel-widget--w{{ widget.layout.width }} keel-widget--h{{ widget.layout.height }} keel-widget--fold" data-keel-widget="{{ widget.id }}" data-keel-refresh="{{ widget.refresh_seconds if not card.inbox else 0 }}" data-keel-row-limit="{{ widget.row_limit or '' }}">
+            <details class="keel-inbox"{% if not card.collapsed %} open{% endif %} data-keel-inbox-panel="{{ card.fold_key }}">
+              <summary data-keel-widget-handle>
+                <h2>{{ widget.title }}</h2>
+                <span class="keel-inbox__count">{{ card.count }}</span>
+                <span class="keel-inbox__tools">
+                  <form class="keel-inbox__fallback" method="post" action="/web/inbox">
+                    {% include "_csrf.html" %}
+                    <input type="hidden" name="next" value="/"/>
+                    <input type="hidden" name="collapsed" value="{{ inbox_toggle(card.fold_key) }}"/>
+                    <button type="submit">{% if card.collapsed %}Expand{% else %}Minimize{% endif %}</button>
+                  </form>
+                </span>
+              </summary>
+              {{ widget_tools(widget, card.inbox) }}
+              <div class="keel-widget__body" data-keel-widget-body>
+                {% if card.inbox %}
+                {{ inbox_rows(widget.widget_type, card.inbox_rows, card.extra, card.sorts) }}
+                {% with pager=card.pager %}{% include "_pager.html" %}{% endwith %}
+                {% elif card.error %}
+                <p class="keel-error" role="alert">{{ card.error }}</p>
+                {% elif card.result %}
+                <div class="keel-table-scroll">
+                  <table class="keel-table" data-keel-widget-table>
+                    <thead>
+                      <tr>
+                        {% for column in card.result.columns %}
+                        <th><button type="button" class="keel-table__sort" data-keel-sort="{{ loop.index0 }}">{{ column }}</button></th>
+                        {% endfor %}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for row in card.rows %}
+                      <tr>
+                        {% for cell in row %}
+                        <td>{{ "" if cell is none else cell }}</td>
+                        {% endfor %}
+                      </tr>
+                      {% else %}
+                      <tr><td colspan="{{ card.result.columns|length }}">No rows.</td></tr>
                       {% endfor %}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for row in card.rows %}
-                    <tr>
-                      {% for cell in row %}
-                      <td>{{ "" if cell is none else cell }}</td>
-                      {% endfor %}
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="{{ card.result.columns|length }}">No rows.</td></tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
+                {% if card.result.omitted %}
+                <p class="keel-note">Some rows are hidden.</p>
+                {% endif %}
+                {% if card.result.truncated or (widget.row_limit and card.result.rows|length > widget.row_limit) %}
+                <p class="keel-note">The listing was cut to the row limit.</p>
+                {% endif %}
+                {% endif %}
               </div>
-              {% if card.result.omitted %}
-              <p class="keel-note">Some rows are hidden.</p>
-              {% endif %}
-              {% if card.result.truncated or (widget.row_limit and card.result.rows|length > widget.row_limit) %}
-              <p class="keel-note">The listing was cut to the row limit.</p>
-              {% endif %}
-              {% endif %}
-            </div>
+            </details>
           </article>
           {% endfor %}
         </div>

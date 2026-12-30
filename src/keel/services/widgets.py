@@ -10,9 +10,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from keel.db.models.user import utc_now
-from keel.db.models.widget import UserWidget
+from keel.db.models.widget import HomeWidgetSeed, UserWidget
 from keel.domain.errors import InvalidWidgetError, NotFoundError, PermissionDeniedError
 from keel.domain.widget import (
+    DEFAULT_INBOX_LAYOUT,
+    INBOX_WIDGET_TITLES,
+    INBOX_WIDGET_TYPES,
     WIDGET_SQL_TABLE,
     clean_layout,
     clean_refresh_seconds,
@@ -22,6 +25,7 @@ from keel.domain.widget import (
     clean_widget_type,
     configuration_payload,
     dump_json,
+    is_inbox_widget,
     parse_configuration,
     parse_layout,
 )
@@ -44,11 +48,49 @@ class WidgetView:
     updated_at: datetime
 
 
+def ensure_default_widgets(session: Session, user_id: int) -> None:
+    """Write the ten inbox widgets once. A later delete-all stays empty."""
+    if session.get(HomeWidgetSeed, user_id) is not None:
+        return
+    existing = list(
+        session.scalars(
+            select(UserWidget)
+            .where(UserWidget.user_id == user_id)
+            .order_by(UserWidget.position, UserWidget.id),
+        ).all(),
+    )
+    owned_types = {row.widget_type for row in existing}
+    shift = len(INBOX_WIDGET_TYPES)
+    for row in existing:
+        row.position += shift
+    now = utc_now()
+    for index, widget_type in enumerate(INBOX_WIDGET_TYPES):
+        if widget_type in owned_types:
+            continue
+        session.add(
+            UserWidget(
+                user_id=user_id,
+                widget_type=widget_type,
+                title=INBOX_WIDGET_TITLES[widget_type],
+                sql_encrypted="",
+                configuration="{}",
+                position=index,
+                layout=dump_json(DEFAULT_INBOX_LAYOUT),
+                created_at=now,
+                updated_at=now,
+            ),
+        )
+    session.add(HomeWidgetSeed(user_id=user_id))
+    session.flush()
+    _resequence(session, user_id)
+
+
 def list_widgets(
     session: Session,
     user_id: int,
     settings: KeelSettings,
 ) -> list[WidgetView]:
+    ensure_default_widgets(session, user_id)
     rows = session.scalars(
         select(UserWidget)
         .where(UserWidget.user_id == user_id)
@@ -66,6 +108,21 @@ def get_widget(
     return _view(_owned(session, user_id, widget_id), settings)
 
 
+def missing_inbox_types(session: Session, user_id: int) -> list[tuple[str, str]]:
+    ensure_default_widgets(session, user_id)
+    owned = {
+        row.widget_type
+        for row in session.scalars(
+            select(UserWidget).where(UserWidget.user_id == user_id),
+        ).all()
+    }
+    return [
+        (key, INBOX_WIDGET_TITLES[key])
+        for key in INBOX_WIDGET_TYPES
+        if key not in owned
+    ]
+
+
 def create_widget(
     session: Session,
     access: Access,
@@ -73,27 +130,38 @@ def create_widget(
     *,
     widget_type: str,
     title: str,
-    sql: str,
+    sql: str = "",
     row_limit: int | None = None,
     refresh_seconds: int = 0,
     layout: dict[str, Any] | None = None,
 ) -> WidgetView:
     user_id = _require_user(access)
-    _require_query(access)
+    ensure_default_widgets(session, user_id)
     try:
         kind = clean_widget_type(widget_type)
-        cleaned_title = clean_title(title)
-        cleaned_sql = clean_sql(sql)
-        cleaned_limit = clean_row_limit(row_limit)
-        cleaned_refresh = clean_refresh_seconds(refresh_seconds)
-        cleaned_layout = clean_layout(layout)
+        if is_inbox_widget(kind):
+            cleaned_title = clean_title(title or INBOX_WIDGET_TITLES[kind])
+            cleaned_sql = ""
+            cleaned_limit = None
+            cleaned_refresh = 0
+            cleaned_layout = clean_layout(layout or DEFAULT_INBOX_LAYOUT)
+            _refuse_duplicate_inbox(session, user_id, kind)
+        else:
+            _require_query(access)
+            cleaned_title = clean_title(title)
+            cleaned_sql = clean_sql(sql)
+            cleaned_limit = clean_row_limit(row_limit)
+            cleaned_refresh = clean_refresh_seconds(refresh_seconds)
+            cleaned_layout = clean_layout(layout)
     except ValueError as exc:
         raise InvalidWidgetError(_invalid_message(str(exc))) from exc
     widget = UserWidget(
         user_id=user_id,
         widget_type=kind,
         title=cleaned_title,
-        sql_encrypted=encrypt_sql(settings, cleaned_sql),
+        sql_encrypted=(
+            encrypt_sql(settings, cleaned_sql) if kind == WIDGET_SQL_TABLE else ""
+        ),
         configuration=dump_json(
             configuration_payload(
                 row_limit=cleaned_limit,
@@ -128,16 +196,19 @@ def update_widget(
     try:
         if title is not None:
             widget.title = clean_title(title)
-        if sql is not None:
-            widget.sql_encrypted = encrypt_sql(settings, clean_sql(sql))
-        config = parse_configuration(widget.configuration)
-        if row_limit is not ...:
-            if row_limit is not None and not isinstance(row_limit, int):
-                raise ValueError("row_limit")
-            config["row_limit"] = clean_row_limit(row_limit)
-        if refresh_seconds is not None:
-            config["refresh_seconds"] = clean_refresh_seconds(refresh_seconds)
-        widget.configuration = dump_json(config)
+        if widget.widget_type == WIDGET_SQL_TABLE:
+            if sql is not None:
+                widget.sql_encrypted = encrypt_sql(settings, clean_sql(sql))
+            config = parse_configuration(widget.configuration)
+            if row_limit is not ...:
+                if row_limit is not None and not isinstance(row_limit, int):
+                    raise ValueError("row_limit")
+                config["row_limit"] = clean_row_limit(row_limit)
+            if refresh_seconds is not None:
+                config["refresh_seconds"] = clean_refresh_seconds(refresh_seconds)
+            widget.configuration = dump_json(config)
+        elif sql:
+            raise ValueError("sql")
         if layout is not None:
             widget.layout = dump_json(clean_layout(layout))
         if position is not None:
@@ -164,6 +235,7 @@ def reorder_widgets(
     ids: list[int],
     settings: KeelSettings,
 ) -> list[WidgetView]:
+    ensure_default_widgets(session, user_id)
     rows = list(
         session.scalars(
             select(UserWidget)
@@ -236,11 +308,14 @@ def _owned(session: Session, user_id: int, widget_id: int) -> UserWidget:
 def _view(widget: UserWidget, settings: KeelSettings) -> WidgetView:
     config = parse_configuration(widget.configuration)
     refresh = config["refresh_seconds"]
+    sql = ""
+    if widget.widget_type == WIDGET_SQL_TABLE:
+        sql = decrypt_sql(settings, widget.sql_encrypted)
     return WidgetView(
         id=widget.id,
         widget_type=widget.widget_type,
         title=widget.title,
-        sql=decrypt_sql(settings, widget.sql_encrypted),
+        sql=sql,
         row_limit=config["row_limit"],
         refresh_seconds=0 if refresh is None else refresh,
         position=widget.position,
@@ -268,6 +343,17 @@ def _resequence(session: Session, user_id: int) -> None:
     for index, row in enumerate(rows):
         row.position = index
     session.flush()
+
+
+def _refuse_duplicate_inbox(session: Session, user_id: int, widget_type: str) -> None:
+    existing = session.scalar(
+        select(UserWidget.id).where(
+            UserWidget.user_id == user_id,
+            UserWidget.widget_type == widget_type,
+        ),
+    )
+    if existing is not None:
+        raise InvalidWidgetError("That inbox widget is already on the home page.")
 
 
 def _require_user(access: Access) -> int:

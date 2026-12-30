@@ -46,6 +46,7 @@
       const th = document.createElement("th");
       const button = document.createElement("button");
       button.type = "button";
+      button.className = "keel-table__sort";
       button.dataset.keelSort = String(index);
       button.textContent = column;
       th.appendChild(button);
@@ -161,6 +162,13 @@
       return descending ? b.localeCompare(a, undefined, { numeric: true }) : a.localeCompare(b, undefined, { numeric: true });
     });
     sort.setAttribute("data-keel-sort-dir", descending ? "desc" : "asc");
+    const header = sort.closest("th");
+    if (header instanceof HTMLElement) {
+      table.querySelectorAll("th[aria-sort]").forEach((cell) => {
+        cell.removeAttribute("aria-sort");
+      });
+      header.setAttribute("aria-sort", descending ? "descending" : "ascending");
+    }
     rows.forEach((row) => tbody.appendChild(row));
   });
 

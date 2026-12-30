@@ -27,7 +27,7 @@ from keel.db.models.request_log import RequestLog
 from keel.db.models.series import Series, SeriesItem, SeriesSkip
 from keel.db.models.sprint import Sprint
 from keel.db.models.user import User
-from keel.db.models.widget import UserWidget
+from keel.db.models.widget import HomeWidgetSeed, UserWidget
 
 __all__ = [
     "ApiToken",
@@ -67,6 +67,7 @@ __all__ = [
     "SeriesSkip",
     "Sprint",
     "User",
+    "HomeWidgetSeed",
     "UserWidget",
 ]
 

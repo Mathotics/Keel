@@ -10,7 +10,24 @@ import json
 from typing import Any
 
 WIDGET_SQL_TABLE = "sql_table"
-WIDGET_TYPES: frozenset[str] = frozenset({WIDGET_SQL_TABLE})
+INBOX_WIDGETS: tuple[tuple[str, str, str | None], ...] = (
+    ("now", "Now", "due"),
+    ("due", "Due or overdue", "due"),
+    ("week", "Due this week", "due"),
+    ("month", "Due this month", "due"),
+    ("starting", "Starting or started", None),
+    ("assigned", "Assigned to me", None),
+    ("blocked", "Blocked", None),
+    ("sprint", "In the active sprint", "sprint"),
+    ("waiting", "Waiting this cycle", "occurrence"),
+    ("completed", "Completed today", "completed"),
+)
+INBOX_WIDGET_TYPES: tuple[str, ...] = tuple(
+    key for key, _title, _extra in INBOX_WIDGETS
+)
+INBOX_WIDGET_TITLES = {key: title for key, title, _extra in INBOX_WIDGETS}
+INBOX_WIDGET_EXTRAS = {key: extra for key, _title, extra in INBOX_WIDGETS}
+WIDGET_TYPES: frozenset[str] = frozenset({WIDGET_SQL_TABLE, *INBOX_WIDGET_TYPES})
 MAX_TITLE_LENGTH = 200
 MAX_SQL_LENGTH = 20_000
 MIN_ROW_LIMIT = 1
@@ -20,6 +37,11 @@ MAX_REFRESH_SECONDS = 3600
 MIN_SPAN = 1
 MAX_SPAN = 2
 DEFAULT_LAYOUT: dict[str, int] = {"width": 1, "height": 1}
+DEFAULT_INBOX_LAYOUT: dict[str, int] = {"width": 2, "height": 1}
+
+
+def is_inbox_widget(widget_type: str) -> bool:
+    return widget_type in INBOX_WIDGET_TITLES
 
 
 def clean_title(title: str) -> str:

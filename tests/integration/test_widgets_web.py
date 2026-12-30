@@ -1,12 +1,18 @@
 from fastapi.testclient import TestClient
 
 
-def test_home_shows_add_widget_and_empty_state(client: TestClient) -> None:
+def _sql_widget(client: TestClient) -> dict[str, object]:
+    widgets = client.get("/api/v1/widgets").json()
+    return next(item for item in widgets if item["widget_type"] == "sql_table")
+
+
+def test_home_shows_add_widget_and_default_inbox_widgets(client: TestClient) -> None:
     page = client.get("/")
     assert page.status_code == 200
     assert "Add Widget" in page.text
-    assert "No widgets yet." in page.text
-    assert "Nothing assigned to you right now." in page.text
+    assert "Assigned to me" in page.text
+    assert "No widgets yet." not in page.text
+    assert "Create a project" in page.text
 
 
 def test_home_can_add_refresh_and_delete_a_sql_widget(client: TestClient) -> None:
@@ -31,7 +37,16 @@ def test_home_can_add_refresh_and_delete_a_sql_widget(client: TestClient) -> Non
     home = client.get("/")
     assert "Project keys" in home.text
     assert "KEEL" in home.text
-    widget_id = client.get("/api/v1/widgets").json()[0]["id"]
+    assert "<h2>Project keys</h2>" in home.text
+    assert "keel-table__sort" in home.text
+    widget_id = _sql_widget(client)["id"]
+    client.cookies.set("keel_inbox", f"w{widget_id}")
+    folded = client.get("/")
+    marker = f'data-keel-inbox-panel="w{widget_id}"'
+    start = folded.text.rindex("<details", 0, folded.text.index(marker))
+    opening = folded.text[start : folded.text.index(">", start)]
+    assert marker in opening
+    assert " open" not in opening
     preview = client.post(
         "/web/widgets/preview",
         data={
@@ -75,7 +90,7 @@ def test_home_can_add_refresh_and_delete_a_sql_widget(client: TestClient) -> Non
     assert deleted.status_code == 303
     after = client.get("/")
     assert "Keys" not in after.text
-    assert "No widgets yet." in after.text
+    assert "Assigned to me" in after.text
 
 
 def test_unsafe_widget_sql_shows_the_query_refusal(client: TestClient) -> None:
@@ -94,3 +109,30 @@ def test_unsafe_widget_sql_shows_the_query_refusal(client: TestClient) -> None:
     assert created.status_code == 200
     assert "Nope" in created.text
     assert "The query is not a single read-only command." in created.text
+
+
+def test_a_deleted_inbox_widget_can_be_added_back(client: TestClient) -> None:
+    widgets = client.get("/api/v1/widgets").json()
+    assigned = next(item for item in widgets if item["widget_type"] == "assigned")
+    deleted = client.post(
+        f"/web/widgets/{assigned['id']}/delete",
+        follow_redirects=False,
+    )
+    assert deleted.status_code == 303
+    missing = client.get("/")
+    assert "<h2>Assigned to me</h2>" not in missing.text
+    form = client.get("/?widget=new")
+    assert ">Assigned to me</option>" in form.text
+    restored = client.post(
+        "/web/widgets",
+        data={
+            "title": "Assigned to me",
+            "widget_type": "assigned",
+            "width": "2",
+            "height": "1",
+        },
+        follow_redirects=False,
+    )
+    assert restored.status_code == 303
+    home = client.get("/")
+    assert "<h2>Assigned to me</h2>" in home.text

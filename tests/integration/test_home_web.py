@@ -22,10 +22,9 @@ def _tester(client: TestClient) -> Json:
 def test_home_is_a_page_not_a_redirect(client: TestClient) -> None:
     response = client.get("/", follow_redirects=False)
     assert response.status_code == 200
-    assert "Nothing assigned to you right now." in response.text
     assert 'href="/projects"' in response.text
     assert "Create a project" in response.text
-    assert "Assigned to me" not in response.text
+    assert "Assigned to me" in response.text
     assert "New project" not in response.text
 
 
@@ -35,9 +34,9 @@ def test_quiet_home_with_projects_does_not_link_as_if_none_exist(
     client.post("/api/v1/projects", json={"key": "KEEL", "name": "Keel"})
     page = client.get("/")
     assert page.status_code == 200
-    assert "Nothing assigned to you right now." in page.text
     assert "Create a project" not in page.text
-    assert "Assigned to me" not in page.text
+    assert "Assigned to me" in page.text
+    assert "No rows." in page.text
 
 
 def test_home_lists_assigned_work_and_hides_unassigned(
@@ -69,8 +68,7 @@ def test_home_lists_assigned_work_and_hides_unassigned(
     assert 'data-type="story"' in page.text
     assert "keel-chip keel-type" in page.text
     assert "Unowned" not in page.text
-    assert "Nothing assigned to you right now." not in page.text
-    assert "<h2>Blocked</h2>" not in page.text
+    assert "<h2>Blocked</h2>" in page.text
 
 
 def test_the_same_issue_can_appear_in_more_than_one_section(
@@ -129,13 +127,15 @@ def test_home_lists_due_and_starting_before_assigned(client: TestClient) -> None
 
     page = client.get("/")
     headings = re.findall(r"<h2>([^<]+)</h2>", page.text)
-    assert headings[:4] == [
+    assert headings[:7] == [
         "Now",
         "Due or overdue",
+        "Due this week",
+        "Due this month",
         "Starting or started",
         "Assigned to me",
+        "Blocked",
     ]
-    assert headings[4] == "Blocked"
 
 
 def _look_ahead(day: date) -> tuple[str, str] | None:
@@ -183,12 +183,10 @@ def test_home_lists_look_ahead_due_after_due_or_overdue(client: TestClient) -> N
 
     page = client.get("/")
     headings = re.findall(r"<h2>([^<]+)</h2>", page.text)
-    assert headings[:4] == [
-        "Now",
-        "Due or overdue",
-        heading,
-        "Assigned to me",
-    ]
+    assert headings[0] == "Now"
+    assert headings[1] == "Due or overdue"
+    assert heading in headings
+    assert headings.index(heading) < headings.index("Assigned to me")
     look_ahead = page.text.split(f"<h2>{heading}</h2>", 1)[1].split("<h2>", 1)[0]
     due = page.text.split("<h2>Due or overdue</h2>", 1)[1].split("<h2>", 1)[0]
     assert "Soon" in look_ahead
@@ -450,10 +448,9 @@ def test_each_home_table_turns_its_own_pages(client: TestClient) -> None:
     assert now.count("<tr>") == 2
     assert "Issues per page" in assigned
     assert "Issues per page" in now
-    assert (
-        'href="/?now_page=1&amp;now_size=1&amp;assigned_page=2&amp;assigned_size=5"'
-        in assigned
-    )
+    assert "assigned_page=2" in assigned
+    assert "assigned_size=5" in assigned
+    assert "now_size=1" in assigned
     for count in (1, 5, 10, 20, 50, 100):
         assert f'value="{count}"' in assigned
 
@@ -472,6 +469,39 @@ def test_each_home_table_turns_its_own_pages(client: TestClient) -> None:
     assert refused.status_code == 422
 
 
+def test_an_inbox_column_sorts_the_full_list_before_paging(
+    client: TestClient,
+) -> None:
+    project = client.post(
+        "/api/v1/projects",
+        json={"key": "KEEL", "name": "Keel"},
+    ).json()
+    tester = _tester(client)
+    for title in ("Zulu", "Alpha"):
+        client.post(
+            f"/api/v1/projects/{project['id']}/issues",
+            json={
+                "type": "story",
+                "title": title,
+                "assignee_id": tester["id"],
+            },
+        )
+    unsorted = _section(client.get("/?assigned_size=1").text, "assigned")
+    assert "Zulu" in unsorted
+    page = client.get("/?assigned_sort=title&assigned_dir=asc&assigned_size=1")
+    assigned = _section(page.text, "assigned")
+    assert "Alpha" in assigned
+    assert "Zulu" not in assigned
+    assert 'aria-sort="ascending"' in assigned
+    assert "assigned_sort=title" in assigned
+    later = client.get(
+        "/?assigned_sort=title&assigned_dir=asc&assigned_size=1&assigned_page=2"
+    )
+    assigned_later = _section(later.text, "assigned")
+    assert "Zulu" in assigned_later
+    assert "Alpha" not in assigned_later
+
+
 def _section(html: str, key: str) -> str:
     marker = f'data-keel-inbox-panel="{key}"'
     start = html.index(marker)
@@ -484,8 +514,9 @@ def test_home_sections_are_open_disclosures_with_a_count(client: TestClient) -> 
     assigned = _panel(page.text, "assigned")
     assert " open" in assigned
     assert "<h2>Assigned to me</h2>" in page.text
-    assert "keel-inbox__count" in page.text
-    assert ">1<" in page.text.split("keel-inbox__count", 1)[1][:40]
+    section = _section(page.text, "assigned")
+    assert "keel-inbox__count" in section
+    assert ">1<" in section.split("keel-inbox__count", 1)[1][:40]
     assert "Minimize" in page.text
     assert 'src="/assets/js/inbox.js"' in page.text
     assert 'action="/web/inbox"' in page.text
@@ -501,8 +532,11 @@ def test_the_inbox_cookie_closes_a_section_and_keeps_the_heading(
     assert " open" not in assigned
     assert "<h2>Assigned to me</h2>" in page.text
     assert "KEEL-1" in page.text
-    assert "Expand" in page.text
-    assert "Minimize" not in page.text
+    section = _section(page.text, "assigned")
+    assert "Expand" in section
+    assert "Minimize" not in section
+    assert "keel-widget__tools" in section
+    assert ">Delete</button>" in section
 
 
 def test_minimizing_a_home_section_sets_the_cookie_and_returns(
@@ -540,9 +574,8 @@ def test_home_lists_completed_today_last(client: TestClient) -> None:
     page = client.get("/")
     headings = re.findall(r"<h2>([^<]+)</h2>", page.text)
     assert "Completed today" in headings
-    assert headings[headings.index("Completed today") + 1] == "Widgets"
-    assert "<h2>Assigned to me</h2>" not in page.text
-    assert "Nothing assigned to you right now." not in page.text
+    assert headings[-1] == "Completed today"
+    assert "<h2>Assigned to me</h2>" in page.text
     completed = page.text.split("<h2>Completed today</h2>", 1)[1]
     assert "KEEL-1" in completed
     assert "Shipped" in completed
@@ -567,7 +600,7 @@ def test_cancelled_stays_off_completed_today(client: TestClient) -> None:
     client.patch(f"/api/v1/issues/{issue['id']}", json={"status": "cancelled"})
 
     page = client.get("/")
-    assert "<h2>Completed today</h2>" not in page.text
+    assert "<h2>Completed today</h2>" in page.text
     assert "Dropped" not in page.text
 
 
@@ -612,27 +645,34 @@ def test_removing_a_home_panel_hides_it_until_it_is_added(
     client: TestClient,
 ) -> None:
     _seed_assigned(client)
+    assigned = next(
+        item
+        for item in client.get("/api/v1/widgets").json()
+        if item["widget_type"] == "assigned"
+    )
     removed = client.post(
-        "/web/home/hide",
-        data={"panel": "assigned", "next": "/"},
+        f"/web/widgets/{assigned['id']}/delete",
         follow_redirects=False,
     )
     assert removed.status_code == 303
     assert removed.headers["location"] == "/"
     page = client.get("/")
     assert "<h2>Assigned to me</h2>" not in page.text
-    assert "Every home panel is hidden." in page.text
-    assert "Add a panel" in page.text
-    assert ">Assigned to me</option>" in page.text
+    form = client.get("/?widget=new")
+    assert ">Assigned to me</option>" in form.text
     added = client.post(
-        "/web/home/show",
-        data={"panel": "assigned", "next": "/"},
+        "/web/widgets",
+        data={
+            "title": "Assigned to me",
+            "widget_type": "assigned",
+            "width": "2",
+            "height": "1",
+        },
         follow_redirects=False,
     )
     assert added.status_code == 303
     restored = client.get("/")
     assert "<h2>Assigned to me</h2>" in restored.text
-    assert "Add a panel" not in restored.text
 
 
 def test_moving_a_home_panel_up_changes_the_stack(client: TestClient) -> None:
@@ -652,21 +692,20 @@ def test_moving_a_home_panel_up_changes_the_stack(client: TestClient) -> None:
     )
     page = client.get("/")
     headings = re.findall(r"<h2>([^<]+)</h2>", page.text)
-    assert headings[:3] == ["Now", "Due or overdue", "Assigned to me"]
+    assert headings[:2] == ["Now", "Due or overdue"]
+    assigned = next(
+        item
+        for item in client.get("/api/v1/widgets").json()
+        if item["widget_type"] == "assigned"
+    )
     moved = client.post(
-        "/web/home/move",
-        data={
-            "item": "assigned",
-            "direction": "up",
-            "visible": "due,assigned",
-            "next": "/",
-        },
+        f"/web/widgets/{assigned['id']}/move",
+        data={"direction": "up"},
         follow_redirects=False,
     )
     assert moved.status_code == 303
     again = client.get("/")
-    assert re.findall(r"<h2>([^<]+)</h2>", again.text)[:3] == [
-        "Now",
-        "Assigned to me",
-        "Due or overdue",
-    ]
+    moved_headings = re.findall(r"<h2>([^<]+)</h2>", again.text)
+    assert moved_headings.index("Assigned to me") < moved_headings.index(
+        "Starting or started"
+    )

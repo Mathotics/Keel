@@ -1,11 +1,14 @@
 import pytest
 
 from keel.domain.widget import (
+    INBOX_WIDGET_TYPES,
     clean_layout,
     clean_refresh_seconds,
     clean_row_limit,
     clean_sql,
     clean_title,
+    clean_widget_type,
+    is_inbox_widget,
     parse_configuration,
     parse_layout,
 )
@@ -49,3 +52,12 @@ def test_layout_and_configuration_round_trip() -> None:
         clean_row_limit(501)
     with pytest.raises(ValueError, match="refresh"):
         clean_refresh_seconds(3601)
+
+
+def test_inbox_widget_types_are_supported() -> None:
+    assert clean_widget_type("assigned") == "assigned"
+    assert is_inbox_widget("now")
+    assert not is_inbox_widget("sql_table")
+    assert INBOX_WIDGET_TYPES[0] == "now"
+    with pytest.raises(ValueError, match="type"):
+        clean_widget_type("chart")

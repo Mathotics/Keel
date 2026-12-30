@@ -14,6 +14,8 @@
 > **Amendment.** [Due this week and due this month as separate home panels](due-this-week-and-due-this-month-home-panels.md) replaces the combined look-ahead with two sections after Due or overdue: Due this week, then Due this month.
 >
 > **Amendment.** [Now on the home inbox](now-home-panel.md) adds **Now** as the first section: unfinished assigned issues that have started, are due or overdue, or are *In Progress*.
+>
+> **Amendment.** [Home page widgets](home-page-widgets.md) turns those lists into default widgets on one Home grid. Membership and overlap stay. Empty-section hiding and the quiet empty home do not: an inbox widget with no rows stays visible.
 
 ## Background
 

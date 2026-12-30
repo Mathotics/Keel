@@ -65,6 +65,10 @@ def preview_widget(
         "refresh_seconds": _int(refresh_seconds, 0),
         "width": _int(width, 1),
         "height": _int(height, 1),
+        "widget_type": "sql_table",
+        "inbox": False,
+        "missing_inbox": [],
+        "can_add_sql": True,
     }
     try:
         limit = _optional_int(row_limit)
@@ -80,8 +84,6 @@ def preview_widget(
         has_projects=bool(loaded["has_projects"]),
         collapsed=loaded["collapsed"],
         inbox_toggle=loaded["inbox_toggle"],
-        panels=loaded["panels"],  # type: ignore[arg-type]
-        hidden=loaded["hidden"],
         preview=preview,
     )
 
@@ -126,7 +128,7 @@ def update_widget(
             _settings(request),
             widget_id,
             title=title,
-            sql=sql,
+            sql=sql or None,
             row_limit=_optional_int(row_limit),
             refresh_seconds=_int(refresh_seconds, 0),
             layout={"width": _int(width, 1), "height": _int(height, 1)},

@@ -1,7 +1,7 @@
 # Collapsible home inbox sections
 
 * **Status:** Accepted
-* **Date:** 2026-10-01
+* **Date:** 2026-12-30
 * **Updated:** 2026-10-07 — folding issue-page panels is a separate record.
 
 > **Amendment.** [Customizable home panels](customizable-home-panels.md) lets this browser remove and reorder those sections. Collapse is unchanged. The out-of-scope line below that forbids reordering or removing sections is superseded by that record.
@@ -11,6 +11,8 @@
 > **Amendment.** Sprint rows on the Kanban can be minimized and removed in this browser ([Collapsible board sprint lanes](collapsible-board-sprint-lanes.md)). Collapsing other panels on the board, on projects, or on schedules stays out of scope.
 >
 > **Amendment.** The board filter bar can be minimized in this browser ([Collapsible board filters](collapsible-board-filters.md)). Collapsing other panels on the board, on projects, or on schedules stays out of scope.
+>
+> **Amendment.** [Home page widgets](home-page-widgets.md) keeps fold on each inbox widget, including a widget with no rows. SQL Query Table widgets fold the same way. The `keel_inbox` cookie also stores `w` plus the widget id for a collapsed SQL widget. Folding a widget also hides that widget's Edit, Refresh, Delete, Up, Down, and resize controls, and the card shrinks to the heading.
 
 ## Background
 

@@ -61,6 +61,10 @@ def test_create_update_reorder_and_delete(
     assert updated.title == "Uno"
     assert updated.sql == "SELECT 3 AS n"
     assert updated.row_limit is None
+    before = [
+        item.id
+        for item in widget_service.list_widgets(session, owner.user_id, settings)
+    ]
     moved = widget_service.move_widget(
         session,
         owner.user_id,
@@ -68,7 +72,9 @@ def test_create_update_reorder_and_delete(
         "up",
         settings,
     )
-    assert [item.id for item in moved] == [second.id, first.id]
+    after = [item.id for item in moved]
+    assert after.index(second.id) == before.index(second.id) - 1
+    assert first.id in after
     resized = widget_service.resize_widget(
         session,
         owner,
@@ -80,8 +86,9 @@ def test_create_update_reorder_and_delete(
     assert resized.layout == {"width": 2, "height": 1}
     widget_service.delete_widget(session, owner.user_id, second.id)
     remaining = widget_service.list_widgets(session, owner.user_id, settings)
-    assert [item.title for item in remaining] == ["Uno"]
-    assert remaining[0].position == 0
+    sql_titles = [item.title for item in remaining if item.widget_type == "sql_table"]
+    assert sql_titles == ["Uno"]
+    assert remaining[0].widget_type == "now"
 
 
 def test_invalid_widget_and_missing_owner_are_refused(
@@ -121,3 +128,46 @@ def test_invalid_widget_and_missing_owner_are_refused(
         widget_service.get_widget(session, member.user_id, created.id, settings)
     with pytest.raises(InvalidWidgetError):
         widget_service.reorder_widgets(session, owner.user_id or 0, [], settings)
+
+
+def test_inbox_widgets_seed_once_and_do_not_need_run_query(
+    session: Session,
+    settings: KeelSettings,
+) -> None:
+    member = _person(session, "Member", RoleCode.MEMBER)
+    assert member.user_id is not None
+    seeded = widget_service.list_widgets(session, member.user_id, settings)
+    assert [item.widget_type for item in seeded] == [
+        "now",
+        "due",
+        "week",
+        "month",
+        "starting",
+        "assigned",
+        "blocked",
+        "sprint",
+        "waiting",
+        "completed",
+    ]
+    assigned = next(item for item in seeded if item.widget_type == "assigned")
+    widget_service.delete_widget(session, member.user_id, assigned.id)
+    restored = widget_service.create_widget(
+        session,
+        member,
+        settings,
+        widget_type="assigned",
+        title="",
+    )
+    assert restored.title == "Assigned to me"
+    assert restored.layout == {"width": 2, "height": 1}
+    with pytest.raises(InvalidWidgetError):
+        widget_service.create_widget(
+            session,
+            member,
+            settings,
+            widget_type="assigned",
+            title="Again",
+        )
+    for item in widget_service.list_widgets(session, member.user_id, settings):
+        widget_service.delete_widget(session, member.user_id, item.id)
+    assert widget_service.list_widgets(session, member.user_id, settings) == []

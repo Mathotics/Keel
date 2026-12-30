@@ -45,18 +45,22 @@ def test_owner_can_save_and_list_a_widget(client: TestClient) -> None:
     assert body["sql"] == "SELECT title FROM issues"
     listed = client.get("/api/v1/widgets")
     assert listed.status_code == 200
-    assert listed.json()[0]["id"] == body["id"]
+    saved = next(item for item in listed.json() if item["id"] == body["id"])
+    assert saved["title"] == "Open issues"
     patched = client.patch(
         f"/api/v1/widgets/{body['id']}",
         json={"title": "Open work", "row_limit": None},
     )
     assert patched.status_code == 200, patched.text
     assert patched.json()["title"] == "Open work"
-    ordered = client.put("/api/v1/widgets/order", json={"ids": [body["id"]]})
+    ids = [item["id"] for item in listed.json()]
+    ordered = client.put("/api/v1/widgets/order", json={"ids": ids})
     assert ordered.status_code == 200
     deleted = client.delete(f"/api/v1/widgets/{body['id']}")
     assert deleted.status_code == 204
-    assert client.get("/api/v1/widgets").json() == []
+    remaining = client.get("/api/v1/widgets").json()
+    assert all(item["id"] != body["id"] for item in remaining)
+    assert remaining[0]["widget_type"] == "now"
 
 
 def test_sql_is_encrypted_at_rest(client: TestClient, app: object) -> None:
@@ -68,7 +72,9 @@ def test_sql_is_encrypted_at_rest(client: TestClient, app: object) -> None:
     session_factory = app.state.session_factory  # type: ignore[attr-defined]
     with session_factory() as session:
         stored = session.execute(
-            text("SELECT sql_encrypted FROM user_widgets")
+            text(
+                "SELECT sql_encrypted FROM user_widgets WHERE widget_type = 'sql_table'"
+            )
         ).scalar()
     assert stored is not None
     assert "SELECT title FROM issues" not in stored
@@ -85,7 +91,8 @@ def test_another_person_cannot_read_a_widget(client: TestClient) -> None:
     missing = client.get(f"/api/v1/widgets/{widget_id}")
     assert missing.status_code == 404
     listed = client.get("/api/v1/widgets")
-    assert listed.json() == []
+    assert all(item["id"] != widget_id for item in listed.json())
+    assert listed.json()[0]["widget_type"] == "now"
     assert ada["id"]
 
 
@@ -107,7 +114,9 @@ def test_query_hides_encrypted_sql_and_other_peoples_widgets(
         json={"sql": "SELECT title FROM user_widgets"},
     )
     assert titles.status_code == 200, titles.text
-    assert titles.json()["rows"] == [["Owner widget"]]
+    titles_seen = [row[0] for row in titles.json()["rows"]]
+    assert "Owner widget" in titles_seen
+    assert "Assigned to me" in titles_seen
     _ada(client)
     _sign_in(client, "ada", ADA_PASSWORD)
     client.put(
@@ -139,4 +148,6 @@ def test_query_hides_encrypted_sql_and_other_peoples_widgets(
         json={"sql": "SELECT title FROM user_widgets"},
     )
     assert seen.status_code == 200, seen.text
-    assert seen.json()["rows"] == []
+    ada_titles = [row[0] for row in seen.json()["rows"]]
+    assert "Owner widget" not in ada_titles
+    assert "Assigned to me" in ada_titles

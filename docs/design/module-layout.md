@@ -76,7 +76,7 @@ src/keel/
     request_log.py      signed-in request log, change notes, retention
     labels.py
     query.py            one read-only SQL call, limited to visible rows
-    widgets.py          saved home widgets for the signed-in person
+    widgets.py          saved home widgets, including the default inbox widgets
     widget_crypto.py    encrypt saved widget SQL at rest
 
   schemas/
@@ -125,7 +125,7 @@ src/keel/
     note_folds.py       collapsed note sections (cookie, not a user row)
     routes/
       __init__.py
-      pages.py          home inbox, create, license
+      pages.py          home widget grid, create, license
       admin.py          log tracker page
       query.py          SQL query page
       widgets.py        home widget form posts

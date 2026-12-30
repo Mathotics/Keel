@@ -48,7 +48,7 @@ erDiagram
 | --- | --- | --- |
 | `id` | INTEGER | primary key |
 | `user_id` | INTEGER | not null, references `users(id)` `ON DELETE CASCADE` |
-| `widget_type` | TEXT | not null, `sql_table` |
+| `widget_type` | TEXT | not null, `sql_table` or one inbox type (`now`, `due`, `week`, `month`, `starting`, `assigned`, `blocked`, `sprint`, `waiting`, `completed`) |
 | `title` | TEXT | not null |
 | `sql_encrypted` | TEXT | not null, Fernet token; never returned by the query call |
 | `configuration` | TEXT | not null, JSON row limit and auto-refresh |
@@ -57,7 +57,15 @@ erDiagram
 | `created_at` | TIMESTAMP | not null |
 | `updated_at` | TIMESTAMP | not null |
 
-A person reads and writes only their own rows ([Home page widgets](../adr/home-page-widgets.md)).
+A person reads and writes only their own rows. One person may own at most one widget of each inbox type ([Home page widgets](../adr/home-page-widgets.md)).
+
+### home_widget_seeds
+
+| Column | Type | Constraints |
+| --- | --- | --- |
+| `user_id` | INTEGER | primary key, references `users(id)` `ON DELETE CASCADE` |
+
+A row means that person's default inbox widgets have been written once. Deleting every widget does not remove this mark, so Home stays empty until the person adds widgets again.
 
 ### users
 
@@ -447,6 +455,7 @@ Alembic revisions live in `migrations/`. They were written by hand and reviewed 
 | `0050` | `issues.approver_id` and `approver` on `issue_history.field` |
 | `0051` | `issues.risk_assessment` and `risk assessment` on `issue_history.field` |
 | `0052` | `user_widgets` |
+| `0053` | inbox widget types, `home_widget_seeds`, and the default inbox widgets |
 
 ## Related documents
 

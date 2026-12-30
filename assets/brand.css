@@ -2166,6 +2166,40 @@ button.keel-button {
   font-weight: 650;
 }
 
+.keel-table__sort {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+.keel-main a.keel-table__sort,
+.keel-main a.keel-table__sort:hover,
+.keel-main a.keel-table__sort:focus-visible {
+  color: inherit;
+}
+
+.keel-table__sort:hover,
+.keel-table__sort:focus-visible {
+  text-decoration: underline;
+}
+
+.keel-table th[aria-sort="ascending"] .keel-table__sort::after {
+  content: " \2191";
+}
+
+.keel-table th[aria-sort="descending"] .keel-table__sort::after {
+  content: " \2193";
+}
+
 .keel-table tbody tr:hover {
   background: color-mix(in srgb, var(--keel-sheet) 55%, var(--keel-white));
 }
@@ -4459,6 +4493,10 @@ html:not([data-keel-js="on"]) .keel-query__editor textarea {
   min-height: 18rem;
 }
 
+.keel-widget--fold:has(.keel-inbox:not([open])) {
+  min-height: 0;
+}
+
 .keel-widget__head {
   display: flex;
   flex-wrap: wrap;
@@ -4480,7 +4518,28 @@ html:not([data-keel-js="on"]) .keel-query__editor textarea {
 }
 
 .keel-widget__tools form {
-  display: inline;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.keel-widget__tools .keel-button {
+  font: inherit;
+  font-size: var(--keel-control-font-size);
+  cursor: pointer;
+}
+
+.keel-widget .keel-inbox > summary {
+  margin: 0 0 0.7rem;
+}
+
+.keel-widget .keel-inbox:not([open]) > summary {
+  margin-bottom: 0;
+}
+
+.keel-widget .keel-inbox > .keel-widget__tools {
+  margin: 0 0 0.7rem;
 }
 
 .keel-widget__body {
