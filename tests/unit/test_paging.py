@@ -167,3 +167,40 @@ def test_a_filtered_table_keeps_its_filters_on_every_link() -> None:
 
     assert pager.next_href == "/admin/log?page=3&size=1&kind=changes&path=%2Fapi"
     assert pager.hidden == (("page", 1), ("kind", "changes"), ("path", "/api"))
+
+
+def test_each_table_keeps_the_other_tables_filters() -> None:
+    planned, active = table_pagers(
+        "/",
+        (
+            PagerRequest(
+                label="Issues per page",
+                field_id="assigned-size",
+                aria_label="Assigned pages",
+                empty="0 issues",
+                total=3,
+                page=1,
+                size=20,
+                key="assigned",
+                keep=(("assigned_sort", "title"), ("assigned_dir", "asc")),
+            ),
+            PagerRequest(
+                label="Issues per page",
+                field_id="now-size",
+                aria_label="Now pages",
+                empty="0 issues",
+                total=3,
+                page=1,
+                size=20,
+                key="now",
+                keep=(("now_sort", "key"), ("now_dir", "desc")),
+            ),
+        ),
+    )
+
+    assert "assigned_sort=title" in planned.next_href
+    assert "now_sort=key" in planned.next_href
+    assert "assigned_sort=title" in active.hidden[0][0] or any(
+        name == "assigned_sort" for name, _value in active.hidden
+    )
+    assert ("now_dir", "desc") in planned.hidden

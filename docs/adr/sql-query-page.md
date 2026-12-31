@@ -50,7 +50,7 @@ A person who holds Run SQL queries can send a command only by calling the JSON A
 * **Must** list only tables the caller may query. Secret columns and sensitive tables **Must Not** appear. Sensitive tables are `api_tokens`, `auth_sessions`, `password_reset_tokens`, `login_failures`, `phone_devices`, and `phone_topics`.
 * **Must** hide admin tables from anyone who is not an Owner, matching the query call.
 * **Must** refuse a write, a second command, or a secret column with the same coded messages as the query call, and show those messages on the page.
-* **Must** keep the SQL text out of the Log tracker and out of every server store. History of the last 10 commands **May** stay in this browser.
+* **Must** keep the SQL text out of the Log tracker and out of every server store. History of the last 10 commands **May** stay in this browser. Saved home-widget SQL is the exception in [Home page widgets](home-page-widgets.md), and that stored command **Must** stay encrypted at rest.
 * **Must** keep a no-JavaScript path: a textarea and a Run form.
 * **Must** serve editor, highlight, and page scripts from `/assets`.
 * **Must Not** load an editor or any other asset from a remote origin.

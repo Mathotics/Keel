@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
@@ -37,6 +38,7 @@ def _memory_settings() -> KeelSettings:
         database_url=url,
         default_user="Tester",
         public_url="http://keel.test",
+        widget_sql_key=Fernet.generate_key().decode("ascii"),
     )
 
 

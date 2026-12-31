@@ -266,6 +266,16 @@ class GlobalGrantDeniedError(DomainError):
     status_code = 403
 
 
+class InvalidWidgetError(DomainError):
+    code = "widget.invalid"
+    status_code = 422
+
+
+class WidgetKeyError(DomainError):
+    code = "widget.key"
+    status_code = 409
+
+
 class InvalidReminderError(DomainError):
     code = "reminder.invalid"
     status_code = 422

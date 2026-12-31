@@ -120,7 +120,7 @@ def table_pagers(path: str, requests: Sequence[PagerRequest]) -> list[TablePager
             other_page, other_size = _names(other.key)
             hidden.append((other_page, windows[other_index].page))
             hidden.append((other_size, windows[other_index].page_size))
-        hidden.extend(_kept(item.keep))
+        hidden.extend(_all_kept(requests))
         pagers.append(
             TablePager(
                 label=item.label,
@@ -171,9 +171,21 @@ def _href(
         shown = page if index == focus else windows[index].page
         pairs.append((page_name, shown))
         pairs.append((size_name, windows[index].page_size))
-    pairs.extend(_kept(requests[focus].keep))
+    pairs.extend(_all_kept(requests))
     return f"{path}?{urlencode(pairs)}"
 
 
 def _kept(pairs: Sequence[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
     return tuple((name, value) for name, value in pairs if value != "")
+
+
+def _all_kept(requests: Sequence[PagerRequest]) -> tuple[tuple[str, str], ...]:
+    kept: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for item in requests:
+        for name, value in _kept(item.keep):
+            if name in seen:
+                continue
+            kept.append((name, value))
+            seen.add(name)
+    return tuple(kept)

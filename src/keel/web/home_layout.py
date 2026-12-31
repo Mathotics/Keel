@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from keel.domain.widget import INBOX_WIDGET_EXTRAS, INBOX_WIDGET_TITLES, INBOX_WIDGETS
 from keel.services.home import HomeInbox, HomeRow
 from keel.web.inbox import KNOWN, SECTIONS
 
@@ -10,20 +11,9 @@ HOME_COOKIE = "keel_home"
 HOME_COOKIE_MAX_AGE = 400 * 24 * 60 * 60
 
 # key, heading, extra column (due, sprint, occurrence, completed, or none)
-PANELS: tuple[tuple[str, str, str | None], ...] = (
-    ("now", "Now", "due"),
-    ("due", "Due or overdue", "due"),
-    ("week", "Due this week", "due"),
-    ("month", "Due this month", "due"),
-    ("starting", "Starting or started", None),
-    ("assigned", "Assigned to me", None),
-    ("blocked", "Blocked", None),
-    ("sprint", "In the active sprint", "sprint"),
-    ("waiting", "Waiting this cycle", "occurrence"),
-    ("completed", "Completed today", "completed"),
-)
-TITLES = {key: title for key, title, _extra in PANELS}
-EXTRAS = {key: extra for key, _title, extra in PANELS}
+PANELS = INBOX_WIDGETS
+TITLES = INBOX_WIDGET_TITLES
+EXTRAS = INBOX_WIDGET_EXTRAS
 
 
 @dataclass(frozen=True)

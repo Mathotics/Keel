@@ -152,8 +152,10 @@ def create_user(
     session.add(user)
     session.flush()
     from keel.services.access import grant_default_global_role
+    from keel.services.widgets import ensure_default_widgets
 
     grant_default_global_role(session, user)
+    ensure_default_widgets(session, user.id)
     return user
 
 

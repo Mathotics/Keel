@@ -19,3 +19,10 @@ def test_toggling_a_section_adds_or_removes_it() -> None:
     assert encode_toggle((), "assigned") == "assigned"
     assert encode_toggle(("assigned", "blocked"), "assigned") == "blocked"
     assert encode_toggle(("blocked",), "nope") == "blocked"
+
+
+def test_sql_widget_fold_keys_are_kept_after_inbox_sections() -> None:
+    parsed = parse_collapsed("w12.assigned.w3.nope")
+    assert parsed == frozenset({"assigned", "w3", "w12"})
+    assert encode_collapsed(parsed) == "assigned.w3.w12"
+    assert encode_toggle(("assigned",), "w3") == "assigned.w3"

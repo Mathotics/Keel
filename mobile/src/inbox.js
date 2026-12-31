@@ -1,7 +1,10 @@
 const { statusLabel } = require("./work");
+const { PRIORITIES, TYPES } = require("./filters");
 
 const CLOSED = new Set(["done", "cancelled"]);
 const STATUS_ORDER = ["todo", "in_progress", "in_review", "blocked", "done", "cancelled"];
+const TYPE_LABELS = Object.fromEntries(TYPES);
+const PRIORITY_LABELS = Object.fromEntries(PRIORITIES);
 const SECTIONS = [
   ["now", "Now", true],
   ["due", "Due or overdue", true],
@@ -98,11 +101,16 @@ function byNow(today) {
 }
 
 function present(raw, project, pending, activeSprintId) {
+  const sprint = project && project.sprint;
   return {
     id: raw.id,
     key: raw.key || "",
     number: raw.number,
     title: raw.title || "",
+    type: raw.type || "",
+    typeLabel: TYPE_LABELS[raw.type] || raw.type || "",
+    priority: raw.priority || "",
+    priorityLabel: PRIORITY_LABELS[raw.priority] || raw.priority || "",
     projectKey: project ? project.key : "",
     status: raw.status,
     statusLabel: statusLabel(raw.status),
@@ -111,6 +119,7 @@ function present(raw, project, pending, activeSprintId) {
     occurrenceOn: calendarDay(raw.occurrence_on),
     seriesId: raw.series_id || null,
     sprintId: raw.sprint_id || null,
+    sprintName: sprint && raw.sprint_id === sprint.id ? sprint.name || "" : "",
     inActiveSprint: activeSprintId != null && raw.sprint_id === activeSprintId,
     blockers: raw.unresolved_blockers || 0,
     pending: Boolean(pending),
@@ -197,9 +206,6 @@ function inboxView({ library, userId, today, remote, offsetMinutes = 0 }) {
   const sections = [];
   for (const [key, title, outside] of SECTIONS) {
     const rows = grouped[key];
-    if (!rows.length) {
-      continue;
-    }
     sections.push({
       key,
       title,
@@ -207,19 +213,30 @@ function inboxView({ library, userId, today, remote, offsetMinutes = 0 }) {
       rows: rows.map((issue) => ({
         id: issue.id,
         key: issue.key,
+        number: issue.number,
         title: issue.title,
+        type: issue.type,
+        typeLabel: issue.typeLabel,
+        priority: issue.priority,
+        priorityLabel: issue.priorityLabel,
         projectKey: issue.projectKey,
         status: issue.status,
         statusLabel: issue.statusLabel,
+        startOn: issue.startOn,
+        dueOn: issue.dueOn,
+        sprintName: issue.sprintName,
+        occurrenceOn: issue.occurrenceOn,
+        completedOn: localCalendarDay(issue.completedOn, offsetMinutes),
         pending: issue.pending,
         blockers: issue.blockers,
       })),
     });
   }
+  const filled = sections.some((section) => section.rows.length);
   return {
     online,
     banner: online ? "" : savedAll ? "Showing the saved copy." : SAVED_SPRINT,
-    empty: sections.length ? "" : online || savedAll ? NOTHING_ASSIGNED : NOTHING_SAVED,
+    empty: filled ? "" : online || savedAll ? NOTHING_ASSIGNED : NOTHING_SAVED,
     needsConnection: OTHER_ISSUES,
     sections,
   };
