@@ -1,20 +1,32 @@
+import importlib.util
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
-from scripts.code_scan import (
-    ScanError,
-    browser_sources,
-    eslint_problems,
-    high_bandit,
-    javascript_levels,
-    nosec_problems,
-    phone_sources,
-    python_skips,
-    python_sources,
-)
 
 _ROOT = Path(__file__).resolve().parents[2]
+
+
+def _code_scan() -> Any:
+    path = _ROOT / ".dev" / "code_scan.py"
+    spec = importlib.util.spec_from_file_location("code_scan", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_SCAN = _code_scan()
+ScanError = _SCAN.ScanError
+browser_sources = _SCAN.browser_sources
+eslint_problems = _SCAN.eslint_problems
+high_bandit = _SCAN.high_bandit
+javascript_levels = _SCAN.javascript_levels
+nosec_problems = _SCAN.nosec_problems
+phone_sources = _SCAN.phone_sources
+python_skips = _SCAN.python_skips
+python_sources = _SCAN.python_sources
 _IDS = {"B101", "B602"}
 _RULES = {"detect-eval-with-expression", "detect-object-injection"}
 
