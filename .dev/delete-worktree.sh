@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Remove a git worktree and its local branch created by deploy-worktree.
 # Usage:
-#   ./scripts/delete-worktree.sh <branch> [--force]
+#   ./.dev/delete-worktree.sh <branch> [--force]
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/delete-worktree.sh <branch> [options]
+Usage: ./.dev/delete-worktree.sh <branch> [options]
 
 Required:
   <branch>                  Name of the branch / worktree directory to remove
