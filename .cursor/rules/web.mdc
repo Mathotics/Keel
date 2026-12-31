@@ -1,0 +1,28 @@
+---
+description: Server-rendered Jinja2 and vanilla JS; every action works without JavaScript; CSRF on forms; labels and no-JS fallbacks.
+globs: src/keel/web/**,assets/js/**,assets/brand.css
+alwaysApply: false
+---
+
+# Web
+
+Pages are server-rendered Jinja2 with hand-written vanilla JavaScript. See [server-rendered pages](../../docs/adr/server-rendered-jinja2.md), [UI design](../../docs/design/ui.md), and [ACCESSIBILITY.md](../../ACCESSIBILITY.md).
+
+- Do not add React, Vue, HTMX, a bundler, a package manager, or a CDN. Serve scripts and styles from `/assets`.
+- Every action works without JavaScript. A script may enhance a form; it must not be the only path. Enhancing scripts hide their own fallback controls at load time.
+- Every POST form includes `{% include "_csrf.html" %}`. Do not mark user-supplied content `| safe`.
+- Forms have labels. A label may be visually hidden when nearby text already names the field. Errors are alerts. Notices are status.
+- Pages extend `base.html`. Read the version with `package_version()`, never as a string in a template.
+- After a page, form, or browser script change, follow `.cursor/skills/web-verification/SKILL.md`.
+
+```html
+<!-- BAD: the action exists only in JavaScript -->
+<button type="button" onclick="moveCard()">Move</button>
+
+<!-- GOOD: a form remains when the script does not run -->
+<form method="post" action="/web/issues/{{ issue.key }}/move">
+  {% include "_csrf.html" %}
+  <label>Status <select name="status">...</select></label>
+  <button type="submit">Move</button>
+</form>
+```

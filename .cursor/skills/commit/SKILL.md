@@ -14,6 +14,7 @@ Create a git commit only when the user explicitly asks. If it is unclear whether
 - NEVER update git config
 - NEVER run destructive/irreversible git commands (`push --force`, `hard reset`, etc.) unless the user explicitly requests them
 - NEVER skip hooks (`--no-verify`, `--no-gpg-sign`, etc.) unless the user explicitly requests it
+- NEVER commit if pre-commit is not installed or will not run. Follow `.cursor/rules/pre-commit.mdc` before `git commit`
 - NEVER force-push to `main`/`master`; warn if they request it
 - Avoid `git commit --amend` unless ALL of:
   1. User explicitly requested amend, OR the commit SUCCEEDED but a pre-commit hook auto-modified files that need including
@@ -34,7 +35,7 @@ Run these together before drafting the message:
 2. `git diff` — staged and unstaged changes that will be committed
 3. `git log` — recent messages, so the new message matches this repo's style
 
-Do not run extra exploratory commands beyond these git commands unless needed to finish the commit.
+Do not run extra exploratory commands beyond these git commands unless needed to finish the commit. Checking that pre-commit is installed is required; see `.cursor/rules/pre-commit.mdc`.
 
 ## Draft the message
 
@@ -51,11 +52,12 @@ KEEL-45 Add a contribution guide and pull request template so a change has one c
 
 ## Commit sequence
 
-1. Stage relevant untracked/changed files (do not stage secrets or local runtime files)
-2. Commit with the message passed via a heredoc-style literal so formatting is preserved
-3. Run `git status` after the commit to verify success
+1. Confirm pre-commit is installed and will run. Follow `.cursor/rules/pre-commit.mdc`. If it is not, run `poe hooks` and check again. If it still will not run, stop. Do not commit.
+2. Stage relevant untracked/changed files (do not stage secrets or local runtime files)
+3. Commit with the message passed via a heredoc-style literal so formatting is preserved
+4. Run `git status` after the commit to verify success
 
-`git commit` runs the pre-commit hooks, including unit tests. A green commit is not yet a green `poe check`.
+`git commit` runs the pre-commit hooks, including unit tests. A green commit is not yet a green `poe check`. If the commit output does not show the hooks running, treat that as a failed setup and do not treat the commit as valid.
 
 **Bash / Git Bash:**
 

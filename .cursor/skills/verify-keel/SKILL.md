@@ -38,7 +38,7 @@ A change is done only after these pass:
 4. **`npm test` from `mobile/`** when the phone app changed.
 5. **The Android emulator loop** when a `mobile/` screen or native behavior changed. Follow `.cursor/rules/android-emulator.mdc`. Exercise the changed screen. Push, biometrics, and exact alarms still need a physical phone; say so when the change depends on them.
 
-If a web page changed, open the changed page on this checkout's server and exercise the path a person would use, including the no-JavaScript fallback when the page has one.
+If a web page changed, follow [web verification](../web-verification/SKILL.md): serve this worktree, sign in as `keel` / `keel`, exercise the changed page, check the no-JavaScript path, and check a phone-narrow viewport.
 
 ## Databases
 

@@ -1,0 +1,26 @@
+---
+description: Keep Keel layers pointing downward; business rules live in services; domain stays standard-library only.
+globs: src/keel/**
+alwaysApply: false
+---
+
+# Layers
+
+Dependencies point downward. Transport calls services. Services use `keel.db` and `keel.domain`. Nothing imports upward. See [module layout](../../docs/design/module-layout.md), [layered module structure](../../docs/adr/layered-module-structure.md), and [Import Linter](../../docs/adr/import-linter.md).
+
+- Every business operation lives in `keel.services`. API, web, and CLI handlers parse input, call a service, and translate the result. They do not own the rule.
+- `keel.domain` imports only the standard library. No SQLAlchemy, FastAPI, or other `keel` layer.
+- Route handlers and templates do not query the database. A route may take a session only to pass it straight to a service.
+- `keel.services` does not import FastAPI request or response types, so the CLI can call the same function.
+- `keel.schemas` stays separate from ORM models.
+- After a `src/keel` change, run `poe lint-imports`.
+
+```python
+# BAD: the route owns the rule and queries
+issue = session.get(Issue, issue_id)
+if issue.status == IssueStatus.DONE:
+    raise HTTPException(400, "already done")
+
+# GOOD: the route calls a service
+issue = issues.close(session, issue_id, actor)
+```
