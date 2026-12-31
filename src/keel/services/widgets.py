@@ -13,10 +13,10 @@ from keel.db.models.user import utc_now
 from keel.db.models.widget import HomeWidgetSeed, UserWidget
 from keel.domain.errors import InvalidWidgetError, NotFoundError, PermissionDeniedError
 from keel.domain.widget import (
+    DEFAULT_CHART_LAYOUT,
     DEFAULT_INBOX_LAYOUT,
     INBOX_WIDGET_TITLES,
     INBOX_WIDGET_TYPES,
-    WIDGET_SQL_TABLE,
     clean_layout,
     clean_refresh_seconds,
     clean_row_limit,
@@ -25,7 +25,9 @@ from keel.domain.widget import (
     clean_widget_type,
     configuration_payload,
     dump_json,
+    is_chart_widget,
     is_inbox_widget,
+    is_sql_widget,
     parse_configuration,
     parse_layout,
 )
@@ -152,7 +154,8 @@ def create_widget(
             cleaned_sql = clean_sql(sql)
             cleaned_limit = clean_row_limit(row_limit)
             cleaned_refresh = clean_refresh_seconds(refresh_seconds)
-            cleaned_layout = clean_layout(layout)
+            default_layout = DEFAULT_CHART_LAYOUT if is_chart_widget(kind) else None
+            cleaned_layout = clean_layout(layout or default_layout)
     except ValueError as exc:
         raise InvalidWidgetError(_invalid_message(str(exc))) from exc
     widget = UserWidget(
@@ -160,7 +163,7 @@ def create_widget(
         widget_type=kind,
         title=cleaned_title,
         sql_encrypted=(
-            encrypt_sql(settings, cleaned_sql) if kind == WIDGET_SQL_TABLE else ""
+            encrypt_sql(settings, cleaned_sql) if is_sql_widget(kind) else ""
         ),
         configuration=dump_json(
             configuration_payload(
@@ -191,12 +194,12 @@ def update_widget(
 ) -> WidgetView:
     user_id = _require_user(access)
     widget = _owned(session, user_id, widget_id)
-    if widget.widget_type == WIDGET_SQL_TABLE:
+    if is_sql_widget(widget.widget_type):
         _require_query(access)
     try:
         if title is not None:
             widget.title = clean_title(title)
-        if widget.widget_type == WIDGET_SQL_TABLE:
+        if is_sql_widget(widget.widget_type):
             if sql is not None:
                 widget.sql_encrypted = encrypt_sql(settings, clean_sql(sql))
             config = parse_configuration(widget.configuration)
@@ -309,7 +312,7 @@ def _view(widget: UserWidget, settings: KeelSettings) -> WidgetView:
     config = parse_configuration(widget.configuration)
     refresh = config["refresh_seconds"]
     sql = ""
-    if widget.widget_type == WIDGET_SQL_TABLE:
+    if is_sql_widget(widget.widget_type):
         sql = decrypt_sql(settings, widget.sql_encrypted)
     return WidgetView(
         id=widget.id,

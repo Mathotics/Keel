@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from keel.domain.chart import chart_error, chart_from_rows
 from keel.domain.enums import (
     IssuePriority,
     IssueStatus,
@@ -16,7 +17,12 @@ from keel.domain.enums import (
     statuses_in_workflow_order,
 )
 from keel.domain.errors import DomainError, PermissionDeniedError, WidgetKeyError
-from keel.domain.widget import INBOX_WIDGET_EXTRAS, WIDGET_SQL_TABLE, is_inbox_widget
+from keel.domain.widget import (
+    INBOX_WIDGET_EXTRAS,
+    is_chart_widget,
+    is_inbox_widget,
+    is_sql_widget,
+)
 from keel.services import query as query_service
 from keel.services import widgets as widget_service
 from keel.services.access import Access
@@ -24,6 +30,7 @@ from keel.services.home import HomeInbox, HomeRow
 from keel.services.query import QueryResult
 from keel.services.widgets import WidgetView
 from keel.settings import KeelSettings
+from keel.web.chart import chart_svg
 from keel.web.home_layout import section_rows
 from keel.web.inbox import fold_key
 from keel.web.paging import (
@@ -76,10 +83,15 @@ class WidgetCard:
     fold_key: str = ""
     count: int = 0
     sorts: dict[str, ColumnSort] | None = None
+    chart_svg: str = ""
 
     @property
     def inbox(self) -> bool:
         return is_inbox_widget(self.widget.widget_type)
+
+    @property
+    def chart(self) -> bool:
+        return is_chart_widget(self.widget.widget_type)
 
 
 def home_cards(
@@ -129,7 +141,7 @@ def home_cards(
     }
     cards: list[WidgetCard] = []
     for widget in widgets:
-        if widget.widget_type == WIDGET_SQL_TABLE:
+        if is_sql_widget(widget.widget_type):
             cards.append(
                 run_card(
                     session,
@@ -193,14 +205,25 @@ def run_card(
     rows = result.rows
     if widget.row_limit is not None:
         rows = rows[: widget.row_limit]
+    svg = ""
+    error = ""
+    if is_chart_widget(widget.widget_type) and rows:
+        try:
+            svg = chart_svg(
+                chart_from_rows(widget.widget_type, result.columns, rows),
+                widget.title,
+            )
+        except ValueError as exc:
+            error = chart_error(str(exc))
     return WidgetCard(
         widget=widget,
         result=result,
-        error="",
+        error=error,
         rows=rows,
         collapsed=collapsed,
         fold_key=key,
         count=len(rows),
+        chart_svg=svg,
     )
 
 

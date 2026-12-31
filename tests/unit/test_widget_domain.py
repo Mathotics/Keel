@@ -8,7 +8,9 @@ from keel.domain.widget import (
     clean_sql,
     clean_title,
     clean_widget_type,
+    is_chart_widget,
     is_inbox_widget,
+    is_sql_widget,
     parse_configuration,
     parse_layout,
 )
@@ -58,6 +60,9 @@ def test_inbox_widget_types_are_supported() -> None:
     assert clean_widget_type("assigned") == "assigned"
     assert is_inbox_widget("now")
     assert not is_inbox_widget("sql_table")
+    assert is_sql_widget("sql_pie")
+    assert is_chart_widget("sql_bar")
+    assert clean_widget_type("sql_line") == "sql_line"
     assert INBOX_WIDGET_TYPES[0] == "now"
     with pytest.raises(ValueError, match="type"):
         clean_widget_type("chart")

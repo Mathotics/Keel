@@ -4555,6 +4555,38 @@ html:not([data-keel-js="on"]) .keel-query__editor textarea {
   overflow: auto;
 }
 
+.keel-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.keel-chart__tick {
+  fill: var(--keel-blue-deep);
+  font-size: 11px;
+}
+
+.keel-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keel-chart__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.keel-chart__swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.15rem;
+}
+
 .keel-widget--h2 .keel-widget__body {
   max-height: 28rem;
 }

@@ -16,9 +16,18 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from keel.db.base import Base
 from keel.db.models.user import utc_now
-from keel.domain.widget import INBOX_WIDGET_TYPES, MAX_TITLE_LENGTH, WIDGET_SQL_TABLE
+from keel.domain.widget import (
+    INBOX_WIDGET_TYPES,
+    MAX_TITLE_LENGTH,
+    SQL_WIDGET_TYPES,
+)
 
-_TYPE_LIST = ", ".join(f"'{kind}'" for kind in (WIDGET_SQL_TABLE, *INBOX_WIDGET_TYPES))
+_TYPE_LIST = ", ".join(
+    f"'{kind}'" for kind in (*sorted(SQL_WIDGET_TYPES), *INBOX_WIDGET_TYPES)
+)
+_INBOX_WHERE = (
+    "widget_type in (" + ", ".join(f"'{kind}'" for kind in INBOX_WIDGET_TYPES) + ")"
+)
 
 
 class HomeWidgetSeed(Base):
@@ -47,7 +56,7 @@ class UserWidget(Base):
             "user_id",
             "widget_type",
             unique=True,
-            sqlite_where=text("widget_type != 'sql_table'"),
+            sqlite_where=text(_INBOX_WHERE),
         ),
     )
 

@@ -33,7 +33,8 @@ import { ganttView, focusForView as ganttFocusForView, moveFocus as ganttMoveFoc
 import { linkMap } from "./src/linkmap";
 import { wbsView } from "./src/wbs";
 import { inboxView } from "./src/inbox";
-import { NO_WIDGETS, QUERY_DENIED, SQL_TABLE, defaultWidgets, foldStoreKey, homeCards, missingInbox, nextSort, parseFolded, parseSqlCache, parseWidgets, sqlCacheKey, widgetsKey } from "./src/widgets";
+import { CHART_CHOICES, pieSlices } from "./src/charts";
+import { NO_WIDGETS, QUERY_DENIED, SQL_TABLE, SQL_TYPES, defaultWidgets, foldStoreKey, homeCards, missingInbox, nextSort, parseFolded, parseSqlCache, parseWidgets, sqlCacheKey, widgetsKey } from "./src/widgets";
 import { findView } from "./src/find";
 import { blankFilter, filterMenus, labelOptions, peopleOptions, projectOptions, sprintOptions, toggleChoice } from "./src/filters";
 import { BASES, DELETE_BODY, DELETE_TITLE, DELETED, FREQS, MONTHS, PRIORITIES, SCOPES, SPAWNS, WEEKDAYS, blankItem, blankRecipe, childTypeOf, parentChoices, prepareRecipe, recipeFromSeries, seriesView } from "./src/series";
@@ -1229,7 +1230,7 @@ export default function App() {
   async function refreshSqlWidgets(currentAccount, widgets, replaceAll = false) {
     const next = replaceAll ? {} : { ...sqlResultsRef.current };
     for (const widget of widgets || []) {
-      if (widget.widget_type !== SQL_TABLE || !widget.id) {
+      if (!SQL_TYPES.includes(widget.widget_type) || !widget.id) {
         continue;
       }
       try {
@@ -7159,6 +7160,104 @@ function sortMark(sort, column) {
   return sort.direction === "desc" ? " ↓" : " ↑";
 }
 
+function ChartView({ chart }) {
+  if (!chart || !chart.labels || !chart.labels.length) {
+    return <Text style={styles.message}>No rows.</Text>;
+  }
+  if (chart.kind === "sql_pie") {
+    const slices = pieSlices(chart);
+    return (
+      <View style={styles.chartBlock}>
+        <View style={styles.pieRow}>
+          {Array.from({ length: 36 }, (_, index) => {
+            const at = (index + 0.5) / 36;
+            const slice = slices.find((item) => at >= item.start && at < item.start + item.portion) || slices[slices.length - 1];
+            const angle = (index / 36) * 2 * Math.PI - Math.PI / 2;
+            return (
+              <View
+                key={`pie-${index}`}
+                style={[
+                  styles.pieDot,
+                  {
+                    backgroundColor: slice ? slice.color : "#EBF0F3",
+                    transform: [
+                      { translateX: Math.cos(angle) * 52 },
+                      { translateY: Math.sin(angle) * 52 },
+                    ],
+                  },
+                ]}
+              />
+            );
+          })}
+        </View>
+        {slices.map((slice) => (
+          <Text key={slice.label + slice.color} style={styles.chartLegend}>
+            {slice.label}: {slice.value}
+          </Text>
+        ))}
+      </View>
+    );
+  }
+  const peak = Math.max(1, ...chart.series.flatMap((series) => series.values));
+  if (chart.kind === "sql_bar") {
+    return (
+      <View style={styles.chartBlock}>
+        <View style={styles.barRow}>
+          {chart.labels.map((label, group) => (
+            <View key={`${label}-${group}`} style={styles.barGroup}>
+              <View style={styles.barStack}>
+                {chart.series.map((series, index) => (
+                  <View
+                    key={series.name}
+                    style={[
+                      styles.bar,
+                      {
+                        height: Math.max(2, (series.values[group] / peak) * 96),
+                        backgroundColor: chart.colors[index % chart.colors.length],
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+              <Text style={styles.chartTick} numberOfLines={1}>{label}</Text>
+            </View>
+          ))}
+        </View>
+        {chart.series.map((series, index) => (
+          <Text key={series.name} style={styles.chartLegend}>
+            {series.name}
+          </Text>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View style={styles.chartBlock}>
+      {chart.series.map((series, seriesIndex) => (
+        <View key={series.name} style={styles.lineBlock}>
+          <Text style={styles.chartLegend}>{series.name}</Text>
+          <View style={styles.lineRow}>
+            {series.values.map((value, index) => (
+              <View key={`${series.name}-${index}`} style={styles.linePoint}>
+                <View
+                  style={[
+                    styles.lineDot,
+                    {
+                      marginBottom: (value / peak) * 72,
+                      backgroundColor: chart.colors[seriesIndex % chart.colors.length],
+                    },
+                  ]}
+                />
+                <Text style={styles.chartTick} numberOfLines={1}>{chart.labels[index]}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function blankWidgetForm(canAddSql, missing) {
   const first = missing && missing[0];
   return {
@@ -7230,13 +7329,14 @@ function Home({
             <View>
               <Text style={styles.label}>Type</Text>
               <View style={styles.toolbarActions}>
-                {canAddSql ? (
+                {canAddSql ? CHART_CHOICES.map(([key, title]) => (
                   <TextButton
-                    label={form.widget_type === SQL_TABLE ? "● SQL Query Table" : "SQL Query Table"}
-                    onPress={() => onForm({ ...form, inbox: false, widget_type: SQL_TABLE, title: form.inbox ? "" : form.title })}
+                    key={key}
+                    label={form.widget_type === key ? `● ${title}` : title}
+                    onPress={() => onForm({ ...form, inbox: false, widget_type: key, title: form.inbox ? "" : form.title })}
                     disabled={busy}
                   />
-                ) : null}
+                )) : null}
                 {(missing || []).map((item) => (
                   <TextButton
                     key={item.key}
@@ -7296,6 +7396,7 @@ function Home({
                   </View>
                   {card.needsConnection && card.inbox ? <Text style={styles.message}>{needsConnection}</Text> : null}
                   {card.error ? <Text style={styles.error}>{card.error}</Text> : null}
+                  {card.chart ? null : (
                   <View style={styles.toolbarActions}>
                     {(card.inbox ? card.columns : (card.columns || []).map((column, index) => [index, column])).map((entry) => {
                       const column = card.inbox ? entry[0] : entry[0];
@@ -7310,6 +7411,8 @@ function Home({
                       );
                     })}
                   </View>
+                  )}
+                  {card.chart && card.drawn ? <ChartView chart={card.drawn} /> : null}
                   {card.inbox
                     ? card.rows.map((row) => (
                         <View key={`${card.foldKey}-${row.id}`} style={styles.issue}>
@@ -7355,6 +7458,8 @@ function Home({
                             : null}
                         </View>
                       ))
+                    : card.chart
+                    ? null
                     : card.rows.map((row, rowIndex) => (
                         <View key={`${card.foldKey}-sql-${rowIndex}`} style={styles.issue}>
                           <Text style={styles.issueTitle}>
@@ -10876,6 +10981,70 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 16,
     marginTop: 8,
+  },
+  chartBlock: {
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  pieRow: {
+    width: 140,
+    height: 140,
+    alignSelf: "center",
+    marginBottom: 8,
+  },
+  pieDot: {
+    position: "absolute",
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    left: 62,
+    top: 62,
+  },
+  barRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    minHeight: 120,
+  },
+  barGroup: {
+    flex: 1,
+    alignItems: "center",
+  },
+  barStack: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 2,
+    height: 96,
+  },
+  bar: {
+    width: 10,
+    borderRadius: 2,
+  },
+  lineBlock: {
+    marginBottom: 8,
+  },
+  lineRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    minHeight: 96,
+  },
+  linePoint: {
+    flex: 1,
+    alignItems: "center",
+  },
+  lineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  chartLegend: {
+    color: "#0062AB",
+    marginTop: 2,
+  },
+  chartTick: {
+    color: "#0062AB",
+    fontSize: 11,
+    marginTop: 4,
   },
   signedIn: {
     color: "#0062AB",

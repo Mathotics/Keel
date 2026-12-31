@@ -1,6 +1,8 @@
 const { SECTIONS } = require("./inbox");
+const { chartFromRows, isChartType } = require("./charts");
 
 const SQL_TABLE = "sql_table";
+const SQL_TYPES = [SQL_TABLE, "sql_pie", "sql_bar", "sql_line"];
 const NO_WIDGETS = "No widgets yet.";
 const NEEDS_CONNECTION = "This widget needs a connection.";
 const QUERY_DENIED = "Run SQL queries is required to refresh this widget.";
@@ -72,7 +74,7 @@ function cleanWidget(raw) {
     return null;
   }
   const widgetType = String(raw.widget_type || "");
-  if (widgetType !== SQL_TABLE && !INBOX_TYPES.includes(widgetType)) {
+  if (!SQL_TYPES.includes(widgetType) && !INBOX_TYPES.includes(widgetType)) {
     return null;
   }
   const layout = raw.layout && typeof raw.layout === "object" ? raw.layout : {};
@@ -137,13 +139,13 @@ function foldId(widget) {
   if (!widget) {
     return "";
   }
-  return widget.widget_type === SQL_TABLE ? `w${widget.id}` : widget.widget_type;
+  return SQL_TYPES.includes(widget.widget_type) ? `w${widget.id}` : widget.widget_type;
 }
 
 function missingInbox(widgets) {
   const have = new Set(
     (widgets || [])
-      .filter((widget) => widget.widget_type !== SQL_TABLE)
+      .filter((widget) => !SQL_TYPES.includes(widget.widget_type))
       .map((widget) => widget.widget_type),
   );
   return SECTIONS.filter(([key]) => !have.has(key)).map(([key, title]) => ({
@@ -277,30 +279,39 @@ function homeCards({ widgets, inbox, folded, sorts, sqlResults, online }) {
   return saved.map((widget) => {
     const id = foldId(widget);
     const collapsed = closed.has(id);
-    if (widget.widget_type === SQL_TABLE) {
+    if (SQL_TYPES.includes(widget.widget_type)) {
       const cached = (sqlResults && sqlResults[widget.id]) || null;
-      const rows = sortSqlRows(limitedRows(cached, widget.row_limit), sorts && sorts[id]);
+      const limited = limitedRows(cached, widget.row_limit);
+      const chart = isChartType(widget.widget_type);
+      const rows = chart ? limited : sortSqlRows(limited, sorts && sorts[id]);
       let error = "";
       if (!cached && !online) {
         error = NEEDS_CONNECTION;
       } else if (cached && cached.error) {
         error = cached.error;
       }
+      const columns = cached && Array.isArray(cached.columns) ? cached.columns : [];
+      const drawn = chart && !error ? chartFromRows(widget.widget_type, columns, rows) : null;
+      if (drawn && drawn.error) {
+        error = drawn.error;
+      }
       return {
         widget,
         inbox: false,
+        chart,
         foldKey: id,
         collapsed,
         count: rows.length,
         extra: null,
-        columns: cached && Array.isArray(cached.columns) ? cached.columns : [],
+        columns,
         rows,
+        drawn: drawn && !drawn.error ? drawn : null,
         error,
         needsConnection: !online,
         omitted: Boolean(cached && cached.omitted),
         truncated: Boolean(cached && (cached.truncated || (widget.row_limit && cached.rows && cached.rows.length > widget.row_limit))),
-        sorts: sortColumns(null),
-        sort: (sorts && sorts[id]) || null,
+        sorts: chart ? [] : sortColumns(null),
+        sort: chart ? null : (sorts && sorts[id]) || null,
       };
     }
     const section = byKey.get(widget.widget_type) || { rows: [], needsConnection: false };
@@ -308,6 +319,7 @@ function homeCards({ widgets, inbox, folded, sorts, sqlResults, online }) {
     return {
       widget,
       inbox: true,
+      chart: false,
       foldKey: id,
       collapsed,
       count: rows.length,
@@ -331,6 +343,7 @@ module.exports = {
   NO_WIDGETS,
   QUERY_DENIED,
   SQL_TABLE,
+  SQL_TYPES,
   TITLES,
   defaultWidgets,
   foldId,

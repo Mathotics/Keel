@@ -7,7 +7,7 @@
 
 `/` is the acting user's personal inbox ([ADR 022](personal-work-inbox.md)). This browser could fold those lists, and a `keel_home` cookie could hide and reorder them ([Customizable home panels](customizable-home-panels.md)). KEEL-52 asks for saved dashboard widgets whose configuration follows the signed-in person. The first extra widget type is a SQL Query Table. KEEL-53 already accepts one read-only SQL command and returns the rows the caller may see ([SQL Query Interface](sql-query-interface.md)). The query page uses that same call ([SQL query page](sql-query-page.md)). Those records keep one-off SQL text off the server. A saved widget cannot re-run after a reload unless the command is stored with the widget.
 
-Home is now one widget grid. The ten inbox lists are default widget types. A person can delete one and add it back, and can add SQL Query Table widgets beside them.
+Home is now one widget grid. The ten inbox lists are default widget types. A person can delete one and add it back, and can add SQL Query Table, Pie Chart, Bar Chart, and Line Chart widgets beside them.
 
 ## Problem Statement
 
@@ -30,6 +30,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 * Default inbox widget types: Now, Due or overdue, Due this week, Due this month, Starting or started, Assigned to me, Blocked, In the active sprint, Waiting this cycle, and Completed today.
 * CRUD for the signed-in person's widgets, on the JSON API and on Home.
 * SQL Query Table: title, SQL, optional row limit, optional auto-refresh.
+* Pie Chart, Bar Chart, and Line Chart widgets fed by the same saved SQL. The first result column is the label. Later numeric columns are the values. A pie uses the first numeric column. Bar and line charts draw one series per later numeric column.
 * Encrypted SQL at rest. The widget owner can still read and edit their own command.
 * Home rendering of one widget grid, with a no-JavaScript path.
 * Query visibility for `user_widgets`: a caller sees only their own rows, and `sql_encrypted` is a secret column.
@@ -37,7 +38,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 ### Out-of-Scope
 
 * A second JSON call that accepts SQL text.
-* Extra widget types beyond the inbox lists and SQL Query Table.
+* Extra widget types beyond the inbox lists, SQL Query Table, Pie Chart, Bar Chart, and Line Chart.
 * A separate phone-only widget store. The phone app uses the same per-user widgets.
 * Reordering or resizing widgets on the phone. Those controls stay on the website.
 * Letting one person read another person's widgets, including through the query call.
@@ -59,7 +60,8 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 * **Must** let a person read, update, and delete only their own widgets. Another person's widget **Must** be treated as missing.
 * **Must** encrypt SQL with a server key before it is written. `KEEL_WIDGET_SQL_KEY` holds that key when set. When it is unset, the server keeps the key in a file beside the database, readable by the server owner.
 * **Must** return decrypted SQL only to the widget owner, so they can edit the command.
-* **Must** require Run SQL queries to create or change a SQL Query Table, and to run its command. Inbox widgets **Must Not** require that permission.
+* **Must** require Run SQL queries to create or change a SQL Query Table or a chart widget, and to run its command. Inbox widgets **Must Not** require that permission.
+* **Must** draw a chart widget on the server as SVG, so Home still shows the chart when JavaScript has not run. The first result column **Must** be the label. Later numeric columns **Must** be the values.
 * **Must** run widget SQL through the existing query service. The enhanced Home page **Must** refresh a SQL widget by calling `POST /api/v1/query`. The page **Must Not** add another JSON call that accepts SQL.
 * **Must** keep one-off `/query` commands unstored. Saved widget SQL is the exception, and it **Must** stay encrypted at rest.
 * **Must** keep `sql_encrypted` out of query results. A query of `user_widgets` **Must** return only the caller's rows.
@@ -67,7 +69,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 * **Must** let a person sort an inbox widget by its visible columns. The headings **Must** keep the table header style.
 * **Must** keep every widget on the layout visible, including an inbox widget with no rows.
 * **Must** keep Home usable without JavaScript: Add, Edit, Refresh, Delete, Up, Down, resize, fold, and status Move are forms.
-* **Must** show the same widget list on the phone Home screen: default inbox widgets, SQL Query Table widgets, fold, sort, add, edit, refresh, and delete. The phone **Must** read and write those widgets through `/api/v1/widgets`. When the phone cannot reach the server it **Must** show the saved widget list and inbox rows. The phone **Must Not** offer Up, Down, or resize controls.
+* **Must** show the same widget list on the phone Home screen: default inbox widgets, SQL Query Table widgets, chart widgets, fold, sort, add, edit, refresh, and delete. The phone **Must** read and write those widgets through `/api/v1/widgets`. When the phone cannot reach the server it **Must** show the saved widget list and inbox rows. The phone **Must Not** offer Up, Down, or resize controls.
 * **May** drag to reorder and auto-refresh after the widget script has run. Up and Down **May** hide after that script has run, the same way the top-bar Up and Down hide after `nav.js`. Resize stays visible.
 * **Must Not** store query result rows on the widget.
 * **Must Not** write SQL text to the Log tracker.

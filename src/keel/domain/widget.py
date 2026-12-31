@@ -10,6 +10,21 @@ import json
 from typing import Any
 
 WIDGET_SQL_TABLE = "sql_table"
+WIDGET_SQL_PIE = "sql_pie"
+WIDGET_SQL_BAR = "sql_bar"
+WIDGET_SQL_LINE = "sql_line"
+SQL_WIDGET_TYPES: frozenset[str] = frozenset(
+    {WIDGET_SQL_TABLE, WIDGET_SQL_PIE, WIDGET_SQL_BAR, WIDGET_SQL_LINE},
+)
+CHART_WIDGET_TYPES: frozenset[str] = frozenset(
+    {WIDGET_SQL_PIE, WIDGET_SQL_BAR, WIDGET_SQL_LINE},
+)
+SQL_WIDGET_CHOICES: tuple[tuple[str, str], ...] = (
+    (WIDGET_SQL_TABLE, "SQL Query Table"),
+    (WIDGET_SQL_PIE, "Pie Chart"),
+    (WIDGET_SQL_BAR, "Bar Chart"),
+    (WIDGET_SQL_LINE, "Line Chart"),
+)
 INBOX_WIDGETS: tuple[tuple[str, str, str | None], ...] = (
     ("now", "Now", "due"),
     ("due", "Due or overdue", "due"),
@@ -27,7 +42,8 @@ INBOX_WIDGET_TYPES: tuple[str, ...] = tuple(
 )
 INBOX_WIDGET_TITLES = {key: title for key, title, _extra in INBOX_WIDGETS}
 INBOX_WIDGET_EXTRAS = {key: extra for key, _title, extra in INBOX_WIDGETS}
-WIDGET_TYPES: frozenset[str] = frozenset({WIDGET_SQL_TABLE, *INBOX_WIDGET_TYPES})
+WIDGET_TYPES: frozenset[str] = frozenset({*SQL_WIDGET_TYPES, *INBOX_WIDGET_TYPES})
+DEFAULT_CHART_LAYOUT: dict[str, int] = {"width": 2, "height": 2}
 MAX_TITLE_LENGTH = 200
 MAX_SQL_LENGTH = 20_000
 MIN_ROW_LIMIT = 1
@@ -42,6 +58,14 @@ DEFAULT_INBOX_LAYOUT: dict[str, int] = {"width": 2, "height": 1}
 
 def is_inbox_widget(widget_type: str) -> bool:
     return widget_type in INBOX_WIDGET_TITLES
+
+
+def is_sql_widget(widget_type: str) -> bool:
+    return widget_type in SQL_WIDGET_TYPES
+
+
+def is_chart_widget(widget_type: str) -> bool:
+    return widget_type in CHART_WIDGET_TYPES
 
 
 def clean_title(title: str) -> str:

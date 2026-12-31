@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 
 from keel.db.models import Project
 from keel.domain.access import Permission
+from keel.domain.chart import chart_error, chart_from_rows
 from keel.domain.enums import (
     INITIAL_PRIORITY,
     IssuePriority,
@@ -20,7 +21,13 @@ from keel.domain.enums import (
     types_in_hierarchy_order,
 )
 from keel.domain.errors import NotFoundError, WidgetKeyError
-from keel.domain.widget import INBOX_WIDGET_TITLES, is_inbox_widget
+from keel.domain.widget import (
+    INBOX_WIDGET_TITLES,
+    SQL_WIDGET_CHOICES,
+    is_chart_widget,
+    is_inbox_widget,
+    is_sql_widget,
+)
 from keel.paths import license_text
 from keel.services import access as access_service
 from keel.services import calendar as calendar_service
@@ -34,6 +41,7 @@ from keel.services import sprints as sprint_service
 from keel.services import wbs as wbs_service
 from keel.services import widgets as widget_service
 from keel.settings import KeelSettings
+from keel.web.chart import chart_svg
 from keel.web.context import Chrome, ChromeDep, SessionDep, get_templates, page_context
 from keel.web.filters import (
     FilterRequest,
@@ -128,6 +136,7 @@ def render_home(
     preview_result = None
     preview_error = ""
     preview_rows: tuple[tuple[object, ...], ...] = ()
+    preview_chart = ""
     if preview is not None:
         raw_limit = preview.get("row_limit")
         preview_limit = raw_limit if isinstance(raw_limit, int) else None
@@ -138,9 +147,28 @@ def render_home(
             str(preview.get("sql") or ""),
             preview_limit,
         )
+        preview_kind = str(preview.get("widget_type") or "")
+        if (
+            preview_result is not None
+            and not preview_error
+            and is_chart_widget(preview_kind)
+            and preview_rows
+        ):
+            try:
+                preview_chart = chart_svg(
+                    chart_from_rows(
+                        preview_kind,
+                        preview_result.columns,
+                        preview_rows,
+                    ),
+                    str(preview.get("title") or "Chart"),
+                )
+            except ValueError as exc:
+                preview_error = chart_error(str(exc))
         if widget_form is None:
             widget_form = {}
         widget_form = {**widget_form, **preview}
+        widget_form.setdefault("sql_choices", SQL_WIDGET_CHOICES)
     return get_templates().TemplateResponse(
         request,
         "home.html",
@@ -160,6 +188,7 @@ def render_home(
             preview_result=preview_result,
             preview_error=preview_error,
             preview_rows=preview_rows,
+            preview_chart=preview_chart,
         ),
     )
 
@@ -184,18 +213,21 @@ def _widget_form(
             "sql_table" if can_sql else missing[0][0]
         )
         inbox = is_inbox_widget(chosen)
+        kind = chosen if inbox or is_sql_widget(chosen) else "sql_table"
+        chart = is_chart_widget(kind)
         return {
             "id": "",
-            "widget_type": chosen if inbox or chosen == "sql_table" else "sql_table",
+            "widget_type": kind,
             "title": INBOX_WIDGET_TITLES.get(chosen, ""),
             "sql": "",
             "row_limit": "",
             "refresh_seconds": 0,
-            "width": 2 if inbox else 1,
-            "height": 1,
+            "width": 2 if inbox or chart else 1,
+            "height": 2 if chart else 1,
             "inbox": inbox,
             "missing_inbox": missing,
             "can_add_sql": can_sql,
+            "sql_choices": SQL_WIDGET_CHOICES,
         }
     if not wanted.isdigit():
         return None
@@ -221,6 +253,7 @@ def _widget_form(
         "inbox": inbox,
         "missing_inbox": missing,
         "can_add_sql": can_sql,
+        "sql_choices": SQL_WIDGET_CHOICES,
     }
 
 

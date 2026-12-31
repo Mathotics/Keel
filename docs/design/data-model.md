@@ -48,7 +48,7 @@ erDiagram
 | --- | --- | --- |
 | `id` | INTEGER | primary key |
 | `user_id` | INTEGER | not null, references `users(id)` `ON DELETE CASCADE` |
-| `widget_type` | TEXT | not null, `sql_table` or one inbox type (`now`, `due`, `week`, `month`, `starting`, `assigned`, `blocked`, `sprint`, `waiting`, `completed`) |
+| `widget_type` | TEXT | not null, `sql_table`, `sql_pie`, `sql_bar`, `sql_line`, or one inbox type (`now`, `due`, `week`, `month`, `starting`, `assigned`, `blocked`, `sprint`, `waiting`, `completed`) |
 | `title` | TEXT | not null |
 | `sql_encrypted` | TEXT | not null, Fernet token; never returned by the query call |
 | `configuration` | TEXT | not null, JSON row limit and auto-refresh |

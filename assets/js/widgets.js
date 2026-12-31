@@ -33,6 +33,153 @@
     return headers;
   };
 
+  const chartColors = ["#0068b0", "#0f7a73", "#b86a00", "#8b3a62", "#3d6b2f", "#5b4b8a", "#a33b32", "#2f5f8a"];
+
+  const chartNumber = (value) => {
+    if (value == null || value === "") {
+      return 0;
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  const chartSeries = (kind, columns, rows) => {
+    if (!columns.length) {
+      return { error: "The chart needs a numeric column after the label." };
+    }
+    const labels = rows.map((row) => (row[0] == null ? "" : String(row[0])));
+    const series = [];
+    columns.slice(1).forEach((name, offset) => {
+      const index = offset + 1;
+      const values = [];
+      for (const row of rows) {
+        const parsed = chartNumber(row[index]);
+        if (parsed == null) {
+          values.length = 0;
+          break;
+        }
+        values.push(parsed);
+      }
+      if (values.length === rows.length) {
+        series.push({ name, values });
+      }
+    });
+    if (rows.length && !series.length) {
+      return { error: "The chart needs a numeric column after the label." };
+    }
+    if (kind === "sql_pie" && series.length) {
+      const values = series[0].values;
+      if (values.some((value) => value < 0) || values.reduce((sum, value) => sum + value, 0) <= 0) {
+        return { error: "A pie chart needs positive values." };
+      }
+      return { labels, series: [series[0]] };
+    }
+    return { labels, series };
+  };
+
+  const escapeChart = (value) =>
+    String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+
+  const renderChart = (body, kind, columns, rows, title) => {
+    if (!rows.length) {
+      body.innerHTML = '<p class="keel-note">No rows.</p>';
+      return;
+    }
+    const chart = chartSeries(kind, columns, rows);
+    if (chart.error) {
+      body.innerHTML = "";
+      const alert = document.createElement("p");
+      alert.className = "keel-error";
+      alert.setAttribute("role", "alert");
+      alert.textContent = chart.error;
+      body.appendChild(alert);
+      return;
+    }
+    const width = 480;
+    const height = 240;
+    let drawing = "";
+    if (kind === "sql_pie") {
+      const values = chart.series[0].values;
+      const total = values.reduce((sum, value) => sum + value, 0);
+      let angle = -Math.PI / 2;
+      values.forEach((value, index) => {
+        const sweep = (value / total) * Math.PI * 2;
+        const color = chartColors[index % chartColors.length];
+        if (sweep >= Math.PI * 2 - 1e-9) {
+          drawing += `<circle cx="120" cy="120" r="88" fill="${color}"/>`;
+        } else {
+          const x1 = 120 + 88 * Math.cos(angle);
+          const y1 = 120 + 88 * Math.sin(angle);
+          const x2 = 120 + 88 * Math.cos(angle + sweep);
+          const y2 = 120 + 88 * Math.sin(angle + sweep);
+          const large = sweep > Math.PI ? 1 : 0;
+          drawing += `<path d="M 120 120 L ${x1} ${y1} A 88 88 0 ${large} 1 ${x2} ${y2} Z" fill="${color}"/>`;
+        }
+        angle += sweep;
+      });
+    } else {
+      const left = 36;
+      const top = 16;
+      const right = 464;
+      const bottom = 200;
+      const peak = Math.max(1, ...chart.series.flatMap((series) => series.values));
+      drawing += `<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#8aa0ad"/>`;
+      drawing += `<text x="4" y="${top + 8}" class="keel-chart__tick">${peak}</text>`;
+      if (kind === "sql_bar") {
+        const groupW = (right - left) / Math.max(chart.labels.length, 1);
+        const barW = Math.max(groupW / (chart.series.length + 1), 4);
+        chart.labels.forEach((label, group) => {
+          chart.series.forEach((series, index) => {
+            const value = series.values[group];
+            const barH = (value / peak) * (bottom - top);
+            const x = left + group * groupW + (index + 0.5) * barW;
+            drawing += `<rect x="${x}" y="${bottom - barH}" width="${barW}" height="${barH}" fill="${chartColors[index % chartColors.length]}"/>`;
+          });
+          drawing += `<text x="${left + group * groupW + groupW / 2}" y="220" text-anchor="middle" class="keel-chart__tick">${escapeChart(label.length > 10 ? label.slice(0, 9) + "…" : label)}</text>`;
+        });
+      } else {
+        const count = Math.max(chart.labels.length - 1, 1);
+        chart.series.forEach((series, index) => {
+          const color = chartColors[index % chartColors.length];
+          const points = series.values.map((value, offset) => {
+            const x = left + (chart.labels.length > 1 ? ((right - left) * offset) / count : (right - left) / 2);
+            const y = bottom - (value / peak) * (bottom - top);
+            drawing += `<circle cx="${x}" cy="${y}" r="3" fill="${color}"/>`;
+            return `${x},${y}`;
+          });
+          drawing += `<polyline fill="none" stroke="${color}" stroke-width="2" points="${points.join(" ")}"/>`;
+        });
+        chart.labels.forEach((label, offset) => {
+          const x = left + (chart.labels.length > 1 ? ((right - left) * offset) / count : (right - left) / 2);
+          drawing += `<text x="${x}" y="220" text-anchor="middle" class="keel-chart__tick">${escapeChart(label.length > 10 ? label.slice(0, 9) + "…" : label)}</text>`;
+        });
+      }
+    }
+    const legendItems =
+      kind === "sql_pie"
+        ? chart.labels.map((label, index) => ({
+            color: chartColors[index % chartColors.length],
+            text: `${label}: ${chart.series[0].values[index]}`,
+          }))
+        : chart.series.map((series, index) => ({
+            color: chartColors[index % chartColors.length],
+            text: series.name,
+          }));
+    const legend = legendItems
+      .map(
+        (item) =>
+          `<li><span class="keel-chart__swatch" style="background:${item.color}"></span>${escapeChart(item.text)}</li>`,
+      )
+      .join("");
+    body.innerHTML =
+      `<svg class="keel-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeChart(title)}">${drawing}</svg>` +
+      `<ul class="keel-chart__legend">${legend}</ul>`;
+  };
+
   const renderTable = (body, columns, rows) => {
     if (!columns.length) {
       body.innerHTML = '<p class="keel-note">No rows.</p>';
@@ -117,7 +264,12 @@
       }
       const limit = Number(card.getAttribute("data-keel-row-limit") || widget.row_limit || 0);
       const rows = limit > 0 ? payload.rows.slice(0, limit) : payload.rows;
-      renderTable(body, payload.columns || [], rows || []);
+      const chart = card.getAttribute("data-keel-chart");
+      if (chart) {
+        renderChart(body, chart, payload.columns || [], rows || [], widget.title || "Chart");
+      } else {
+        renderTable(body, payload.columns || [], rows || []);
+      }
     } catch (error) {
       body.innerHTML = "";
       const alert = document.createElement("p");

@@ -97,3 +97,25 @@ test("a SQL widget uses the saved fold key and cached rows", () => {
   assert.equal(homeCards({ widgets: [], inbox: null, folded: [], sorts: {}, sqlResults: {}, online: true }).length, 0);
   assert.equal(NO_WIDGETS, "No widgets yet.");
 });
+
+test("a chart widget keeps query order and draws from cached rows", () => {
+  const pie = widget({
+    id: 15,
+    widget_type: "sql_pie",
+    title: "Projects",
+    sql: "select key, 1 from projects",
+    row_limit: null,
+  });
+  assert.equal(foldId(pie), "w15");
+  const cards = homeCards({
+    widgets: [pie],
+    inbox: { sections: [] },
+    folded: [],
+    sorts: { w15: { column: 0, direction: "asc" } },
+    sqlResults: { 15: { columns: ["key", "n"], rows: [["OPS", 2], ["GRID", 1]] } },
+    online: true,
+  });
+  assert.equal(cards[0].chart, true);
+  assert.deepEqual(cards[0].rows, [["OPS", 2], ["GRID", 1]]);
+  assert.equal(cards[0].drawn.series[0].values[0], 2);
+});

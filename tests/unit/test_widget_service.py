@@ -123,6 +123,17 @@ def test_invalid_widget_and_missing_owner_are_refused(
         title="Mine",
         sql="SELECT 1",
     )
+    chart = widget_service.create_widget(
+        session,
+        owner,
+        settings,
+        widget_type="sql_bar",
+        title="Counts",
+        sql="SELECT 'A' AS name, 1 AS n",
+    )
+    assert chart.widget_type == "sql_bar"
+    assert chart.layout == {"width": 2, "height": 2}
+    assert chart.sql == "SELECT 'A' AS name, 1 AS n"
     assert member.user_id is not None
     with pytest.raises(NotFoundError):
         widget_service.get_widget(session, member.user_id, created.id, settings)

@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from keel.domain.widget import WIDGET_SQL_TABLE, is_inbox_widget
+from keel.domain.widget import is_inbox_widget, is_sql_widget
 
 
 class WidgetLayout(BaseModel):
@@ -27,7 +27,7 @@ class WidgetCreate(BaseModel):
 
     @model_validator(mode="after")
     def _sql_table_needs_command(self) -> WidgetCreate:
-        if self.widget_type == WIDGET_SQL_TABLE:
+        if is_sql_widget(self.widget_type):
             if not self.title.strip():
                 raise ValueError("Give the widget a title of at most 200 characters.")
             if not self.sql.strip():

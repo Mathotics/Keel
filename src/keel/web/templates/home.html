@@ -130,7 +130,9 @@
               <label for="widget-type">Type</label>
               <select id="widget-type" name="widget_type">
                 {% if widget_form.can_add_sql %}
-                <option value="sql_table"{% if widget_form.widget_type == "sql_table" %} selected{% endif %}>SQL Query Table</option>
+                {% for key, title in widget_form.sql_choices %}
+                <option value="{{ key }}"{% if widget_form.widget_type == key %} selected{% endif %}>{{ title }}</option>
+                {% endfor %}
                 {% endif %}
                 {% for key, title in widget_form.missing_inbox %}
                 <option value="{{ key }}"{% if widget_form.widget_type == key %} selected{% endif %}>{{ title }}</option>
@@ -181,6 +183,8 @@
           </form>
           {% if preview_error %}
           <p class="keel-error" role="alert">{{ preview_error }}</p>
+          {% elif preview_chart %}
+          {{ preview_chart | safe }}
           {% elif preview_result %}
           <div class="keel-table-scroll">
             <table class="keel-table">
@@ -213,7 +217,7 @@
         <div class="keel-widget-grid" data-keel-widget-grid>
           {% for card in widget_cards %}
           {% set widget = card.widget %}
-          <article class="keel-widget keel-widget--w{{ widget.layout.width }} keel-widget--h{{ widget.layout.height }} keel-widget--fold" data-keel-widget="{{ widget.id }}" data-keel-refresh="{{ widget.refresh_seconds if not card.inbox else 0 }}" data-keel-row-limit="{{ widget.row_limit or '' }}">
+          <article class="keel-widget keel-widget--w{{ widget.layout.width }} keel-widget--h{{ widget.layout.height }} keel-widget--fold" data-keel-widget="{{ widget.id }}" data-keel-refresh="{{ widget.refresh_seconds if not card.inbox else 0 }}" data-keel-row-limit="{{ widget.row_limit or '' }}"{% if card.chart %} data-keel-chart="{{ widget.widget_type }}"{% endif %}>
             <details class="keel-inbox"{% if not card.collapsed %} open{% endif %} data-keel-inbox-panel="{{ card.fold_key }}">
               <summary data-keel-widget-handle>
                 <h2>{{ widget.title }}</h2>
@@ -234,6 +238,18 @@
                 {% with pager=card.pager %}{% include "_pager.html" %}{% endwith %}
                 {% elif card.error %}
                 <p class="keel-error" role="alert">{{ card.error }}</p>
+                {% elif card.chart and card.result %}
+                {% if card.chart_svg %}
+                {{ card.chart_svg | safe }}
+                {% else %}
+                <p class="keel-note">No rows.</p>
+                {% endif %}
+                {% if card.result.omitted %}
+                <p class="keel-note">Some rows are hidden.</p>
+                {% endif %}
+                {% if card.result.truncated or (widget.row_limit and card.result.rows|length > widget.row_limit) %}
+                <p class="keel-note">The listing was cut to the row limit.</p>
+                {% endif %}
                 {% elif card.result %}
                 <div class="keel-table-scroll">
                   <table class="keel-table" data-keel-widget-table>

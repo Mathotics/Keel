@@ -141,3 +141,30 @@ def test_a_deleted_inbox_widget_can_be_added_back(client: TestClient) -> None:
     assert restored.status_code == 303
     home = client.get("/")
     assert "<h2>Assigned to me</h2>" in home.text
+
+
+def test_home_can_add_a_sql_chart_widget(client: TestClient) -> None:
+    client.post("/api/v1/projects", json={"key": "KEEL", "name": "Keel"})
+    form = client.get("/?widget=new")
+    assert "Pie Chart" in form.text
+    assert "Bar Chart" in form.text
+    assert "Line Chart" in form.text
+    created = client.post(
+        "/web/widgets",
+        data={
+            "title": "Project share",
+            "sql": "SELECT key, 1 AS n FROM projects",
+            "widget_type": "sql_pie",
+            "row_limit": "10",
+            "refresh_seconds": "0",
+            "width": "2",
+            "height": "2",
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303, created.text
+    home = client.get("/")
+    assert "<h2>Project share</h2>" in home.text
+    assert 'data-keel-chart="sql_pie"' in home.text
+    assert 'class="keel-chart"' in home.text
+    assert "KEEL" in home.text

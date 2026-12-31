@@ -53,6 +53,7 @@ def preview_widget(
     row_limit: Annotated[str, Form()] = "",
     refresh_seconds: Annotated[str, Form()] = "0",
     widget_id: Annotated[str, Form()] = "",
+    widget_type: Annotated[str, Form()] = "sql_table",
     width: Annotated[str, Form()] = "1",
     height: Annotated[str, Form()] = "1",
 ) -> HTMLResponse:
@@ -65,7 +66,7 @@ def preview_widget(
         "refresh_seconds": _int(refresh_seconds, 0),
         "width": _int(width, 1),
         "height": _int(height, 1),
-        "widget_type": "sql_table",
+        "widget_type": widget_type,
         "inbox": False,
         "missing_inbox": [],
         "can_add_sql": True,
