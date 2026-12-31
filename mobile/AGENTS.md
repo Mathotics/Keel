@@ -36,7 +36,7 @@ Do not run `npx expo lint`, `npx tsc --noEmit`, EAS, or Expo Go as the done bar.
 
 A `mobile/` screen change is finished only after the emulator loop in `.cursor/rules/android-emulator.mdc`. Follow `.cursor/skills/verify-keel/SKILL.md` for the rest of the done bar, including `npm test` and `poe scan-phone`.
 
-Build a release APK with `scripts\build-android.ps1` (or `scripts\build-android.bat`) from the repository root. That script is for a real phone. Do not use it for the emulator loop. Do not use EAS. Do not invent a keystore. Signing files stay in `%LOCALAPPDATA%\Keel\` and stay out of git. The script sets version name and version code from the git tag.
+Build a release APK with `.dev\build-android.ps1` (or `.dev\build-android.bat`) from the repository root. That script is for a real phone. Do not use it for the emulator loop. Do not use EAS. Do not invent a keystore. Signing files stay in `%LOCALAPPDATA%\Keel\` and stay out of git. The script sets version name and version code from the git tag.
 
 ## Native folders and secrets
 

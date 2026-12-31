@@ -9,7 +9,7 @@ Keel already shows a product version in the web footer as `Keel` plus the runnin
 
 This record replaces the rule in the persistent version footer that `[project].version` in `pyproject.toml` is the only written version. The footer itself stays.
 
-The product also has a phone app. As of 2026-12-05 the release APK takes its version name and version code from these same tags. The numbers are applied when `scripts/build-android.ps1` runs and are not written back into the repository.
+The product also has a phone app. As of 2026-12-05 the release APK takes its version name and version code from these same tags. The numbers are applied when `.dev/build-android.ps1` runs and are not written back into the repository.
 
 ## Problem Statement
 

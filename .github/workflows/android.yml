@@ -77,7 +77,7 @@ jobs:
           KEEL_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEEL_ANDROID_KEYSTORE_PASSWORD }}
           KEEL_ANDROID_KEY_ALIAS: ${{ secrets.KEEL_ANDROID_KEY_ALIAS }}
           KEEL_ANDROID_KEY_PASSWORD: ${{ secrets.KEEL_ANDROID_KEY_PASSWORD }}
-        run: pwsh -File ./scripts/build-android.ps1 -Destination "$RUNNER_TEMP/keel-shell.apk"
+        run: pwsh -File ./.dev/build-android.ps1 -Destination "$RUNNER_TEMP/keel-shell.apk"
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
