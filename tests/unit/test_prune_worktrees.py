@@ -79,7 +79,7 @@ def _run(
 ) -> subprocess.CompletedProcess[str]:
     script = (
         repo
-        / "scripts"
+        / ".dev"
         / {
             "powershell": "prune-worktrees.ps1",
             "bat": "prune-worktrees.bat",
@@ -143,10 +143,10 @@ def _build(tmp_path: Path) -> Path:
     _git(repo, "checkout", "-b", "fresh-loose")
     _git(repo, "commit", "--allow-empty", "-m", "loose")
     _git(repo, "checkout", "main")
-    destination = repo / "scripts"
+    destination = repo / ".dev"
     destination.mkdir()
     for name in SCRIPTS:
-        shutil.copyfile(ROOT / "scripts" / name, destination / name)
+        shutil.copyfile(ROOT / ".dev" / name, destination / name)
     return repo
 
 
@@ -287,4 +287,4 @@ def test_onboard_registers_the_prune_alias() -> None:
     for name in ("onboard.ps1", "onboard.sh", "onboard.bat"):
         text = (ROOT / "scripts" / name).read_text(encoding="utf-8")
         assert "prune-worktrees" in text
-        assert "scripts/prune-worktrees.sh" in text
+        assert ".dev/prune-worktrees.sh" in text

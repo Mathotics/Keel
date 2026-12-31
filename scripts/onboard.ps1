@@ -27,7 +27,7 @@ $GitAliases = [ordered]@{
     conflicts         = "diff --name-only --diff-filter=U"
     oops              = "reset --soft HEAD~1"
     purge             = "clean -fdx -e .venv/ -e venv/ -e user/"
-    "prune-worktrees" = '!f() { bash "$(git rev-parse --show-toplevel)/scripts/prune-worktrees.sh" "$@"; }; f'
+    "prune-worktrees" = '!f() { bash "$(git rev-parse --show-toplevel)/.dev/prune-worktrees.sh" "$@"; }; f'
 }
 function ConvertTo-WindowsArg([string]$Text) {
     # PowerShell re-reads a native argument that contains quotes. The

@@ -1,7 +1,7 @@
 @echo off
 REM Remove merged and stale git worktrees and their local branches.
 REM Usage:
-REM   scripts\prune-worktrees.bat [--dry-run] [--stale] [--force]
+REM   .dev\prune-worktrees.bat [--dry-run] [--stale] [--force]
 setlocal EnableExtensions EnableDelayedExpansion
 
 set "SCRIPT_DIR=%~dp0"
@@ -27,7 +27,7 @@ set "SCRIPT_TOP="
 goto :parse_args
 
 :usage
-echo Usage: scripts\prune-worktrees.bat [options]
+echo Usage: .dev\prune-worktrees.bat [options]
 echo.
 echo With no options, remove every managed worktree whose branch is merged
 echo into the default branch, and every local branch that is merged into the
