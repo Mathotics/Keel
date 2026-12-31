@@ -73,6 +73,6 @@ repos:
       - id: pytest-unit
         name: unit tests
         language: system
-        entry: python scripts/pre_commit_pytest.py
+        entry: python .dev/pre_commit_pytest.py
         pass_filenames: false
         always_run: true
