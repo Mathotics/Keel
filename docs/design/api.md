@@ -244,7 +244,13 @@ Source and target may belong to different projects; each entry carries its issue
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/v1/query/schema` | Tables and columns the caller may query. Requires Run SQL queries. Secret columns and sensitive tables are left out. Does not accept SQL |
-| `POST` | `/api/v1/query` | Run one read-only SQL command — `{sql}`. Requires Run SQL queries. Returns `{columns, rows, omitted, truncated}`. `omitted` is true when the caller is not an Owner and the database holds any row they may not see, worked out from table row counts before the command runs. It does not depend on the command, so it cannot be used to test a hidden value, and it does not name a hidden project or count hidden rows. `truncated` is true when a configured row maximum cut the visible listing. A write, a second command, or a secret column is refused with no rows. The SQL text is not stored |
+| `POST` | `/api/v1/query` | Run one read-only SQL command — `{sql}`. Requires Run SQL queries. Returns `{columns, rows, omitted, truncated}`. `omitted` is true when the caller is not an Owner and the database holds any row they may not see, worked out from table row counts before the command runs. It does not depend on the command, so it cannot be used to test a hidden value, and it does not name a hidden project or count hidden rows. `truncated` is true when a configured row maximum cut the visible listing. A write, a second command, or a secret column is refused with no rows. A one-off command is not stored. Saved home-widget SQL is stored encrypted ([Home page widgets](../adr/home-page-widgets.md)) |
+| `GET` | `/api/v1/widgets` | The signed-in person's home widgets, including decrypted SQL for that owner. Inbox widgets are seeded once if they have not been |
+| `POST` | `/api/v1/widgets` | Create a widget — `{widget_type, title?, sql?, row_limit?, refresh_seconds?, layout?}`. SQL Query Table, Pie Chart, Bar Chart, and Line Chart require Run SQL queries and a command. An inbox type does not, and a person may own at most one of each inbox type |
+| `PUT` | `/api/v1/widgets/order` | Replace the signed-in person's widget order — `{ids}` |
+| `GET` | `/api/v1/widgets/{widget_id}` | Read one of the signed-in person's widgets |
+| `PATCH` | `/api/v1/widgets/{widget_id}` | Change title, SQL, row limit, refresh, layout, or position |
+| `DELETE` | `/api/v1/widgets/{widget_id}` | Delete one of the signed-in person's widgets |
 
 ## Errors
 

@@ -47,6 +47,12 @@ def test_a_bare_url_is_linked() -> None:
     assert 'href="https://example.com/docs"' in html
 
 
+def test_a_bare_email_stays_plain_text() -> None:
+    html = str(render_markdown("Write to person@example.com for more."))
+    assert "person@example.com" in html
+    assert "mailto:" not in html
+
+
 def test_fenced_code_and_a_table_become_html() -> None:
     html = str(
         render_markdown(

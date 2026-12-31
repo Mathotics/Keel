@@ -32,6 +32,8 @@ class KeelSettings(BaseSettings):
     # 0 turns that limit off. Both start off on a new server.
     query_max_rows: int = Field(default=0, ge=0)
     query_max_seconds: int = Field(default=0, ge=0)
+    # Fernet key for saved widget SQL. Empty keeps a key file beside the database.
+    widget_sql_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""

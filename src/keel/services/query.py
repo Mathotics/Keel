@@ -71,6 +71,7 @@ class SchemaTable:
 @dataclass(frozen=True)
 class _Scope:
     owner: bool
+    user_id: int
     listed: frozenset[int] | None
     issues: frozenset[int] | None
     sprints: frozenset[int] | None
@@ -154,9 +155,11 @@ def _accepted_command(sql: str) -> str:
 
 
 def _scope(session: Session, actor: Access) -> _Scope:
+    user_id = actor.user_id if actor.user_id is not None else -1
     if actor.is_owner:
         return _Scope(
             owner=True,
+            user_id=user_id,
             listed=None,
             issues=None,
             sprints=None,
@@ -172,6 +175,7 @@ def _scope(session: Session, actor: Access) -> _Scope:
         listed = actor.project_ids
     return _Scope(
         owner=False,
+        user_id=user_id,
         listed=listed,
         issues=project_ids_holding(session, actor, Permission.VIEW_ISSUES),
         sprints=project_ids_holding(session, actor, Permission.VIEW_SPRINTS),
@@ -211,7 +215,10 @@ def _rows_hidden(
         work = name not in ADMIN_TABLES
         if table_list and (not work or not _can_query(name, scope)):
             return True
-        where, params = _filter(name, scope) if work else ("0", ())
+        if name == "user_widgets":
+            where, params = _filter(name, scope)
+        else:
+            where, params = _filter(name, scope) if work else ("0", ())
         if where == "1":
             continue
         table = _quote(name)
@@ -250,7 +257,9 @@ def _snapshot(
             continue
         where = "1"
         params: tuple[object, ...] = ()
-        if scope.owner:
+        if name == "user_widgets":
+            where, params = _filter(name, scope)
+        elif scope.owner:
             where, params = "1", ()
         elif not work:
             where, params = "0", ()
@@ -401,6 +410,8 @@ def _can_query(name: str, scope: _Scope) -> bool:
         return _any(scope.notes)
     if name == "labels":
         return _any(scope.issues) or _any(scope.schedules)
+    if name == "user_widgets":
+        return True
     return False
 
 
@@ -436,6 +447,8 @@ def _filter(name: str, scope: _Scope) -> tuple[str, tuple[object, ...]]:
         return _note_filter(name, scope)
     if name == "labels":
         return _label_filter(scope)
+    if name == "user_widgets":
+        return "user_id = ?", (scope.user_id,)
     if name in ADMIN_TABLES:
         return "0", ()
     return "0", ()

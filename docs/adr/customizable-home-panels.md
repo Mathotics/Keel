@@ -1,9 +1,11 @@
 # Customizable home panels
 
 * **Status:** Accepted
-* **Date:** 2026-10-01
+* **Date:** 2026-12-30
 
 > **Amendment.** [Now on the home inbox](now-home-panel.md) adds **Now** at the front of the default stack. Remove, Add, and reorder apply to it. The out-of-scope line that forbids a new panel type is the scope of this customization work, not a ban on later panels.
+>
+> **Amendment.** [Home page widgets](home-page-widgets.md) replaces this cookie layout. Home order, size, and delete now live on the signed-in person's widget rows. Fold stays in `keel_inbox`.
 
 ## Background
 

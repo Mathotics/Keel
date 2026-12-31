@@ -21,6 +21,7 @@ from keel.web.routes import (
     search,
     sprints,
     users,
+    widgets,
 )
 
 router = APIRouter()
@@ -43,5 +44,6 @@ router.include_router(schedules.router)
 router.include_router(notes.router)
 router.include_router(issues.router)
 router.include_router(users.router)
+router.include_router(widgets.router)
 router.include_router(forms.router)
 router.include_router(lookup.router)

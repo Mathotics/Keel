@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 
 from keel.db.models import Project
 from keel.domain.access import Permission
+from keel.domain.chart import chart_error, chart_from_rows
 from keel.domain.enums import (
     INITIAL_PRIORITY,
     IssuePriority,
@@ -18,6 +19,14 @@ from keel.domain.enums import (
     risk_assessments_in_rank_order,
     statuses_in_workflow_order,
     types_in_hierarchy_order,
+)
+from keel.domain.errors import NotFoundError, WidgetKeyError
+from keel.domain.widget import (
+    INBOX_WIDGET_TITLES,
+    SQL_WIDGET_CHOICES,
+    is_chart_widget,
+    is_inbox_widget,
+    is_sql_widget,
 )
 from keel.paths import license_text
 from keel.services import access as access_service
@@ -30,7 +39,10 @@ from keel.services import lookup as lookup_service
 from keel.services import projects as project_service
 from keel.services import sprints as sprint_service
 from keel.services import wbs as wbs_service
-from keel.web.context import ChromeDep, SessionDep, get_templates, page_context
+from keel.services import widgets as widget_service
+from keel.settings import KeelSettings
+from keel.web.chart import chart_svg
+from keel.web.context import Chrome, ChromeDep, SessionDep, get_templates, page_context
 from keel.web.filters import (
     FilterRequest,
     date_pairs,
@@ -39,20 +51,8 @@ from keel.web.filters import (
     read_bar,
     sprint_menu,
 )
-from keel.web.home_layout import (
-    EXTRAS,
-    HOME_COOKIE,
-    TITLES,
-    parse_layout,
-    section_rows,
-)
-from keel.web.inbox import INBOX_COOKIE, SECTIONS, encode_toggle, parse_collapsed
-from keel.web.paging import (
-    DEFAULT_PAGE_SIZE,
-    PagerRequest,
-    page_rows,
-    table_pagers,
-)
+from keel.web.inbox import INBOX_COOKIE, encode_toggle, parse_collapsed
+from keel.web.widgets import home_cards, preview_card
 
 router = APIRouter()
 
@@ -96,6 +96,172 @@ def home(
     error: str | None = None,
 ) -> HTMLResponse:
     """Personal inbox for the acting user; `/projects` stays the directory."""
+    loaded = _load_home(request, chrome, session)
+    return render_home(
+        request,
+        chrome,
+        session,
+        inbox=loaded["inbox"],  # type: ignore[arg-type]
+        has_projects=bool(loaded["has_projects"]),
+        collapsed=loaded["collapsed"],
+        inbox_toggle=loaded["inbox_toggle"],
+        error=error,
+    )
+
+
+def render_home(
+    request: Request,
+    chrome: Chrome,
+    session: SessionDep,
+    *,
+    inbox: home_service.HomeInbox,
+    has_projects: bool,
+    collapsed: object,
+    inbox_toggle: object,
+    error: str | None = None,
+    preview: dict[str, object] | None = None,
+) -> HTMLResponse:
+    settings = request.app.state.settings
+    assert isinstance(settings, KeelSettings)
+    widget_form = _widget_form(request, chrome, session, settings)
+    collapsed_keys = collapsed if isinstance(collapsed, frozenset) else frozenset()
+    cards = home_cards(
+        session,
+        chrome.access,
+        settings,
+        request,
+        inbox,
+        collapsed_keys,
+    )
+    preview_result = None
+    preview_error = ""
+    preview_rows: tuple[tuple[object, ...], ...] = ()
+    preview_chart = ""
+    if preview is not None:
+        raw_limit = preview.get("row_limit")
+        preview_limit = raw_limit if isinstance(raw_limit, int) else None
+        preview_result, preview_error, preview_rows = preview_card(
+            session,
+            chrome.access,
+            settings,
+            str(preview.get("sql") or ""),
+            preview_limit,
+        )
+        preview_kind = str(preview.get("widget_type") or "")
+        if (
+            preview_result is not None
+            and not preview_error
+            and is_chart_widget(preview_kind)
+            and preview_rows
+        ):
+            try:
+                preview_chart = chart_svg(
+                    chart_from_rows(
+                        preview_kind,
+                        preview_result.columns,
+                        preview_rows,
+                    ),
+                    str(preview.get("title") or "Chart"),
+                )
+            except ValueError as exc:
+                preview_error = chart_error(str(exc))
+        if widget_form is None:
+            widget_form = {}
+        widget_form = {**widget_form, **preview}
+        widget_form.setdefault("sql_choices", SQL_WIDGET_CHOICES)
+    return get_templates().TemplateResponse(
+        request,
+        "home.html",
+        page_context(
+            request,
+            chrome,
+            inbox=inbox,
+            has_projects=has_projects,
+            statuses=statuses_in_workflow_order(),
+            collapsed_inbox=collapsed,
+            inbox_toggle=inbox_toggle,
+            error=error,
+            widget_cards=cards,
+            widget_form=widget_form,
+            can_add_widget=chrome.current_user is not None,
+            can_add_sql=chrome.access.allows(Permission.RUN_QUERY.value),
+            preview_result=preview_result,
+            preview_error=preview_error,
+            preview_rows=preview_rows,
+            preview_chart=preview_chart,
+        ),
+    )
+
+
+def _widget_form(
+    request: Request,
+    chrome: Chrome,
+    session: SessionDep,
+    settings: KeelSettings,
+) -> dict[str, object] | None:
+    wanted = request.query_params.get("widget")
+    if not wanted:
+        return None
+    if chrome.current_user is None:
+        return None
+    missing = widget_service.missing_inbox_types(session, chrome.current_user.id)
+    can_sql = chrome.access.allows(Permission.RUN_QUERY.value)
+    if wanted == "new":
+        if not missing and not can_sql:
+            return None
+        chosen = request.query_params.get("type") or (
+            "sql_table" if can_sql else missing[0][0]
+        )
+        inbox = is_inbox_widget(chosen)
+        kind = chosen if inbox or is_sql_widget(chosen) else "sql_table"
+        chart = is_chart_widget(kind)
+        return {
+            "id": "",
+            "widget_type": kind,
+            "title": INBOX_WIDGET_TITLES.get(chosen, ""),
+            "sql": "",
+            "row_limit": "",
+            "refresh_seconds": 0,
+            "width": 2 if inbox or chart else 1,
+            "height": 2 if chart else 1,
+            "inbox": inbox,
+            "missing_inbox": missing,
+            "can_add_sql": can_sql,
+            "sql_choices": SQL_WIDGET_CHOICES,
+        }
+    if not wanted.isdigit():
+        return None
+    try:
+        widget = widget_service.get_widget(
+            session,
+            chrome.current_user.id,
+            int(wanted),
+            settings,
+        )
+    except (NotFoundError, WidgetKeyError):
+        return None
+    inbox = is_inbox_widget(widget.widget_type)
+    return {
+        "id": widget.id,
+        "widget_type": widget.widget_type,
+        "title": widget.title,
+        "sql": widget.sql,
+        "row_limit": "" if widget.row_limit is None else widget.row_limit,
+        "refresh_seconds": widget.refresh_seconds,
+        "width": widget.layout["width"],
+        "height": widget.layout["height"],
+        "inbox": inbox,
+        "missing_inbox": missing,
+        "can_add_sql": can_sql,
+        "sql_choices": SQL_WIDGET_CHOICES,
+    }
+
+
+def _load_home(
+    request: Request,
+    chrome: Chrome,
+    session: SessionDep,
+) -> dict[str, object]:
     inbox = home_service.HomeInbox()
     visible_projects = access_service.project_ids_holding(
         session, chrome.access, Permission.VIEW_ISSUES
@@ -107,57 +273,16 @@ def home(
             project_ids=visible_projects,
         )
     collapsed = parse_collapsed(request.cookies.get(INBOX_COOKIE))
-    layout = parse_layout(request.cookies.get(HOME_COOKIE))
-    visible = []
-    for key in layout.order:
-        if key in layout.hidden:
-            continue
-        rows = section_rows(inbox, key)
-        if rows:
-            visible.append((key, TITLES[key], rows, EXTRAS[key]))
-    pagers = table_pagers(
-        "/",
-        [
-            PagerRequest(
-                label="Issues per page",
-                field_id=f"home-{key}-size",
-                aria_label=f"{title} pages",
-                empty="0 issues",
-                total=len(rows),
-                page=_query_int(request, f"{key}_page", 1),
-                size=_query_int(request, f"{key}_size", DEFAULT_PAGE_SIZE),
-                key=key,
-            )
-            for key, title, rows, _extra in visible
-        ],
-    )
-    panels = [
-        (key, title, page_rows(rows, pager.window), extra, pager)
-        for (key, title, rows, extra), pager in zip(visible, pagers, strict=True)
-    ]
 
     def inbox_toggle(key: str) -> str:
         return encode_toggle(collapsed, key)
 
-    return get_templates().TemplateResponse(
-        request,
-        "home.html",
-        page_context(
-            request,
-            chrome,
-            inbox=inbox,
-            has_projects=_has_visible_projects(session, visible_projects),
-            statuses=statuses_in_workflow_order(),
-            collapsed_inbox=collapsed,
-            inbox_toggle=inbox_toggle,
-            home_panels=panels,
-            home_hidden=[
-                (key, TITLES[key]) for key in SECTIONS if key in layout.hidden
-            ],
-            home_visible=",".join(key for key, _title, _rows, _extra, _pager in panels),
-            error=error,
-        ),
-    )
+    return {
+        "inbox": inbox,
+        "has_projects": _has_visible_projects(session, visible_projects),
+        "collapsed": collapsed,
+        "inbox_toggle": inbox_toggle,
+    }
 
 
 def _has_visible_projects(

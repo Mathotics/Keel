@@ -27,6 +27,7 @@ def test_default_settings() -> None:
     assert settings.request_log_max_bytes == 100 * 1024 * 1024
     assert settings.query_max_rows == 0
     assert settings.query_max_seconds == 0
+    assert settings.widget_sql_key == ""
     assert settings.notification_read_retention_days == 3
     assert settings.notification_issued_retention_days == 14
     assert settings.notification_update_quiet_minutes == 5

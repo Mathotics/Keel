@@ -25,15 +25,16 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { loadBacklog, loadBoards, loadCalendarIssues, loadCatalog, loadCompletedAt, loadGanttLinks, loadInboxIssues, loadIssueDetail, loadProfile, loadProjectSprints, loadSnapshots, login, read, readAll, renameLabel, requestPasswordReset, requestUsername, revokeToken, send } from "./src/api";
+import { canRunQuery, loadBacklog, loadBoards, loadCalendarIssues, loadCatalog, loadCompletedAt, loadGanttLinks, loadInboxIssues, loadIssueDetail, loadProfile, loadProjectSprints, loadSnapshots, loadWidgets, login, read, readAll, renameLabel, requestPasswordReset, requestUsername, revokeToken, runQuery, send } from "./src/api";
 import { backlogView } from "./src/backlog";
 import { boardView } from "./src/board";
 import { calendarView, focusForView, moveFocus } from "./src/calendar";
 import { ganttView, focusForView as ganttFocusForView, moveFocus as ganttMoveFocus } from "./src/gantt";
 import { linkMap } from "./src/linkmap";
 import { wbsView } from "./src/wbs";
-import { arrangeInbox, blankLayout, hideSection, homeKey, moveSection, parseLayout, showSection } from "./src/home";
 import { inboxView } from "./src/inbox";
+import { CHART_CHOICES, pieSlices } from "./src/charts";
+import { NO_WIDGETS, QUERY_DENIED, SQL_TABLE, SQL_TYPES, defaultWidgets, foldStoreKey, homeCards, missingInbox, nextSort, parseFolded, parseSqlCache, parseWidgets, sqlCacheKey, widgetsKey } from "./src/widgets";
 import { findView } from "./src/find";
 import { blankFilter, filterMenus, labelOptions, peopleOptions, projectOptions, sprintOptions, toggleChoice } from "./src/filters";
 import { BASES, DELETE_BODY, DELETE_TITLE, DELETED, FREQS, MONTHS, PRIORITIES, SCOPES, SPAWNS, WEEKDAYS, blankItem, blankRecipe, childTypeOf, parentChoices, prepareRecipe, recipeFromSeries, seriesView } from "./src/series";
@@ -263,7 +264,13 @@ export default function App() {
   const [scheduleNotice, setScheduleNotice] = useState("");
   const [listFilter, setListFilter] = useState(blankFilter);
   const [filterSprints, setFilterSprints] = useState([]);
-  const [homeLayout, setHomeLayout] = useState(null);
+  const [homeWidgets, setHomeWidgets] = useState(null);
+  const [homeFolded, setHomeFolded] = useState([]);
+  const [homeSorts, setHomeSorts] = useState({});
+  const [sqlResults, setSqlResults] = useState({});
+  const sqlResultsRef = useRef({});
+  const [canAddSql, setCanAddSql] = useState(false);
+  const [widgetForm, setWidgetForm] = useState(null);
   const accountRef = useRef(null);
   const phaseRef = useRef("booting");
   const openedPushRef = useRef(false);
@@ -1153,7 +1160,9 @@ export default function App() {
     const userId = String(result.userId);
     if (userId !== currentAccount.userId) {
       await SecureStore.setItemAsync(USER_ID_KEY, userId);
-      setAccount({ ...currentAccount, userId });
+      const signed = { ...currentAccount, userId };
+      accountRef.current = signed;
+      setAccount(signed);
     }
     await persistLibrary(userId, nextStore);
     librarySyncedAt.current = Date.now();
@@ -1218,6 +1227,48 @@ export default function App() {
     });
   }
 
+  async function refreshSqlWidgets(currentAccount, widgets, replaceAll = false) {
+    const next = replaceAll ? {} : { ...sqlResultsRef.current };
+    for (const widget of widgets || []) {
+      if (!SQL_TYPES.includes(widget.widget_type) || !widget.id) {
+        continue;
+      }
+      try {
+        const result = await runQuery(currentAccount.origin, currentAccount.token, widget.sql);
+        next[widget.id] = {
+          columns: result.columns || [],
+          rows: result.rows || [],
+          omitted: Boolean(result.omitted),
+          truncated: Boolean(result.truncated),
+          error: "",
+        };
+      } catch (err) {
+        if (err.status === 401) {
+          throw err;
+        }
+        next[widget.id] = {
+          columns: [],
+          rows: [],
+          omitted: false,
+          truncated: false,
+          error: err.status === 403 ? QUERY_DENIED : err.message || FAILED,
+        };
+      }
+    }
+    await rememberSqlResults(currentAccount.userId, next);
+  }
+
+  async function refreshWidgets(currentAccount) {
+    if (forcedOffline() || !currentAccount.userId) {
+      return homeWidgets || defaultWidgets();
+    }
+    const widgets = await loadWidgets(currentAccount.origin, currentAccount.token);
+    await rememberWidgets(currentAccount.userId, widgets || []);
+    setCanAddSql(await canRunQuery(currentAccount.origin, currentAccount.token));
+    await refreshSqlWidgets(currentAccount, widgets || [], true);
+    return widgets || [];
+  }
+
   async function refreshInbox(currentAccount, currentLibrary) {
     if (forcedOffline() || !currentAccount.userId) {
       return;
@@ -1235,6 +1286,7 @@ export default function App() {
       const times = await loadCompletedAt(currentAccount.origin, currentAccount.token, issues);
       setRemoteIssues(issues.map((issue) => ({ ...issue, completedOn: times[issue.id] || null })));
       setInboxMode("online");
+      await refreshWidgets(currentAccount);
       setWorkError("");
     } catch (err) {
       if (err.status === 401) {
@@ -2890,24 +2942,54 @@ export default function App() {
   useEffect(() => {
     const userId = account && account.userId;
     if (!userId) {
-      setHomeLayout(account ? blankLayout() : null);
+      setHomeWidgets(account ? defaultWidgets() : null);
+      setHomeFolded([]);
+      setHomeSorts({});
+      sqlResultsRef.current = {};
+      setSqlResults({});
+      setCanAddSql(false);
+      setWidgetForm(null);
       return undefined;
     }
     let active = true;
-    AsyncStorage.getItem(homeKey(userId)).then((raw) => {
-      if (active) {
-        setHomeLayout(parseLayout(raw));
+    Promise.all([
+      AsyncStorage.getItem(widgetsKey(userId)),
+      AsyncStorage.getItem(foldStoreKey(userId)),
+      AsyncStorage.getItem(sqlCacheKey(userId)),
+    ]).then(([widgetsRaw, foldedRaw, sqlRaw]) => {
+      if (!active) {
+        return;
       }
+      setHomeWidgets(parseWidgets(widgetsRaw) || defaultWidgets());
+      setHomeFolded(parseFolded(foldedRaw));
+      const cachedSql = parseSqlCache(sqlRaw);
+      sqlResultsRef.current = cachedSql;
+      setSqlResults(cachedSql);
     });
     return () => {
       active = false;
     };
   }, [account && account.userId]);
 
-  async function rememberHome(next) {
-    setHomeLayout(next);
-    if (account && account.userId) {
-      await AsyncStorage.setItem(homeKey(account.userId), JSON.stringify(next));
+  async function rememberWidgets(userId, widgets) {
+    setHomeWidgets(widgets);
+    if (userId) {
+      await AsyncStorage.setItem(widgetsKey(userId), JSON.stringify(widgets));
+    }
+  }
+
+  async function rememberFolded(userId, folded) {
+    setHomeFolded(folded);
+    if (userId) {
+      await AsyncStorage.setItem(foldStoreKey(userId), JSON.stringify(folded));
+    }
+  }
+
+  async function rememberSqlResults(userId, results) {
+    sqlResultsRef.current = results;
+    setSqlResults(results);
+    if (userId) {
+      await AsyncStorage.setItem(sqlCacheKey(userId), JSON.stringify(results));
     }
   }
 
@@ -2940,8 +3022,11 @@ export default function App() {
       try {
         if (!knownOffline()) {
           const next = await refreshLibrary(account, store);
-          if (active && account.userId) {
-            await refreshInbox(account, next || store);
+          const current = accountRef.current && accountRef.current.userId
+            ? accountRef.current
+            : account;
+          if (active && current.userId) {
+            await refreshInbox(current, next || store);
           }
         }
       } catch (err) {
@@ -3636,19 +3721,129 @@ export default function App() {
           account={account}
           busy={busy}
           error={workError}
-          inbox={
+          cards={
             account.userId && libraryReady
-              ? arrangeInbox(inboxView({
+              ? homeCards({
+                  widgets: homeWidgets,
+                  inbox: inboxView({
+                    library,
+                    userId: Number(account.userId),
+                    today: localToday(),
+                    remote: inboxMode === "online" ? remoteIssues || [] : null,
+                    offsetMinutes: new Date().getTimezoneOffset(),
+                  }),
+                  folded: homeFolded,
+                  sorts: homeSorts,
+                  sqlResults,
+                  online: inboxMode === "online",
+                })
+              : null
+          }
+          inboxBanner={
+            account.userId && libraryReady
+              ? inboxView({
                   library,
                   userId: Number(account.userId),
                   today: localToday(),
                   remote: inboxMode === "online" ? remoteIssues || [] : null,
                   offsetMinutes: new Date().getTimezoneOffset(),
-                }), homeLayout || blankLayout())
-              : null
+                }).banner
+              : ""
           }
-          layout={homeLayout}
-          onLayout={rememberHome}
+          needsConnection={
+            account.userId && libraryReady
+              ? inboxView({
+                  library,
+                  userId: Number(account.userId),
+                  today: localToday(),
+                  remote: inboxMode === "online" ? remoteIssues || [] : null,
+                  offsetMinutes: new Date().getTimezoneOffset(),
+                }).needsConnection
+              : ""
+          }
+          canAddSql={canAddSql}
+          missing={missingInbox(homeWidgets || defaultWidgets())}
+          form={widgetForm}
+          onForm={setWidgetForm}
+          onFold={async (card) => {
+            const key = card.foldKey;
+            const next = homeFolded.includes(key)
+              ? homeFolded.filter((item) => item !== key)
+              : [...homeFolded, key];
+            await rememberFolded(account.userId, next);
+          }}
+          onSort={(card, column) => {
+            setHomeSorts((current) => ({
+              ...current,
+              [card.foldKey]: nextSort(current[card.foldKey], column),
+            }));
+          }}
+          onDelete={async (card) => {
+            if (!card.widget.id) {
+              setWorkError("This widget needs a connection.");
+              return;
+            }
+            try {
+              await send(account.origin, account.token, "DELETE", `/api/v1/widgets/${card.widget.id}`);
+              await refreshWidgets(account);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
+          onSaveWidget={async (draft) => {
+            try {
+              const payload = {
+                widget_type: draft.widget_type,
+                title: draft.title,
+                sql: draft.sql,
+                row_limit: draft.row_limit ? Number(draft.row_limit) : null,
+                refresh_seconds: draft.refresh_seconds ? Number(draft.refresh_seconds) : 0,
+              };
+              if (draft.id) {
+                await send(account.origin, account.token, "PATCH", `/api/v1/widgets/${draft.id}`, {
+                  title: draft.title,
+                  sql: draft.inbox ? undefined : draft.sql,
+                  row_limit: draft.inbox ? undefined : payload.row_limit,
+                  refresh_seconds: draft.inbox ? undefined : payload.refresh_seconds,
+                });
+              } else {
+                await send(account.origin, account.token, "POST", "/api/v1/widgets", payload);
+              }
+              setWidgetForm(null);
+              await refreshWidgets(account);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
+          onRefreshWidget={async (card) => {
+            try {
+              if (card.inbox) {
+                await refreshInbox(account, library);
+                return;
+              }
+              await refreshSqlWidgets(account, [card.widget]);
+            } catch (err) {
+              if (err.status === 401) {
+                await clearAccount();
+                setTone("error");
+                setMessage("Sign in.");
+                return;
+              }
+              setWorkError(err.message || FAILED);
+            }
+          }}
           onCreate={() => {
             listPhase.current = "home";
             setMessage("");
@@ -6958,9 +7153,129 @@ function GanttScreen({
   );
 }
 
+function sortMark(sort, column) {
+  if (!sort || sort.column !== column) {
+    return "";
+  }
+  return sort.direction === "desc" ? " ↓" : " ↑";
+}
+
+function ChartView({ chart }) {
+  if (!chart || !chart.labels || !chart.labels.length) {
+    return <Text style={styles.message}>No rows.</Text>;
+  }
+  if (chart.kind === "sql_pie") {
+    const slices = pieSlices(chart);
+    return (
+      <View style={styles.chartBlock}>
+        <View style={styles.pieRow}>
+          {Array.from({ length: 36 }, (_, index) => {
+            const at = (index + 0.5) / 36;
+            const slice = slices.find((item) => at >= item.start && at < item.start + item.portion) || slices[slices.length - 1];
+            const angle = (index / 36) * 2 * Math.PI - Math.PI / 2;
+            return (
+              <View
+                key={`pie-${index}`}
+                style={[
+                  styles.pieDot,
+                  {
+                    backgroundColor: slice ? slice.color : "#EBF0F3",
+                    transform: [
+                      { translateX: Math.cos(angle) * 52 },
+                      { translateY: Math.sin(angle) * 52 },
+                    ],
+                  },
+                ]}
+              />
+            );
+          })}
+        </View>
+        {slices.map((slice) => (
+          <Text key={slice.label + slice.color} style={styles.chartLegend}>
+            {slice.label}: {slice.value}
+          </Text>
+        ))}
+      </View>
+    );
+  }
+  const peak = Math.max(1, ...chart.series.flatMap((series) => series.values));
+  if (chart.kind === "sql_bar") {
+    return (
+      <View style={styles.chartBlock}>
+        <View style={styles.barRow}>
+          {chart.labels.map((label, group) => (
+            <View key={`${label}-${group}`} style={styles.barGroup}>
+              <View style={styles.barStack}>
+                {chart.series.map((series, index) => (
+                  <View
+                    key={series.name}
+                    style={[
+                      styles.bar,
+                      {
+                        height: Math.max(2, (series.values[group] / peak) * 96),
+                        backgroundColor: chart.colors[index % chart.colors.length],
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+              <Text style={styles.chartTick} numberOfLines={1}>{label}</Text>
+            </View>
+          ))}
+        </View>
+        {chart.series.map((series, index) => (
+          <Text key={series.name} style={styles.chartLegend}>
+            {series.name}
+          </Text>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View style={styles.chartBlock}>
+      {chart.series.map((series, seriesIndex) => (
+        <View key={series.name} style={styles.lineBlock}>
+          <Text style={styles.chartLegend}>{series.name}</Text>
+          <View style={styles.lineRow}>
+            {series.values.map((value, index) => (
+              <View key={`${series.name}-${index}`} style={styles.linePoint}>
+                <View
+                  style={[
+                    styles.lineDot,
+                    {
+                      marginBottom: (value / peak) * 72,
+                      backgroundColor: chart.colors[seriesIndex % chart.colors.length],
+                    },
+                  ]}
+                />
+                <Text style={styles.chartTick} numberOfLines={1}>{chart.labels[index]}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function blankWidgetForm(canAddSql, missing) {
+  const first = missing && missing[0];
+  return {
+    id: null,
+    inbox: !canAddSql,
+    widget_type: canAddSql ? SQL_TABLE : first ? first.key : "",
+    title: canAddSql ? "" : first ? first.title : "",
+    sql: "",
+    row_limit: "",
+    refresh_seconds: "0",
+  };
+}
+
 function Home({
   account,
-  inbox,
+  cards,
+  inboxBanner,
+  needsConnection,
   busy,
   error,
   refreshing,
@@ -6977,11 +7292,17 @@ function Home({
   onCalendar,
   onSettings,
   onSignOut,
-  layout,
-  onLayout,
+  canAddSql,
+  missing,
+  form,
+  onForm,
+  onFold,
+  onSort,
+  onDelete,
+  onSaveWidget,
+  onRefreshWidget,
 }) {
   const [openStatus, setOpenStatus] = useState(null);
-  const visible = inbox ? inbox.sections.map((section) => section.key) : [];
   return (
     <ScrollView
       contentContainerStyle={styles.workContent}
@@ -6989,89 +7310,172 @@ function Home({
       style={styles.work}
     >
 
-      {inbox === null && !error ? <ActivityIndicator color="#0068B0" /> : null}
+      {cards === null && !error ? <ActivityIndicator color="#0068B0" /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {inbox && inbox.banner ? <Text style={styles.message}>{inbox.banner}</Text> : null}
-      {inbox && inbox.empty ? <Text style={styles.message}>{inbox.empty}</Text> : null}
-      {inbox && inbox.allHidden ? <Text style={styles.message}>{inbox.allHidden}</Text> : null}
-      {inbox
-        ? inbox.sections.map((section) => (
-            <View key={section.key} style={styles.project}>
-              <Text style={styles.projectName}>{section.title}</Text>
+      {inboxBanner ? <Text style={styles.message}>{inboxBanner}</Text> : null}
+      {cards ? (
+        <View style={styles.toolbarActions}>
+          <TextButton
+            label="Add Widget"
+            onPress={() => onForm(blankWidgetForm(canAddSql, missing))}
+            disabled={busy || (!canAddSql && !(missing && missing.length))}
+          />
+        </View>
+      ) : null}
+      {form ? (
+        <View style={styles.project}>
+          <Text style={styles.projectName}>{form.id ? "Edit widget" : "Add Widget"}</Text>
+          {!form.id ? (
+            <View>
+              <Text style={styles.label}>Type</Text>
               <View style={styles.toolbarActions}>
-                <TextButton
-                  label="Up"
-                  onPress={() => onLayout(moveSection(layout, visible, section.key, "up"))}
-                  disabled={busy}
-                />
-                <TextButton
-                  label="Down"
-                  onPress={() => onLayout(moveSection(layout, visible, section.key, "down"))}
-                  disabled={busy}
-                />
-                <TextButton
-                  label="Remove"
-                  onPress={() => onLayout(hideSection(layout, section.key))}
-                  disabled={busy}
-                />
-              </View>
-              {section.needsConnection ? <Text style={styles.message}>{inbox.needsConnection}</Text> : null}
-              {section.rows.map((row) => (
-                <View key={`${section.key}-${row.id}`} style={styles.issue}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => onOpenIssue(row.id)}
-                  >
-                    <Text style={styles.issueKey}>
-                      {row.key || "New"}
-                      {row.projectKey ? ` · ${row.projectKey}` : ""}
-                    </Text>
-                    <Text style={styles.issueTitle}>{row.title}</Text>
-                    {row.blockers ? (
-                      <Text style={styles.issueStatus}>Blocked by {row.blockers}</Text>
-                    ) : null}
-                    {row.pending ? <Text style={styles.pending}>{NOT_ON_SERVER}</Text> : null}
-                  </Pressable>
+                {canAddSql ? CHART_CHOICES.map(([key, title]) => (
                   <TextButton
-                    label={row.statusLabel}
-                    onPress={() => setOpenStatus(openStatus === `${section.key}-${row.id}` ? null : `${section.key}-${row.id}`)}
+                    key={key}
+                    label={form.widget_type === key ? `● ${title}` : title}
+                    onPress={() => onForm({ ...form, inbox: false, widget_type: key, title: form.inbox ? "" : form.title })}
                     disabled={busy}
                   />
-                  {openStatus === `${section.key}-${row.id}`
-                    ? STATUS_OPTIONS.map((option) => (
-                        <Choice
-                          key={option.id}
-                          selected={row.status === option.id}
-                          title={option.title}
-                          onPress={() => {
-                            setOpenStatus(null);
-                            if (option.id !== row.status) {
-                              onStatus(row.id, option.id);
-                            }
-                          }}
-                        />
-                      ))
-                    : null}
-                </View>
-              ))}
+                )) : null}
+                {(missing || []).map((item) => (
+                  <TextButton
+                    key={item.key}
+                    label={form.widget_type === item.key ? `● ${item.title}` : item.title}
+                    onPress={() => onForm({ ...form, inbox: true, widget_type: item.key, title: item.title, sql: "" })}
+                    disabled={busy}
+                  />
+                ))}
+              </View>
             </View>
-          ))
-        : null}
-      {inbox && inbox.hidden && inbox.hidden.length ? (
-        <View style={styles.project}>
-          <Text style={styles.projectName}>Add a panel</Text>
+          ) : null}
+          <Field label="Title" value={form.title} onChange={(title) => onForm({ ...form, title })} />
+          {!form.inbox ? (
+            <View>
+              <Field label="SQL" value={form.sql} onChange={(sql) => onForm({ ...form, sql })} multiline />
+              <Field label="Row limit" value={String(form.row_limit || "")} onChange={(row_limit) => onForm({ ...form, row_limit })} keyboardType="number-pad" />
+              <Field label="Auto-refresh seconds" value={String(form.refresh_seconds || "0")} onChange={(refresh_seconds) => onForm({ ...form, refresh_seconds })} keyboardType="number-pad" />
+            </View>
+          ) : null}
           <View style={styles.toolbarActions}>
-            {inbox.hidden.map((panel) => (
-              <TextButton
-                key={panel.key}
-                label={panel.title}
-                onPress={() => onLayout(showSection(layout, panel.key))}
-                disabled={busy}
-              />
-            ))}
+            <TextButton label="Save" onPress={() => onSaveWidget(form)} disabled={busy} />
+            <TextButton label="Cancel" onPress={() => onForm(null)} disabled={busy} />
           </View>
         </View>
       ) : null}
+      {cards && !cards.length ? <Text style={styles.message}>{NO_WIDGETS}</Text> : null}
+      {cards
+        ? cards.map((card) => (
+            <View key={card.widget.id || card.widget.widget_type} style={styles.project}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${card.collapsed ? "Expand" : "Minimize"} ${card.widget.title}`}
+                onPress={() => onFold(card)}
+              >
+                <Text style={styles.projectName}>
+                  {card.collapsed ? "▸" : "▾"} {card.widget.title} {card.count}
+                </Text>
+              </Pressable>
+              {card.collapsed ? null : (
+                <View>
+                  <View style={styles.toolbarActions}>
+                    <TextButton
+                      label="Edit"
+                      onPress={() => onForm({
+                        id: card.widget.id,
+                        inbox: card.inbox,
+                        widget_type: card.widget.widget_type,
+                        title: card.widget.title,
+                        sql: card.widget.sql || "",
+                        row_limit: card.widget.row_limit == null ? "" : String(card.widget.row_limit),
+                        refresh_seconds: String(card.widget.refresh_seconds || 0),
+                      })}
+                      disabled={busy || !card.widget.id}
+                    />
+                    <TextButton label="Refresh" onPress={() => onRefreshWidget(card)} disabled={busy} />
+                    <TextButton label="Delete" onPress={() => onDelete(card)} disabled={busy} />
+                  </View>
+                  {card.needsConnection && card.inbox ? <Text style={styles.message}>{needsConnection}</Text> : null}
+                  {card.error ? <Text style={styles.error}>{card.error}</Text> : null}
+                  {card.chart ? null : (
+                  <View style={styles.toolbarActions}>
+                    {(card.inbox ? card.columns : (card.columns || []).map((column, index) => [index, column])).map((entry) => {
+                      const column = card.inbox ? entry[0] : entry[0];
+                      const label = card.inbox ? entry[1] : entry[1];
+                      return (
+                        <TextButton
+                          key={String(column)}
+                          label={`${label}${sortMark(card.sort, column)}`}
+                          onPress={() => onSort(card, column)}
+                          disabled={busy}
+                        />
+                      );
+                    })}
+                  </View>
+                  )}
+                  {card.chart && card.drawn ? <ChartView chart={card.drawn} /> : null}
+                  {card.inbox
+                    ? card.rows.map((row) => (
+                        <View key={`${card.foldKey}-${row.id}`} style={styles.issue}>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => onOpenIssue(row.id)}
+                          >
+                            <Text style={styles.issueKey}>
+                              {row.key || "New"}
+                              {row.typeLabel ? ` · ${row.typeLabel}` : ""}
+                              {row.priorityLabel ? ` · ${row.priorityLabel}` : ""}
+                            </Text>
+                            <Text style={styles.issueTitle}>{row.title}</Text>
+                            <Text style={styles.issueStatus}>
+                              {[row.projectKey, row.startOn, card.extra === "due" ? row.dueOn : "", card.extra === "sprint" ? row.sprintName : "", card.extra === "occurrence" ? row.occurrenceOn : "", card.extra === "completed" ? row.completedOn : ""]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </Text>
+                            {row.blockers ? (
+                              <Text style={styles.issueStatus}>Blocked by {row.blockers}</Text>
+                            ) : null}
+                            {row.pending ? <Text style={styles.pending}>{NOT_ON_SERVER}</Text> : null}
+                          </Pressable>
+                          <TextButton
+                            label={row.statusLabel}
+                            onPress={() => setOpenStatus(openStatus === `${card.foldKey}-${row.id}` ? null : `${card.foldKey}-${row.id}`)}
+                            disabled={busy}
+                          />
+                          {openStatus === `${card.foldKey}-${row.id}`
+                            ? STATUS_OPTIONS.map((option) => (
+                                <Choice
+                                  key={option.id}
+                                  selected={row.status === option.id}
+                                  title={option.title}
+                                  onPress={() => {
+                                    setOpenStatus(null);
+                                    if (option.id !== row.status) {
+                                      onStatus(row.id, option.id);
+                                    }
+                                  }}
+                                />
+                              ))
+                            : null}
+                        </View>
+                      ))
+                    : card.chart
+                    ? null
+                    : card.rows.map((row, rowIndex) => (
+                        <View key={`${card.foldKey}-sql-${rowIndex}`} style={styles.issue}>
+                          <Text style={styles.issueTitle}>
+                            {(card.columns || []).map((column, index) => `${column}: ${row[index] == null ? "" : String(row[index])}`).join(" · ")}
+                          </Text>
+                        </View>
+                      ))}
+                  {card.inbox && !card.rows.length ? <Text style={styles.message}>No rows.</Text> : null}
+                  {!card.inbox && !card.error && !card.rows.length ? <Text style={styles.message}>No rows.</Text> : null}
+                  {card.omitted ? <Text style={styles.message}>Some rows are hidden.</Text> : null}
+                  {card.truncated ? <Text style={styles.message}>The listing was cut to the row limit.</Text> : null}
+                </View>
+              )}
+            </View>
+          ))
+        : null}
     </ScrollView>
   );
 }
@@ -10577,6 +10981,70 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 16,
     marginTop: 8,
+  },
+  chartBlock: {
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  pieRow: {
+    width: 140,
+    height: 140,
+    alignSelf: "center",
+    marginBottom: 8,
+  },
+  pieDot: {
+    position: "absolute",
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    left: 62,
+    top: 62,
+  },
+  barRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    minHeight: 120,
+  },
+  barGroup: {
+    flex: 1,
+    alignItems: "center",
+  },
+  barStack: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 2,
+    height: 96,
+  },
+  bar: {
+    width: 10,
+    borderRadius: 2,
+  },
+  lineBlock: {
+    marginBottom: 8,
+  },
+  lineRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    minHeight: 96,
+  },
+  linePoint: {
+    flex: 1,
+    alignItems: "center",
+  },
+  lineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  chartLegend: {
+    color: "#0062AB",
+    marginTop: 2,
+  },
+  chartTick: {
+    color: "#0062AB",
+    fontSize: 11,
+    marginTop: 4,
   },
   signedIn: {
     color: "#0062AB",
