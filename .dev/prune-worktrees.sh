@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Remove merged and stale git worktrees and their local branches.
 # Usage:
-#   ./scripts/prune-worktrees.sh [--dry-run] [--stale] [--force]
+#   ./.dev/prune-worktrees.sh [--dry-run] [--stale] [--force]
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/prune-worktrees.sh [options]
+Usage: ./.dev/prune-worktrees.sh [options]
 
 With no options, remove every managed worktree whose branch is merged
 into the default branch, and every local branch that is merged into the

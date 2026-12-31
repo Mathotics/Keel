@@ -1,7 +1,7 @@
 @echo off
 REM Create a git worktree for a new branch, onboard it, and optionally run an agent.
 REM Usage:
-REM   scripts\deploy-worktree.bat <branch>
+REM   .dev\deploy-worktree.bat <branch>
 REM       [--skip-main-check] [--stash-switch]
 REM       [--agent-command <cmd>] [--commit-when-done <msg>] [--push-when-done]
 setlocal EnableExtensions EnableDelayedExpansion
@@ -27,7 +27,7 @@ set "ORIGINAL_CD=%CD%"
 goto :parse_args
 
 :usage
-echo Usage: scripts\deploy-worktree.bat ^<branch^> [options]
+echo Usage: .dev\deploy-worktree.bat ^<branch^> [options]
 echo.
 echo Required:
 echo   ^<branch^>                  Name of the new branch / worktree directory

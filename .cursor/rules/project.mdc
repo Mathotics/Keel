@@ -1,0 +1,14 @@
+---
+description: Keel checkout map: private worktree database, three entry points, poe check is the bar, merge to main deploys.
+alwaysApply: true
+---
+
+# Project
+
+This checkout is one Keel worktree. See [Contributing](../../.github/CONTRIBUTING.md), [module layout](../../docs/design/module-layout.md), and [worktree-local database](../../docs/adr/worktree-local-database.md).
+
+- Serve, migrate, and sample this checkout's `.local/keel.db`. Do not point those commands at the shared development database, `%LOCALAPPDATA%\Keel\keel.db`, or the Pi.
+- A behavior change may need the web pages, `/api/v1`, and the CLI. The same services back all three.
+- `poe check` is the done bar. A green `git commit` is not a green `poe check`. Follow `.cursor/skills/verify-keel/SKILL.md` when a change is done.
+- Do not push unless asked. A merge to `main` deploys production.
+- Read the version with `keel.version.package_version()`. Follow `.cursor/rules/package-version.mdc`.

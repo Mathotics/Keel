@@ -1,0 +1,24 @@
+---
+description: Permission checks live in services so HTML and the API share one rule; new routes name a catalog permission.
+globs: src/keel/**,docs/design/rbac-catalog.md
+alwaysApply: false
+---
+
+# RBAC
+
+Permission checks belong in services so HTML, `/api/v1`, and the CLI cannot diverge. Routes may call those checks. They do not own the rule. See [RBAC catalog](../../docs/design/rbac-catalog.md) and [Role-based access](../../docs/adr/role-based-access.md).
+
+- A new route or action names the matching catalog permission. A global permission that a project action needs is still required.
+- Saving a grant still adds the permissions it depends on. Removing a permission still removes the grants that depend on it.
+- Search, lookup, and lists leave out projects the person cannot view.
+- Owner bypasses the list. Admin does not receive Run SQL queries with the rest of the Admin bundle.
+- `GET /api/v1/users` and `GET /api/v1/users/{user_id}` stay available to every signed-in person. Managing users still requires View users.
+
+## SQL query visibility
+
+Run SQL queries is a separate trap, already documented in [SQL Query Interface](../../docs/adr/sql-query-interface.md).
+
+- Results stay limited to rows the caller can already see.
+- `omitted` does not depend on the submitted command, so it cannot answer a question about a hidden row. It does not name a hidden project or count hidden rows.
+- A count or other summary uses the visible rows only.
+- A password hash, API token, or session cookie is refused even for an Owner.

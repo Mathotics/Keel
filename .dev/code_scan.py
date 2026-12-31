@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv if argv is None else argv
     if len(args) != 2 or args[1] not in _APPS:
         print(
-            "usage: python scripts/code_scan.py python|browser|phone",
+            "usage: python .dev/code_scan.py python|browser|phone",
             file=sys.stderr,
         )
         return 2

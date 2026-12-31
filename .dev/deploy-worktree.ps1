@@ -1,13 +1,13 @@
 # Create a git worktree for a new branch, onboard it, and optionally run an agent.
 # Usage:
-#   .\scripts\deploy-worktree.ps1 <branch>
+#   .\.dev\deploy-worktree.ps1 <branch>
 #       [--skip-main-check] [--stash-switch] [--empty-database]
 #       [--agent-command <cmd>] [--commit-when-done <msg>] [--push-when-done]
 $ErrorActionPreference = "Stop"
 
 function Write-Usage {
     Write-Host @"
-Usage: .\scripts\deploy-worktree.ps1 <branch> [options]
+Usage: .\.dev\deploy-worktree.ps1 <branch> [options]
 
 Required:
   <branch>                  Name of the new branch / worktree directory

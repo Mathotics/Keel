@@ -1,0 +1,18 @@
+---
+description: Keel commit subjects start with the ticket key and say why the change was worth doing.
+alwaysApply: true
+---
+
+# Commits
+
+Write the subject as one sentence that starts with the Keel key and says what the change does and why it was worth doing. See [Contributing](../../.github/CONTRIBUTING.md).
+
+```
+KEEL-45 Add a contribution guide and pull request template so a change has one checklist from ticket to deploy.
+```
+
+- Take the key from the branch name, the ticket the user named, or the current work. If no key is known, ask. Do not invent one.
+- After the key, capitalize the verb: **Add** for wholly new, **Update** for an enhancement, **Fix** for a bug fix.
+- Focus on why, not a file list. Keep a second sentence only when the first cannot carry the reason.
+- Follow `.cursor/skills/commit/SKILL.md` for the safety protocol and commit sequence. Do not commit unless the user asks. Do not push unless the user asks. A merge to `main` deploys production.
+- Do not commit unless pre-commit is installed and will run. Follow `.cursor/rules/pre-commit.mdc`. Never skip hooks.

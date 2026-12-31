@@ -1,13 +1,15 @@
 # Worktree-local development database
 
 * **Status:** Accepted
-* **Date:** 2026-12-05
+* **Date:** 2026-12-31
+
+> **Amendment (2026-12-31).** `deploy-worktree` now lives under `.dev/`. The worktree-local database decision is unchanged.
 
 ## Background
 
 Keel keeps one SQLite file in the OS user-data directory unless `KEEL_DATABASE_URL` is set. [SQLite, SQLAlchemy, and Alembic](sqlite-sqlalchemy-alembic.md) chose that file so a checkout can be copied and upgraded. Onboard copies [`.env.example`](../../.env.example) to `.env` and leaves `KEEL_DATABASE_URL` unset, so every local checkout opens that same file.
 
-Development uses one git worktree per branch, created by [`scripts/deploy-worktree.ps1`](../../scripts/deploy-worktree.ps1) from the latest `origin/main`. Several worktrees are active at once. Each branch can add its own migration. Alembic records a single revision id inside the database. `keel db upgrade` in a worktree fails when that id is not one of the migration scripts in that worktree. That happened here: the shared file is stamped `0028` from the KEEL-128 worktree, and this worktree’s scripts stop at `0027`.
+Development uses one git worktree per branch, created by [`.dev/deploy-worktree.ps1`](../../.dev/deploy-worktree.ps1) from the latest `origin/main`. Several worktrees are active at once. Each branch can add its own migration. Alembic records a single revision id inside the database. `keel db upgrade` in a worktree fails when that id is not one of the migration scripts in that worktree. That happened here: the shared file is stamped `0028` from the KEEL-128 worktree, and this worktree’s scripts stop at `0027`.
 
 Production on the Pi is a different database. This collision is local development.
 

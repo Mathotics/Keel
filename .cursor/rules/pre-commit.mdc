@@ -1,0 +1,19 @@
+---
+description: Do not commit unless this checkout's pre-commit hooks are installed and will run.
+alwaysApply: true
+---
+
+# Pre-commit
+
+Nothing is committed unless the repository pre-commit hooks run. `git commit` is not enough if the hooks were never installed.
+
+Before every commit:
+
+1. Confirm `.pre-commit-config.yaml` is present.
+2. Confirm the hook file from `git rev-parse --git-path hooks/pre-commit` exists and is the generated pre-commit hook (`hook-impl` and `.pre-commit-config.yaml`).
+3. Confirm this checkout's `.venv` can run `python -m pre_commit`.
+4. If `core.hooksPath` is set, confirm that path still runs this repository's pre-commit hook.
+
+If any check fails, install the hooks from this checkout's virtual environment with `poe hooks`, then repeat the checks. Run that from a normal shell, not an administrator shell. If the hooks still will not run, stop and say so. Do not commit.
+
+Never skip hooks with `--no-verify` or an equivalent. A failed hook means fix the issue and make a new commit.

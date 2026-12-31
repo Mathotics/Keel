@@ -36,24 +36,24 @@ keel db upgrade
 
 Branch from `main` and name the branch after the Keel key, for example `KEEL-45`. One ticket per branch.
 
-[`scripts/deploy-worktree.ps1`](../scripts/deploy-worktree.ps1) (and the `.bat` and `.sh` siblings) creates the branch as a git worktree and onboards it in one step, which keeps the main checkout free:
+[`.dev/deploy-worktree.ps1`](../.dev/deploy-worktree.ps1) (and the `.bat` and `.sh` siblings) creates the branch as a git worktree and onboards it in one step, which keeps the main checkout free:
 
 ```powershell
-.\scripts\deploy-worktree.ps1 KEEL-45
+.\.dev\deploy-worktree.ps1 KEEL-45
 ```
 
-[`scripts/delete-worktree.ps1`](../scripts/delete-worktree.ps1) (and the `.bat` and `.sh` siblings) removes that worktree directory and its local branch:
+[`.dev/delete-worktree.ps1`](../.dev/delete-worktree.ps1) (and the `.bat` and `.sh` siblings) removes that worktree directory and its local branch:
 
 ```powershell
-.\scripts\delete-worktree.ps1 KEEL-45
+.\.dev\delete-worktree.ps1 KEEL-45
 ```
 
 `--force` discards uncommitted changes and deletes a branch that is not fully merged. A remote branch is left in place.
 
-[`scripts/prune-worktrees.ps1`](../scripts/prune-worktrees.ps1) (and the `.bat` and `.sh` siblings) removes managed worktrees and local branches that are already merged into the default branch:
+[`.dev/prune-worktrees.ps1`](../.dev/prune-worktrees.ps1) (and the `.bat` and `.sh` siblings) removes managed worktrees and local branches that are already merged into the default branch:
 
 ```powershell
-.\scripts\prune-worktrees.ps1 --dry-run
+.\.dev\prune-worktrees.ps1 --dry-run
 ```
 
 `--stale` also selects worktrees and branches whose latest commit is at least 90 days old. `--force` discards uncommitted changes and deletes an unmerged branch selected by `--stale`. Onboarding adds the `prune-worktrees` git alias. Remote branches are left in place.
@@ -77,7 +77,7 @@ That runs every pre-commit hook over all files — Ruff, isort, mypy, Import Lin
 
 Import Linter runs on commit when the commit includes a Python file under `src/keel` or `pyproject.toml`. It checks that layers import only downward, as [module layout](../docs/design/module-layout.md) describes. `poe lint-imports` runs that check on its own. CI runs it in the test job before the full suite.
 
-Each code scan runs on commit only when that commit includes a file the scan covers, and is skipped otherwise. The Python scan covers `src/keel` and `scan/python.json`. The browser scan covers `assets/js` and `scan/browser.json`. The phone scan covers the phone app's shipping JavaScript and `scan/phone.json`, and a phone test does not count. A change to `scripts/code_scan.py` runs all three. A change to `scan/package.json` or its lockfile runs the browser and phone scans. `deploy-worktree` runs `npm ci --prefix scan` after onboard. The browser and phone scans install those same tools from `scan/package-lock.json` the first time they run if `scan/node_modules` is still missing. That directory is not in git. `poe scan-python`, `poe scan-browser`, and `poe scan-phone` run one scan on their own.
+Each code scan runs on commit only when that commit includes a file the scan covers, and is skipped otherwise. The Python scan covers `src/keel` and `scan/python.json`. The browser scan covers `assets/js` and `scan/browser.json`. The phone scan covers the phone app's shipping JavaScript and `scan/phone.json`, and a phone test does not count. A change to `.dev/code_scan.py` runs all three. A change to `scan/package.json` or its lockfile runs the browser and phone scans. `deploy-worktree` runs `npm ci --prefix scan` after onboard. The browser and phone scans install those same tools from `scan/package-lock.json` the first time they run if `scan/node_modules` is still missing. That directory is not in git. `poe scan-python`, `poe scan-browser`, and `poe scan-phone` run one scan on their own.
 
 CI also runs `poe audit`, which checks the application dependencies for known vulnerabilities. It needs network access to PyPI, so it stays out of `poe check` and out of the git hooks. Run it before you push when you have changed `pyproject.toml`.
 

@@ -1,11 +1,11 @@
 # Remove a git worktree and its local branch created by deploy-worktree.
 # Usage:
-#   .\scripts\delete-worktree.ps1 <branch> [--force]
+#   .\.dev\delete-worktree.ps1 <branch> [--force]
 $ErrorActionPreference = "Stop"
 
 function Write-Usage {
     Write-Host @"
-Usage: .\scripts\delete-worktree.ps1 <branch> [options]
+Usage: .\.dev\delete-worktree.ps1 <branch> [options]
 
 Required:
   <branch>                  Name of the branch / worktree directory to remove

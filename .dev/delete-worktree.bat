@@ -1,7 +1,7 @@
 @echo off
 REM Remove a git worktree and its local branch created by deploy-worktree.
 REM Usage:
-REM   scripts\delete-worktree.bat <branch> [--force]
+REM   .dev\delete-worktree.bat <branch> [--force]
 setlocal EnableExtensions EnableDelayedExpansion
 
 REM Capture script location before any SHIFT (SHIFT can corrupt %~dp0).
@@ -15,7 +15,7 @@ set "ORIGINAL_CD=%CD%"
 goto :parse_args
 
 :usage
-echo Usage: scripts\delete-worktree.bat ^<branch^> [options]
+echo Usage: .dev\delete-worktree.bat ^<branch^> [options]
 echo.
 echo Required:
 echo   ^<branch^>                  Name of the branch / worktree directory to remove

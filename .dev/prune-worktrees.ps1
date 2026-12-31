@@ -1,12 +1,12 @@
 # Remove merged and stale git worktrees and their local branches.
 # Usage:
-#   .\scripts\prune-worktrees.ps1 [--dry-run] [--stale] [--force]
+#   .\.dev\prune-worktrees.ps1 [--dry-run] [--stale] [--force]
 $ErrorActionPreference = "Continue"
 $PSNativeCommandUseErrorActionPreference = $false
 
 function Write-Usage {
     Write-Host @"
-Usage: .\scripts\prune-worktrees.ps1 [options]
+Usage: .\.dev\prune-worktrees.ps1 [options]
 
 With no options, remove every managed worktree whose branch is merged
 into the default branch, and every local branch that is merged into the

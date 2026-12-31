@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Create a git worktree for a new branch, onboard it, and optionally run an agent.
 # Usage:
-#   ./scripts/deploy-worktree.sh <branch>
+#   ./.dev/deploy-worktree.sh <branch>
 #       [--skip-main-check] [--stash-switch]
 #       [--agent-command <cmd>] [--commit-when-done <msg>] [--push-when-done]
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/deploy-worktree.sh <branch> [options]
+Usage: ./.dev/deploy-worktree.sh <branch> [options]
 
 Required:
   <branch>                  Name of the new branch / worktree directory

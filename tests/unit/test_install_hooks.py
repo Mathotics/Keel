@@ -1,11 +1,26 @@
+import importlib.util
 import os
 import sqlite3
 import subprocess
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 import pytest
-from scripts import install_hooks
+
+_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _install_hooks() -> Any:
+    path = _ROOT / ".dev" / "install_hooks.py"
+    spec = importlib.util.spec_from_file_location("install_hooks", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+install_hooks: Any = _install_hooks()
 
 
 def _cache(directory: Path, rows: list[tuple[str, str, str]]) -> None:

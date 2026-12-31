@@ -1,0 +1,14 @@
+---
+description: Keep tests, sample data, and worktree setup on the right Keel database file.
+alwaysApply: true
+---
+
+# Databases
+
+Each worktree has its own `.local/keel.db`. The main checkout uses the shared development file. Production is the Pi. See [worktree-local database](../../docs/adr/worktree-local-database.md).
+
+- Tests use their own temporary databases. Do not point a test at this worktree's `.local/keel.db`, the shared development file, or production.
+- If `KEEL_DATABASE_URL` is unset, `keel` opens the shared development database. Stop before serve, upgrade, backup, restore, or sample until this checkout points at the intended file.
+- `keel db sample --yes` replaces only `.local/keel.db`. Without `--yes` it prints the path and leaves the file alone. It must not replace the shared development database, `%LOCALAPPDATA%\Keel\keel.db`, or the Pi.
+- Worktree setup may copy the shared development database into this worktree. It must not migrate, stamp, or overwrite the shared file or production.
+- Do not upgrade, stamp, sample, or serve another checkout's database from this worktree.

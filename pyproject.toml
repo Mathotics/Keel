@@ -171,7 +171,7 @@ cmd = "pytest tests/system -m system"
 
 [tool.poe.tasks.hooks]
 help = "Install git pre-commit hooks and download hook environments"
-cmd = "python scripts/install_hooks.py"
+cmd = "python .dev/install_hooks.py"
 
 [tool.poe.tasks.pre-commit]
 help = "Run pre-commit on all files"
@@ -183,15 +183,15 @@ cmd = "pip-audit . --progress-spinner=off --strict --timeout 30 --ignore-vuln GH
 
 [tool.poe.tasks.scan-python]
 help = "Scan the Python server for security flaws in shipping code"
-cmd = "python scripts/code_scan.py python"
+cmd = "python .dev/code_scan.py python"
 
 [tool.poe.tasks.scan-browser]
 help = "Scan the browser scripts for security flaws"
-cmd = "python scripts/code_scan.py browser"
+cmd = "python .dev/code_scan.py browser"
 
 [tool.poe.tasks.scan-phone]
 help = "Scan the phone app for security flaws in shipping code"
-cmd = "python scripts/code_scan.py phone"
+cmd = "python .dev/code_scan.py phone"
 
 [tool.poe.tasks.check]
 help = "Run pre-commit hooks, then the full test suite at 90% coverage"
