@@ -391,6 +391,7 @@ The script defaults to a checkout at `/mnt/library/Keel` and data under `/mnt/li
 
 ```text
 .
+├── .dev/                   worktree, scan, hook, and Android development helpers
 ├── assets/                 brand files served with the app
 ├── compose.yaml            Compose service and data volume
 ├── deploy/                 production env example, systemd unit, and container entrypoint
@@ -401,7 +402,7 @@ The script defaults to a checkout at `/mnt/library/Keel` and data under `/mnt/li
 │   └── adr/                decision records
 ├── migrations/             Alembic revisions
 ├── mobile/                 Android app (Expo)
-├── scripts/                onboard, production bootstrap, and deploy
+├── scripts/                onboard, version tag, production bootstrap, and deploy
 ├── src/keel/
 │   ├── api/                JSON API under /api/v1
 │   ├── db/                 engine, models, backup, migrations glue
