@@ -1,0 +1,16 @@
+---
+description: Keel Android app layout, commands, and constraints. Use when editing mobile/.
+globs: mobile/**
+alwaysApply: false
+---
+
+# Keel Android app
+
+Follow `mobile/AGENTS.md`. This app is `App.js` plus `src/*.js`, tested with `npm test` from `mobile/`.
+
+- Debug loop: `.cursor/rules/android-emulator.mdc` and `npm run android`.
+- Done bar: `.cursor/skills/verify-keel/SKILL.md`, including `poe scan-phone`.
+- Release APK: `scripts\build-android.ps1`. Do not use EAS, Expo Router, or Expo Go as the install path.
+- Keep generated `mobile/android`, `mobile/node_modules`, `google-services.json`, and keystores out of git.
+- Put testable logic in `src/*.js` with a colocated `src/*.test.js`.
+- Mark controls with `accessibilityRole`, and `accessibilityLabel` when the visible text is not enough.
