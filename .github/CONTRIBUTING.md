@@ -36,10 +36,10 @@ keel db upgrade
 
 Branch from `main` and name the branch after the Keel key, for example `KEEL-45`. One ticket per branch.
 
-[`scripts/deploy-worktree.ps1`](../scripts/deploy-worktree.ps1) (and the `.bat` and `.sh` siblings) creates the branch as a git worktree and onboards it in one step, which keeps the main checkout free:
+[`.dev/deploy-worktree.ps1`](../.dev/deploy-worktree.ps1) (and the `.bat` and `.sh` siblings) creates the branch as a git worktree and onboards it in one step, which keeps the main checkout free:
 
 ```powershell
-.\scripts\deploy-worktree.ps1 KEEL-45
+.\.dev\deploy-worktree.ps1 KEEL-45
 ```
 
 [`.dev/delete-worktree.ps1`](../.dev/delete-worktree.ps1) (and the `.bat` and `.sh` siblings) removes that worktree directory and its local branch:

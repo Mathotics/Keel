@@ -72,7 +72,7 @@ def _run(
     start = cwd or repo
     script = (
         start
-        / "scripts"
+        / ".dev"
         / {
             "powershell": "deploy-worktree.ps1",
             "bat": "deploy-worktree.bat",
@@ -122,14 +122,14 @@ def _build(tmp_path: Path) -> Path:
     parent = Path(str(repo) + ".worktrees")
     parent.mkdir()
     _git(repo, "worktree", "add", "-b", "started-wt", str(parent / "started-wt"))
-    destination = repo / "scripts"
+    destination = repo / ".dev"
     destination.mkdir()
     for name in SCRIPTS:
-        shutil.copyfile(ROOT / "scripts" / name, destination / name)
-    worktree_scripts = parent / "started-wt" / "scripts"
+        shutil.copyfile(ROOT / ".dev" / name, destination / name)
+    worktree_scripts = parent / "started-wt" / ".dev"
     worktree_scripts.mkdir()
     for name in SCRIPTS:
-        shutil.copyfile(ROOT / "scripts" / name, worktree_scripts / name)
+        shutil.copyfile(ROOT / ".dev" / name, worktree_scripts / name)
     return repo
 
 
