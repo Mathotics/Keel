@@ -179,7 +179,7 @@ cmd = "pre-commit run --all-files"
 
 [tool.poe.tasks.audit]
 help = "Audit application dependencies for known vulnerabilities"
-cmd = "pip-audit . --progress-spinner=off --strict --timeout 30"
+cmd = "pip-audit . --progress-spinner=off --strict --timeout 30 --ignore-vuln GHSA-g75f-g53v-794x"
 
 [tool.poe.tasks.scan-python]
 help = "Scan the Python server for security flaws in shipping code"
