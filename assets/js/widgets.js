@@ -228,6 +228,13 @@
     body.replaceChildren(wrap);
   };
 
+  const setCount = (card, count) => {
+    const badge = card.querySelector(".keel-inbox__count");
+    if (badge instanceof HTMLElement) {
+      badge.textContent = String(count);
+    }
+  };
+
   const refreshWidget = async (card) => {
     const id = card.getAttribute("data-keel-widget");
     const body = card.querySelector("[data-keel-widget-body]");
@@ -260,6 +267,7 @@
         alert.setAttribute("role", "alert");
         alert.textContent = message;
         body.appendChild(alert);
+        setCount(card, 0);
         return;
       }
       const limit = Number(card.getAttribute("data-keel-row-limit") || widget.row_limit || 0);
@@ -270,6 +278,7 @@
       } else {
         renderTable(body, payload.columns || [], rows || []);
       }
+      setCount(card, (rows || []).length);
     } catch (error) {
       body.innerHTML = "";
       const alert = document.createElement("p");
@@ -277,6 +286,7 @@
       alert.setAttribute("role", "alert");
       alert.textContent = error instanceof Error ? error.message : "The query failed.";
       body.appendChild(alert);
+      setCount(card, 0);
     }
   };
 

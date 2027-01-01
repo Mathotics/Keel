@@ -1,7 +1,9 @@
 # Home page widgets
 
 * **Status:** Accepted
-* **Date:** 2026-12-30
+* **Date:** 2027-01-01
+
+> **Amendment (2027-01-01).** KEEL-258. Refreshing a SQL widget updates the heading row count to match the refreshed rows.
 
 ## Background
 
@@ -85,7 +87,7 @@ A person could arrange inbox panels in this browser, and could add SQL widgets b
 
 ### Technical Stack and Architecture
 
-`user_widgets` lives in SQLite with the rest of Keel. `keel.services.widgets` owns CRUD, seeds the inbox defaults, and encrypts SQL through `keel.services.widget_crypto`. JSON routes sit under `/api/v1/widgets`. Home form posts sit under `/web/widgets`. `GET /` seeds defaults if needed, loads the signed-in person's widgets, fills inbox cards from the personal inbox, decrypts each SQL command, and runs it through the query service so the no-JavaScript page still shows rows. `assets/js/widgets.js` refreshes a SQL card by reading the widget and posting `{sql}` to `/api/v1/query`. After that script has run, CSS hides the Up and Down forms and a heading drag posts the new order. Layout is `position` plus a small JSON size. The query snapshot copies only the caller's `user_widgets` rows and drops `sql_encrypted`. Fold still posts to `/web/inbox`.
+`user_widgets` lives in SQLite with the rest of Keel. `keel.services.widgets` owns CRUD, seeds the inbox defaults, and encrypts SQL through `keel.services.widget_crypto`. JSON routes sit under `/api/v1/widgets`. Home form posts sit under `/web/widgets`. `GET /` seeds defaults if needed, loads the signed-in person's widgets, fills inbox cards from the personal inbox, decrypts each SQL command, and runs it through the query service so the no-JavaScript page still shows rows. `assets/js/widgets.js` refreshes a SQL card by reading the widget and posting `{sql}` to `/api/v1/query`, then writes the heading row count from those rows. After that script has run, CSS hides the Up and Down forms and a heading drag posts the new order. Layout is `position` plus a small JSON size. The query snapshot copies only the caller's `user_widgets` rows and drops `sql_encrypted`. Fold still posts to `/web/inbox`.
 
 ### UML Diagrams
 
